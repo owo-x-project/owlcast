@@ -179,9 +179,7 @@ for (
       await show(page, 0, 2);
       const wide = await page.box(node("受付"));
       await page.click(".mark.risk");
-      const settled = `document.querySelector(".card").getAnimations().length === 0`;
-      await page.until(settled);
-      await new Promise((done) => setTimeout(done, 300));
+      await page.still();
       const over = ["card", "board", "note"].map((name) =>
         `document.getElementsByClassName("${name}")`
       );
@@ -201,7 +199,7 @@ for (
     })()`);
       assert.equal(found, "");
       await page.run(`document.querySelector('.card [aria-label="閉じる"]').click()`);
-      await new Promise((done) => setTimeout(done, 400));
+      await page.still();
       (await page.box(node("受付"))).forEach((side, i) => near(side, wide[i]));
     },
   );
@@ -238,13 +236,13 @@ pageTest("表の行を話しているときにカードを開いても、表と�
   await show(page, 0, 2);
   const before = await page.box(".board");
   await page.click(".mark.risk");
-  await new Promise((done) => setTimeout(done, 400));
+  await page.still();
   assert.equal(await covered(), "");
   await show(page, 1, 2);
   assert.equal(await covered(), "");
   await page.click(`.card [aria-label="閉じる"]`);
   await show(page, 0, 2);
-  await new Promise((done) => setTimeout(done, 400));
+  await page.still();
   assert.deepEqual(await page.box(".board"), before);
 });
 
@@ -357,7 +355,7 @@ const marked = (at: string, ...motions: string[]) => () => {
 };
 const openRisk = async (page: Page) => {
   await page.click(".mark.risk");
-  await new Promise((done) => setTimeout(done, 400));
+  await page.still();
 };
 
 // owldex-test: viewer.current-spot

@@ -50,7 +50,7 @@ Docker で動かす VOICEVOX ENGINE（配布物は約 1.9 GB）を使わずに�
 
 == 試して分かったこと
 
-* 合成まで試したのは、Linux x64 と、Wine 11.0 の上の Windows x64 向けのもの。macOS と Linux arm64 向けは、配布物の中のライブラリの名前と場所だけを確かめた
+* Linux（x64、arm64）、macOS（x64、arm64）、Windows x64 のどれでも、GitHub Actions の環境で声を作れた
 * Deno 2.9.9 の `Deno.dlopen` から呼び出せる。構造体の値渡しは `{ struct: [...] }` で書ける
 * 初期化の設定は `{ struct: ['i32', 'u16'] }` で渡す。試したのは、1 つ目が 1（CPU を使う）、2 つ目が 0（スレッドの数を任せる）
 * CORE 0.17.1 では、`voicevox_json_free` と `voicevox_wav_free` が非推奨になっている。`voicevox_string_free` と `voicevox_bytes_free` を使う

@@ -2,11 +2,11 @@
 :description: Linux の 1 台で 5 つの環境の実行ファイルを作ったときの大きさと署名、中に入る部品のライセンスの集め方
 :toc: left
 :wiki-type: reference
-:wiki-verified: 2026-12-22 ai
+:wiki-verified: 2026-12-23 ai
 :wiki-stale-after: 2027-06-30
 
 `deno compile --target` で、ほかの OS と CPU の実行ファイルを作れる{empty}footnote:[https://docs.deno.com/runtime/reference/cli/compile/[deno compile]]。
-次は、Linux x64 の Deno 2.9.9 で確かめたこと。
+次は、Linux x64 の Deno 2.9.9 で作り、GitHub Actions のそれぞれの環境で確かめたこと。
 
 [cols="3,1,2"]
 |===
@@ -18,19 +18,19 @@
 
 |`aarch64-unknown-linux-gnu`
 |約 116 MB
-|作れた。起動は試していない
+|起動して、声と HTML を作れた。環境にブラウザーがないので、画像は試していない
 
 |`x86_64-apple-darwin`
 |約 90 MB
-|作れた。署名は入らない。起動は試していない
+|署名は入らない。起動して、声、画像、HTML を作れた
 
 |`aarch64-apple-darwin`
 |約 76 MB
-|作れた。署名が入る。起動は試していない
+|署名が入る。起動して、声、画像、HTML を作れた
 
 |`x86_64-pc-windows-msvc`
 |約 89 MB
-|Wine 11.0 で起動し、VOICEVOX を取得して声を作れた。Windows では試していない
+|起動して、声、画像、HTML を作れた。Wine 11.0 でも起動した
 |===
 
 * 5 つを並べて作ると、Deno の本体を取得した後なら 2 コアでも 2 秒で終わる。初回は、環境ごとの本体の取得を含めて約 25 秒かかる

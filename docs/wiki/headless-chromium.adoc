@@ -6,7 +6,7 @@
 :wiki-stale-after: 2027-06-30
 
 Chrome 系のブラウザーは、Chrome DevTools Protocol（外から操作するための決まり）{empty}footnote:[https://chromedevtools.github.io/devtools-protocol/[Chrome DevTools Protocol]]で操作できる。
-次は、Linux（NixOS）の Brave 149.1.91.168 を `--headless=new` で起動して確かめたこと。ほかのブラウザーと OS では試していない。
+次は、Linux（NixOS）の Brave 149.1.91.168 を `--headless=new` で起動して確かめたこと。ほかのブラウザーと OS で確かめたことは、それぞれの項目に書く。
 
 * 起動して最初の `Page.captureScreenshot` は、画面の左上の一部が並んだ壊れた画像になることがある。12 回中 11 回起きた。1 枚撮って捨てると、その後は 24 回中 0 回だった
 * ページの姿を変えた直後に撮ると、大きい SVG の一部が描かれないまま写ることがある。8 つ同時に動かして 211 枚中 4 枚で起きた。`requestAnimationFrame` を 2 回待ってから撮ると、600 枚で 0 枚だった。1 枚あたり約 30 ミリ秒延びる
@@ -15,4 +15,5 @@ Chrome 系のブラウザーは、Chrome DevTools Protocol（外から操作す�
 * `Input.dispatchMouseEvent` の `mouseWheel` が、ページを開いた回によっては、何度送っても届かないことがある。96 回中 43 回起きた。届かないページでも、`addEventListener("wheel", () => {}, { passive: true })` を後から足すと届いた。画面のあるブラウザーで起きるかは確かめていない
 * 接続先は、`--remote-debugging-port=0` を付けて起動すると、標準エラーに `DevTools listening on ws://…` の形で出る
 * Linux では、一時フォルダ（`TMPDIR`）のパスが長いと、`Socket path too long` で起動に失敗し、`org.chromium.Chromium.` で始まるフォルダを残す。中に作るソケット（`org.chromium.Chromium.XXXXXX/SingletonSocket`）のパスが、107 バイトを超えるため。Chromium 159 で、62 バイトのフォルダでは起動し、63 バイトでは失敗した。起動するときに `TMPDIR=/tmp` を渡すと避けられる
-* macOS の Chromium は、97 から、このソケットのパスに 253 バイトまで使える{empty}footnote:[https://github.com/chromium/chromium/blob/main/chrome/browser/process_singleton_posix.cc[process_singleton_posix.cc]]。既定の一時フォルダ（`/var/folders/…/T/`。約 50 バイト）でも足りる。ソースを読んだだけで、macOS で動かして確かめてはいない
+* macOS の Chromium は、97 から、このソケットのパスに 253 バイトまで使える{empty}footnote:[https://github.com/chromium/chromium/blob/main/chrome/browser/process_singleton_posix.cc[process_singleton_posix.cc]]。既定の一時フォルダ（`/var/folders/…/T/`。約 50 バイト）でも足りる。macOS 15（arm64、x64）の Chrome で、既定より長いパスの一時フォルダを使って画像を作れた
+* 混んだマシンでは、描き直し（`requestAnimationFrame`）の間が 400 ミリ秒を超えることがある。動きの終わりを決まった秒数で待つと、途中の姿を測ってしまう。ページの中で、動きの長さだけ待ってから描き直しを待つ

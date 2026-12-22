@@ -4,7 +4,7 @@
 :wiki-type: reference
 :wiki-verified: 2026-12-22 ai
 
-次は、Wine 11.0 の `cmd` で確かめたこと。Windows では試していない。
+次は、Wine 11.0 の `cmd` で確かめたこと。ここに書いた避け方をした `owlcast.cmd` は、GitHub Actions の Windows（英語のコードページ）でも動いた。日本語の Windows では試していない。
 
 * `cmd` は、バッチファイルをそのときのコードページで読む。932（日本語の Windows の既定）で UTF-8 の日本語を読むと、日本語の文字が直後の 1 文字を巻き込み、`：%url%` の `%` が消える
 * `chcp 65001` の後に読む行は、UTF-8 として読まれる。コンソールのないプロセスでは `chcp` が効かない

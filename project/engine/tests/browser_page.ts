@@ -69,6 +69,19 @@ export async function openPage(html: string) {
       await call("Input.dispatchKeyEvent", { type: "keyDown", key, ...KEYS[key] });
       await call("Input.dispatchKeyEvent", { type: "keyUp", key, ...KEYS[key] });
     },
+    /** 図とカードの動き（0.24 秒）が終わるまで待つ。遅いマシンでも足りるよう、ページの中で描き直しを待つ */
+    async still() {
+      await run(`(async () => {
+        const frame = () => new Promise((done) => requestAnimationFrame(done));
+        await new Promise((done) => setTimeout(done, 300));
+        await frame();
+        await frame();
+        const moving = document.getAnimations().filter(({ effect, playState }) =>
+          playState === "running" && effect.getComputedTiming().endTime !== Infinity);
+        await Promise.allSettled(moving.map(({ finished }) => finished));
+        await frame();
+      })()`);
+    },
     /** expression が真になるまで待つ */
     async until(expression: string) {
       for (let i = 0; i < 100; i++) {
