@@ -1,0 +1,8 @@
+/box/in/
+/box/out/
+/.owldex/
+/.superpowers/
+/.claude/settings.local.json
+/.claude/worktrees/
+/CLAUDE.local.md
+/CLAUDE.override.md

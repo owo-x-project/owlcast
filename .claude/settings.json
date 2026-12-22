@@ -1,0 +1,21 @@
+{
+  "enabledPlugins": {
+    "owldex@owldex": true,
+    "superpowers@claude-plugins-official": true,
+    "ponytail@ponytail": true
+  },
+  "extraKnownMarketplaces": {
+    "owldex": {
+      "source": {
+        "source": "github",
+        "repo": "owo-x-project/owldex"
+      }
+    },
+    "ponytail": {
+      "source": {
+        "source": "github",
+        "repo": "DietrichGebert/ponytail"
+      }
+    }
+  }
+}
