@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { assets } from "../src/assets.ts";
 import { findBrowser, openBrowser, settled } from "../src/check/browser.ts";
 import { exportHtml } from "../src/export/html.ts";
 import { makeShots } from "../src/check/shot.ts";
@@ -127,6 +128,23 @@ Deno.test("字幕の横と上の段に出るものが変われば、画像を作
     assert.ok(asked.some(([scene]) => scene === 0), `${change}`);
     await make(twoScenes());
   }
+  Deno.removeSync(dir, { recursive: true });
+});
+
+Deno.test("ページのひな型が変われば、すべての画像を作り直す", async () => {
+  const dir = Deno.makeTempDirSync();
+  const { asked, open } = fakeBrowser();
+  await makeShots(twoScenes(), "demo", seconds, dir, [], open);
+  asked.length = 0;
+  // ひな型の文面はテストから替えられないので、ひな型だけが入れる、操作のアイコンを替える
+  const { play } = assets.icons;
+  assets.icons.play = assets.icons.pause;
+  try {
+    await makeShots(twoScenes(), "demo", seconds, dir, [], open);
+  } finally {
+    assets.icons.play = play;
+  }
+  assert.equal(asked.length, 4);
   Deno.removeSync(dir, { recursive: true });
 });
 

@@ -121,7 +121,7 @@ Deno.test("マークには、名前と所だけが入り、未決事項の元の
 });
 
 // owldex-test: viewer.no-internal-notes
-Deno.test("ページで開けない用語、図、理由、リスクと、その根拠は、HTML に入らない", () => {
+Deno.test("ページで開けない用語、図、根拠は、HTML に入らない", () => {
   const proof = (name: string) =>
     `${name}:\n  title: ${name} の根拠\n  source: record\n  supports: reason\n` +
     "  checked: 2026-12-22\n  place: 議事録\n";
@@ -139,18 +139,16 @@ Deno.test("ページで開けない用語、図、理由、リスクと、その
     "demo/scripts/item.yaml": script(["focus: a"], ["run: swap"]) + "        terms: [受付]\n",
     "demo/evidence.yaml": proof("seen") + proof("unseen"),
     "demo/reasons.yaml":
-      "seen:\n  title: 見える理由\n  criteria: 基準\n  evidence: [seen]\n  at: map.a\n" +
-      "unseen:\n  title: 開けない理由\n  criteria: 基準\n  evidence: [unseen]\n",
-    "demo/risks.yaml": "unseen:\n  title: 開けないリスク\n  text: 中身\n",
+      "seen:\n  title: 見える理由\n  criteria: 基準\n  evidence: [seen]\n  at: map.a\n",
     "shared/glossary.yaml": "受付: 注文を受ける所\n別の用語: ほかの解説だけの説明\n",
     "shared/icons/hidden-icon.svg": "<svg/>",
   });
   assert.deepEqual(problems, []);
   const [data] = dataOf(guide!).guides;
   assert.deepEqual(
-    [data.glossary, data.figures, data.reasons, data.risks, data.evidence, data.images]
+    [data.glossary, data.figures, data.evidence, data.images]
       .map((items) => Object.keys(items).sort()),
-    [["受付"], ["late", "map", "map.large"], ["seen"], [], ["seen"], []],
+    [["受付"], ["late", "map", "map.large"], ["seen"], []],
   );
 });
 

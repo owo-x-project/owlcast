@@ -1,7 +1,6 @@
 // owldex-impl: check.screenshots
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { assets } from "../assets.ts";
 import { exportHtml, marksOf } from "../export/html.ts";
 import type { Guide, Line, Scene } from "../model/types.ts";
 import { listedItems, optionsOf } from "../timeline/events.ts";
@@ -106,9 +105,10 @@ function plan(guide: Guide, guideName: string, seconds: (line: Line) => number):
   const scenes = listedItems(guide).flatMap((item) =>
     guide.items[item].scenes.map((scene) => ({ item, scene }))
   );
-  // どの場面の画像にも出るもの。クレジットは、使う声で決まる
+  // どの場面の画像にも出るもの。解説のないページは、ひな型、スクリプト、スタイルだけになる。
+  // クレジットは、使う声で決まる
   const everywhere = JSON.stringify([
-    [assets.script, assets.style, guide.images, marksOf(guide), guide.options],
+    [exportHtml([], new Map()), guide.images, marksOf(guide), guide.options],
     Object.keys(guide["open-items"]).length,
     [...new Set(spokenLines(guide).map(({ speaker }) => speaker))].sort(),
   ]);

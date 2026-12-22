@@ -110,10 +110,10 @@ export type Reason = {
   criteria: string;
   rejected?: { name: string; why: string }[];
   evidence?: string[];
-  at?: string[];
+  at: string[];
 };
 
-export type Risk = { title: string; text: string; evidence?: string[]; at?: string[] };
+export type Risk = { title: string; text: string; evidence?: string[]; at: string[] };
 
 export type Faq = { question: string; answer: string; evidence?: string[] };
 

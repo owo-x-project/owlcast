@@ -580,6 +580,8 @@ Deno.test("根拠、理由、質問、未決事項、用語の誤りは、その
   change("demo/evidence.yaml", "source: code", "source: cod", /evidence\.yaml:9: .*cod/);
   change("demo/reasons.yaml", "[spec]", "[spce]", /reasons\.yaml:6: .*spce/);
   change("demo/reasons.yaml", "[spec]", "[spec, spec]", /reasons\.yaml:6: .*重なって.*spec/);
+  change("demo/reasons.yaml", "  at: [map.a]\n", "", /reasons\.yaml:2: .*at/);
+  change("demo/reasons.yaml", "[map.a]", "[]", /reasons\.yaml:7: 1 つ以上/);
   change("demo/reasons.yaml", "map.a", "map.x", /reasons\.yaml:7: .*map\.x/);
   change("demo/reasons.yaml", "map.a", "map.a.extra", /reasons\.yaml:7: .*map\.a\.extra/);
   change("demo/open-items.yaml", "[即時, 毎晩]", "[即時]", /open-items\.yaml:4: .*2 つ以上/);

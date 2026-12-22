@@ -153,21 +153,29 @@ Deno.test("どこからも使われていない根拠、図、質問、名前を
   assert.deepEqual(found.map((p) => p.split(": ")[0]), ["motions.yaml:1", "motions.yaml:3"]);
 });
 
-Deno.test("図の場所がなく、どこからも開けない理由とリスクは問題になる。未決事項は一覧から開ける", () => {
-  const reason = "why:\n  title: 理由\n  criteria: 基準\n";
-  const risk = "late:\n  title: 遅れ\n  text: 遅れる\n";
-  expectOne(check({ "demo/reasons.yaml": reason }), /reasons\.yaml:1: .*at.*開けない理由.*why/);
-  expectOne(check({ "demo/risks.yaml": risk }), /risks\.yaml:1: .*at.*開けないリスク.*late/);
-  expectOne(check({ "demo/risks.yaml": `${risk}  at: []\n` }), /risks\.yaml:1: .*late/);
-  const item = "when:\n  title: 時期\n  when: later\n  decide-by: 公開の後\n";
+Deno.test("マークを付ける図がどの場面にも出ない理由とリスクは、使われていないので問題になる。未決事項は一覧から開ける", () => {
+  const files = {
+    "demo/figures/base.yaml": MAP,
+    "demo/figures/map.yaml": "type: diagram\nextends: base\n",
+  };
+  const reason = (at: string) => ({
+    ...files,
+    "demo/reasons.yaml": `why:\n  title: 理由\n  criteria: 基準\n  at: ${at}\n`,
+  });
+  const risk = (at: string) => ({
+    ...files,
+    "demo/risks.yaml": `late:\n  title: 遅れ\n  text: 遅れる\n  at: ${at}\n`,
+  });
+  expectOne(check(reason("base.a")), /reasons\.yaml:1: .*開けない理由.*why/);
+  expectOne(check(risk("[base.a, base.b]")), /risks\.yaml:1: .*開けないリスク.*late/);
+  // 1 つでも、場面に出る図を指していればよい。動きで出す図も数える
+  assert.deepEqual(check(reason("[base.a, map.a]")), []);
   assert.deepEqual(
-    check({
-      "demo/reasons.yaml": `${reason}  at: map.a\n`,
-      "demo/risks.yaml": `${risk}  at: map.a\n`,
-      "demo/open-items.yaml": item,
-    }),
+    check({ ...risk("base.a"), "demo/scripts/item.yaml": script(["focus: a"], ["show: base"]) }),
     [],
   );
+  const item = "when:\n  title: 時期\n  when: later\n  decide-by: 公開の後\n  at: base.a\n";
+  assert.deepEqual(check({ ...files, "demo/open-items.yaml": item }), []);
 });
 
 Deno.test("目次のどこにも載せていない台本は、使われていないので問題になる", () => {

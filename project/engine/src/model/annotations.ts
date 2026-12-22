@@ -44,19 +44,19 @@ export const evidence: Parse<Evidence> = (node, source) => {
 /** at は、マークを付ける所。「<図>.<ノード>」で書く */
 export const annotations = (evidence: string[] | undefined, at: Parse<string>) => {
   const proof = { evidence: distinct(list(oneOf("根拠", evidence))) };
-  const marked = { at: oneOrMore(at) };
-  const reason: Parse<Reason> = object({ title: text, criteria: text }, {
+  // 理由とリスクは、マークからしか開けない
+  const marked = { at: filled(oneOrMore(at)) };
+  const reason: Parse<Reason> = object({ title: text, criteria: text, ...marked }, {
     rejected: list(object({ name: text, why: text })),
     ...proof,
-    ...marked,
   });
-  const risk: Parse<Risk> = object({ title: text, text }, { ...proof, ...marked });
+  const risk: Parse<Risk> = object({ title: text, text, ...marked }, proof);
   const faq: Parse<Faq> = object({ question: text, answer: text }, proof);
   const openItem: Parse<OpenItem> = (node, source) => {
     const common = { title: text, when: oneOf("決める時期の種類", ["blocking", "later"]) };
     const choice = { candidates: filled(list(text), 2), affects: text };
     const time = { "decide-by": text };
-    const more = { ...marked, source: text };
+    const more = { at: oneOrMore(at), source: text };
     return value(node, "when") === "blocking"
       ? object({ ...common, ...choice }, { ...time, ...more })(node, source)
       : value(node, "when") === "later"

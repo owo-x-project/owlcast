@@ -103,18 +103,19 @@ function unused(guide: Guide): Problem[] {
     ...Object.values(guide.risks),
     ...Object.values(guide.faq),
   ].flatMap((item) => item.evidence ?? []);
-  const shown = shownFigures(guide, [
+  const names = [
     ...scenes.map(({ figure }) => figure),
     ...used.flatMap((motion) => "show" in motion ? [motion.show] : []),
-  ]);
+  ];
+  const shown = shownFigures(guide, names);
   const listed = listedItems(guide);
   const inherited = Object.values(guide.figures)
     .flatMap((figure) => figure.type === "diagram" && figure.extends ? [figure.extends] : []);
-  const unplaced = (what: string, items: Record<string, { at?: string[] }>) =>
+  const unopened = (what: string, items: Record<string, { at: string[] }>) =>
     Object.entries(items).flatMap(([name, item]) =>
-      item.at?.length ? [] : [problemAt(
+      item.at.some((at) => names.includes(at.split(".")[0])) ? [] : [problemAt(
         item,
-        `マークを付ける所（at）がないので、ページのどこからも開けない${what}です：${name}`,
+        `マークを付ける図（at）がどの場面にも出ないので、ページのどこからも開けない${what}です：${name}`,
       )]
     );
   const report = (what: string, items: Record<string, object>, isUsed: (name: string) => boolean) =>
@@ -125,8 +126,8 @@ function unused(guide: Guide): Problem[] {
     ...report("台本", guide.items, (name) => listed.includes(name)),
     ...report("根拠", guide.evidence, (name) => evidence.includes(name)),
     ...report("図", guide.figures, (name) => shown.has(name) || inherited.includes(name)),
-    ...unplaced("理由", guide.reasons),
-    ...unplaced("リスク", guide.risks),
+    ...unopened("理由", guide.reasons),
+    ...unopened("リスク", guide.risks),
     ...report("質問", guide.faq, (name) => lines.some(({ faq }) => faq === name)),
     ...report("名前を付けた動き", guide.motions, (name) => runs.has(name)),
   ];

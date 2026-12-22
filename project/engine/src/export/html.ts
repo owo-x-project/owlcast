@@ -116,7 +116,7 @@ function escape(text: string): string {
 
 /** ページで開けるものだけを、1 つずつ選んで入れる */
 function pageGuide(guide: Guide, pageLine: (guide: Guide, line: Line) => PageLine): PageGuide {
-  const { title, goal, premises, options, main, motions, faq } = guide;
+  const { title, goal, premises, options, main, motions, reasons, risks, faq } = guide;
   const items = Object.fromEntries(
     listedItems(guide).map((id) => {
       const { title, scenes } = guide.items[id];
@@ -137,8 +137,6 @@ function pageGuide(guide: Guide, pageLine: (guide: Guide, line: Line) => PageLin
     guide.figures,
     shownFigures(guide, [...scenes.map(({ figure }) => figure), ...shown]),
   );
-  const reasons = marked(guide.reasons);
-  const risks = marked(guide.risks);
   const proofs = [scenes, ...[reasons, risks, faq].map((items) => Object.values(items))].flat()
     .flatMap(({ evidence = [] }) => evidence);
   return {
@@ -168,10 +166,6 @@ function pick<T>(items: Record<string, T>, names: Iterable<string>): Record<stri
   const wanted = new Set(names);
   return Object.fromEntries(Object.entries(items).filter(([name]) => wanted.has(name)));
 }
-
-/** 理由とリスクは、図のマークからしか開けない */
-const marked = <T extends { at?: string[] }>(items: Record<string, T>) =>
-  pick(items, Object.keys(items).filter((id) => items[id].at?.length));
 
 const without = <T extends object, K extends keyof T>(items: Record<string, T>, ...keys: K[]) =>
   Object.fromEntries(
