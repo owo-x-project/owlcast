@@ -1,0 +1,37 @@
+direction: right
+
+ai: AI\nClaude Code
+data: 解説のデータ\ndocs/guides/ {shape: cylinder}
+html: 解説のページ\n1 つの HTML {shape: page}
+
+plugin: プラグイン {
+  skill: スキル\n作り方を案内する
+  launcher: 起動スクリプト\n実行ファイルを取得して起動する
+}
+
+exe: 実行ファイル {
+  loader: データの読み込み\n形と参照を確かめる
+  timeline: 時刻から姿を求めるコード
+  check: 検査
+  voice: 音声合成
+  export: エクスポート
+}
+
+cache: 音声のキャッシュ {shape: cylinder}
+core: VOICEVOX CORE\n動的ライブラリ
+
+ai -> plugin.skill: 読む
+ai -> data: 書く
+ai -> plugin.launcher: 検査とエクスポートを頼む
+plugin.launcher -> exe: 起動する
+exe.loader -> data: 読む
+exe.check -> exe.loader: 解説を受け取る
+exe.check -> exe.timeline: 時刻ごとの姿を求める
+exe.check -> cache: クリップの長さを読む
+exe.voice -> exe.loader: 文を受け取る
+exe.voice -> core: 声を合成する
+exe.voice -> cache: クリップを置く
+exe.export -> exe.loader: 解説を受け取る
+exe.export -> exe.timeline: 再生のコードとして入れる
+exe.export -> cache: クリップを読む
+exe.export -> html: 書く

@@ -1,0 +1,32 @@
+= 検査の設計
+:description: 時刻ごとの姿を計算で求める検査と、画像の作り方
+:toc: left
+
+データを読み、場面ごとに必要な時刻の姿を計算し、姿どうしを比べる。
+ページを開くのは、画像を作るときだけにする。
+
+[#computed]
+== 図の姿は、ブラウザーを開かずに計算で求める
+
+再生と同じ、時刻から姿を求めるコード（xref:../architecture.adoc#shared-timeline[場面の姿は、データと時刻だけで決まる]）を使い、文の始まりと、動きの始まりと終わりの時刻の姿だけを求める。
+案のある図は、案ごとに求める。
+
+* 文の長さは、クリップがあればその長さ、なければ文字数からの見込みを使う。音声を作る前にも検査できる
+* 文字の幅は、全角を 1 文字分、半角を 0.6 文字分として、実際より広めに見積もる。見る人のパソコンの書体で幅が変わるため
+* 根拠の種類は、xref:../authoring/design.adoc#evidence-kinds[根拠の種類と、裏付けられること] の表と照らす
+
+満たす要件: xref:requirements.adoc#check.no-waiting[検査は、再生も待ち時間もなしで進める]、xref:requirements.adoc#check.fast[場面 100、文 600 の解説を 10 秒以内に検査する]、xref:requirements.adoc#check.data[データの誤りを見つける]、xref:requirements.adoc#check.figures[図の重なり、交差、はみ出しを見つける]、xref:requirements.adoc#check.motions[話しているのに図が変わらない所と、途中で切れる動きを見つける]
+
+[#screenshots]
+== 画像は、選んだ文の時刻へ直に飛んで作る
+
+ブラウザーをヘッドレスで 1 つだけ開き、エクスポートと同じページを一時的な場所に作って、時計を文ごとの時刻に合わせ、描き終えた合図を受けてから画像にする。
+音声のない文は、文字数から見込んだ長さで扱う。
+既定では、前に画像にしたときから姿の変わった場面だけを作る。
+使うブラウザーは、環境変数 `OWLCAST_BROWSER` で指定できる。
+
+満たす要件: xref:requirements.adoc#check.screenshots[ブラウザーがあれば、選んだ場面の見た目を画像にできる]
+
+== 要件のとおりに作るもの
+
+* xref:requirements.adoc#check.all-problems[見つけた問題を一度にすべて、ファイルと行と一緒に出す]

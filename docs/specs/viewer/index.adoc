@@ -1,0 +1,16 @@
+= 解説のページ
+:description: エクスポートした HTML で、見る人が解説を再生し、理由や根拠をその場で開く画面
+:toc: left
+
+エクスポートした 1 つの HTML の、画面、再生、エクスポートの形を受け持つ。
+色、文字、余白などの見た目の決まりは含まない（リポジトリのルートの `DESIGN.md` が受け持つ）。
+
+== 知りたいこと
+
+* 複数の解説を 1 つにまとめるとどうなるか: xref:requirements.adoc#viewer.export-selection[1 つでも、選んだ複数でもエクスポートできる]
+* 音が鳴らない環境でどうなるか: xref:design.adoc#clock[声、字幕、図の動きを 1 つの時計で進める]
+
+== 文書
+
+* xref:requirements.adoc[解説のページの要件]
+* xref:design.adoc[解説のページの設計]

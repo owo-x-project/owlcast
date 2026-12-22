@@ -1,0 +1,11 @@
+= 音声
+:description: 台本の文を、四国めたんとずんだもんの声のクリップにする
+:toc: left
+
+台本の文を VOICEVOX の声で読み上げ、文ごとのクリップにする。
+クリップをいつ鳴らすかは xref:../viewer/index.adoc[解説のページ]、VOICEVOX の取得は xref:../distribution/index.adoc[配布とライセンス] が受け持つ。
+
+== 文書
+
+* xref:requirements.adoc[音声の要件]
+* xref:design.adoc[音声の設計]

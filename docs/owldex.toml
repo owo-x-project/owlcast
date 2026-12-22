@@ -1,5 +1,7 @@
 [plugins.plan]
 
+[plugins.decisions]
+
 [plugins.diagram]
 
 [plugins.wiki]

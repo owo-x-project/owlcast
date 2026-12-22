@@ -1,0 +1,58 @@
+= 配布とライセンスの設計
+:description: 実行ファイルと VOICEVOX の取得の順序と、ライセンスを確かめる場所
+:toc: left
+
+プラグインにはスキルと小さな起動スクリプトだけを入れ、実行ファイルは GitHub Releases から、VOICEVOX は公式の配布元から取得する。
+
+[#launcher]
+== 実行ファイルは、初回に自分の OS の分だけを取得する
+
+. 起動スクリプトが OS と CPU を調べる。対応していなければ、対応する環境を示して止まる
+. プラグインと同じバージョンの実行ファイルが OS のキャッシュの場所になければ、GitHub Releases から一時的な名前で取得する
+. プラグインに書いてあるチェックサムと照らし、合えば正しい名前に替えて起動する
+
+起動スクリプトは、Linux、macOS、Git Bash 向けの sh と、Windows 向けの cmd を用意する。
+
+満たす要件: xref:requirements.adoc#distribution.no-setup[使う人が入れるのは Claude Code だけ]、xref:requirements.adoc#distribution.platforms[Linux、macOS、Windows で動く]、xref:requirements.adoc#distribution.verified-download[取得したものは、チェックサムを確かめてから使う]
+
+[#voicevox]
+== VOICEVOX は、2 人の声に要る 4 つだけを取得する
+
+[cols="2,3"]
+|===
+|取得するもの |配布元
+
+|VOICEVOX CORE の C API のライブラリ
+|GitHub の `VOICEVOX/voicevox_core` のリリース
+
+|VOICEVOX ONNX Runtime
+|GitHub の `VOICEVOX/onnxruntime-builder` のリリース
+
+|音声モデル `0.vvm`（四国めたんとずんだもんのノーマルを含む）
+|GitHub の `VOICEVOX/voicevox_vvm` のリリース
+
+|Open JTalk の辞書
+|GitHub の `r9y9/open_jtalk` のリリース
+|===
+
+* バージョン、URL、チェックサムは実行ファイルの中で固定する。合わせて約 90 MB になる
+* 同意は、AI がスキルの案内に従って人から得て、同意を表す引数を付けて取得のコマンドを呼ぶ。引数がなければ、規約の場所と取得する量を出して止まる
+* 取得したものは OS のキャッシュの場所に置き、規約のファイルも一緒に残す
+
+満たす要件: xref:requirements.adoc#distribution.voicevox-consent[VOICEVOX は同梱せず、同意を得てから公式の配布元から取得する]
+
+[#license-gate]
+== 依存のライセンスは、CI で許可した一覧と照らす
+
+* 許可するライセンスの一覧をリポジトリに置き、一覧にないライセンスの依存が増えたら CI を止める
+* 依存が別のライセンスの部品を抱えていることがあるため、依存を足すときは、中に入っている部品のライセンスも確かめる。Deno のように部品の多いものは、配布元が示す一覧で確かめる
+* ライセンスの一覧と文面は、リリースのときに依存から作り、実行ファイルと同じリリースに添える
+
+満たす要件: xref:requirements.adoc#distribution.permissive-only[配るものには制限の緩いライセンスの依存だけを入れる]、xref:requirements.adoc#distribution.notices[入れた依存の著作権とライセンスの表示を、配るものに添える]
+
+== 要件のとおりに作るもの
+
+* xref:requirements.adoc#distribution.license[owlcast は MIT か Apache-2.0 のどちらかを選んで使える]
+* xref:requirements.adoc#distribution.no-third-party-assets[他者の画像、書体、キャラクターの絵をリポジトリに入れない]
+* xref:requirements.adoc#distribution.no-private-content[公開するリポジトリに、特定の案件や会社の中身を入れない]
+* xref:requirements.adoc#distribution.voice-duties[声の利用規約で、解説を配る人が守ることを伝える]

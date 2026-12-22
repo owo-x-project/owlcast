@@ -1,0 +1,50 @@
+= 音声の設計
+:description: VOICEVOX CORE の使い方、声の設定、クリップの形とキャッシュ
+:toc: left
+
+実行ファイルが VOICEVOX CORE の動的ライブラリを読み込み、文ごとに合成し、Opus に圧縮してキャッシュに置く。
+
+[#synthesis]
+== VOICEVOX CORE を直に呼び出して合成する
+
+. 文に、共有の読み方の辞書（`docs/guides/shared/readings.yaml`）を当てる。長い語から順に置き換える
+. 話す人のスタイル（四国めたんは 2、ずんだもんは 3）で、VOICEVOX CORE に読み上げの設定を作らせる
+. 声の設定を次の値に替えて合成する
+
+[cols="1,1"]
+|===
+|設定 |値
+
+|話速
+|1.5
+
+|抑揚
+|1.1
+
+|始めの無音
+|0.05 秒
+
+|終わりの無音
+|0.08 秒
+|===
+
+満たす要件: xref:requirements.adoc#voice.two-speakers[解説は四国めたん、質問はずんだもんが話す]、xref:requirements.adoc#voice.base-speed[VOICEVOX の 1.5 倍速を等倍とする]、xref:requirements.adoc#voice.readings[字幕の書き方を変えずに、読み方だけを直せる]、xref:requirements.adoc#voice.no-extra-install[Docker、ffmpeg、VOICEVOX のアプリがなくても合成できる]
+
+[#clips]
+== クリップは 32 kbps のモノラルの Opus とし、WebM に入れる
+
+MP3 は、よく使われるエンコーダー（LAME）が LGPL のため使わない。
+Ogg に入れた Opus は、Safari で長さを正しく読めないことがあるため、WebM に入れる。
+
+[#cache]
+== キャッシュは、中身から決めた名前で OS のキャッシュの場所に置く
+
+クリップの名前は、読み方を当てた後の文、話す人、声の設定、VOICEVOX CORE と音声モデルのバージョン、圧縮の設定から決める。
+どれかが変われば名前が変わり、合成し直しになる。
+使う側のリポジトリには何も置かない。
+
+満たす要件: xref:requirements.adoc#voice.incremental[直した文だけを合成し直す]
+
+== 要件のとおりに作るもの
+
+* xref:requirements.adoc#voice.natural-pause[文と文、場面と場面の間に、聞いていて不自然な間を空けない]（長さは xref:../viewer/design.adoc#clock[声、字幕、図の動きを 1 つの時計で進める] に書く）

@@ -1,0 +1,240 @@
+= 解説のデータの設計
+:description: ファイルの分け方、台本、図表、動き、根拠などの書き方
+:toc: left
+
+解説は YAML のファイルに分けて持つ。
+台本の文が、図、動き、用語、根拠などを名前で指し、読み込むときにすべての名前が見つかることを確かめる。
+
+[#files]
+== 解説は docs/guides/ の下に 1 つずつフォルダで持つ
+
+[source,text]
+----
+docs/guides/
+  shared/
+    glossary.yaml        用語と説明
+    readings.yaml        字幕の書き方と、読み上げの読み方
+    icons/               アイコンの画像と、取得元と利用条件を書いた README.md
+  <解説の名前>/
+    guide.yaml           方針、案、目次
+    scripts/<項目>.yaml   項目ごとの台本
+    figures/<図>.yaml     図、表、グラフを 1 枚ずつ
+    motions.yaml         名前を付けた動き
+    evidence.yaml        根拠
+    reasons.yaml         選んだ理由
+    risks.yaml           残っているリスク
+    faq.yaml             よくある質問
+    open-items.yaml      決まっていないこと
+----
+
+* `guide.yaml` のあるフォルダだけを解説として扱う
+* 使わないファイルは置かなくてよい
+* 解説、項目、場面、図、ノードなどの名前は、小文字の英字、数字、ハイフンで書く
+* 知らないキーがあれば、書き間違いとして止める
+
+満たす要件: xref:requirements.adoc#guide.text-data[台本、図表、動き、根拠、理由、用語、リスクを、Git で差分を読めるテキストで持つ]、xref:requirements.adoc#guide.independent[解説は 1 つずつ独立して持ち、ほかの解説がなくてもエクスポートできる]、xref:requirements.adoc#guide.generic-location[置き場は docs/guides/ とし、製品名の付いたディレクトリを作らせない]
+
+[#policy]
+== 方針、案、目次は guide.yaml に書く
+
+[source,yaml]
+----
+title: 注文システムの現状
+kind: onboarding            # onboarding（現状整理）、planning（計画）、introduction（紹介）
+audience: 来月から開発に加わるエンジニア
+goal: 注文が届いてから発送されるまでに、どこで何が動くかを説明できる
+withhold: 取引先の名前と、契約の金額
+as-of: 2026-12-22
+premises:                   # 「目的と前提」に出す
+  - 国内の注文だけを扱う
+options:                    # 見比べる案。無ければ書かない
+  - {id: small, name: まとめて置く}
+  - {id: large, name: 分けて置く}
+main: [overview, order-flow]
+deep-dives:
+  - group: 止まるとき
+    items: [stock-outage]
+----
+
+満たす要件: xref:requirements.adoc#guide.policy[解説ごとに、種類、見る人、伝えること、見せてはいけないことを方針として持つ]、xref:requirements.adoc#guide.as-of[中身をいつ確かめたかを持つ]
+
+[#scripts]
+== 台本の文に、話す人、動き、用語、質問を付ける
+
+[source,yaml]
+----
+title: 注文が集中したとき
+scenes:
+  - id: queue
+    figure: overview
+    evidence: [queue-order]
+    lines:
+      - zundamon: 注文が集中したら、止まっちゃうのだ？
+        motion:
+          - focus: [reception, stock]
+          - spotlight: [reception]
+      - metan: いいえ。いったん待ち行列にためて、順番に処理するの。
+        motion:
+          - flow: reception-queue
+          - note: {title: 止めずにためる}
+        terms: [待ち行列]
+        faq: queue-limit
+      - metan: 1 日に受けられる数は、今の 3 倍くらいになる見込みよ。
+        basis: estimate
+----
+
+* 話す人は、文のキー（`metan` か `zundamon`）で示す
+* `terms` には用語を書く。文の中の語句と用語の名前が違うときは `{phrase: <文の中の語句>, term: <用語>}` と書く
+* `basis` は、根拠を付けられない文に付ける。`decision` は決め事、`estimate` は見込みを表す
+* `open-items` には、その文で話す未決事項の名前を書く
+* `figure` は場面の始めに出す図。途中で替えるときは動きの `show` を使う
+
+[#figures]
+== 図は、座標で置いたノード、枠、線、帯で描く
+
+`figures/<図>.yaml` の `type` で、箱と線の図（`diagram`）、比較表（`table`）、グラフ（`chart`）を分ける。
+
+[source,yaml]
+----
+type: diagram
+size: [1600, 900]
+frames:
+  - {id: site, box: [40, 40, 900, 700], label: 注文サイト}
+nodes:
+  - {id: reception, at: [160, 300], icon: server, label: 受付, note: 注文を受け取る, in: site}
+  - {id: queue, at: [480, 300], icon: queue, label: 待ち行列, in: site}
+lines:
+  - {id: reception-queue, from: reception, to: queue}
+----
+
+* ノードには、アイコンとラベルを並べる形と、文字の入った箱の形がある。最初から隠しておき、動きで出すノードには `hidden: true` を付ける
+* 線は縦と横だけで引く。曲げるときは、通る点を `via` に書く
+* 帯（`lanes`）は、登場するものごとに横に並べ、手順の箱を左から右へ置くのに使う
+* 比較表は、行と列の名前とセルの文字を持つ。列は案と対応させられる
+* グラフは、棒、積み上げ棒、折れ線とし、元の数値と単位を持つ
+* 比較表とグラフは、単独の図としても、箱と線の図の右に重ねても出せる
+
+満たす要件: xref:requirements.adoc#guide.free-layout[図の配置は、題材ごとに座標で決める]
+
+[#options]
+== 案ごとの図は 1 枚ずつ別のファイルにする
+
+`figures/overview.small.yaml` のように、図の名前の後に案の名前を付けると、その案を選んでいる間はその図を出す。
+案の名前の付いていない図は、どの案でも同じものを出す。
+1 枚に複数の案を重ねると線が回り込んで読みにくくなるため、重ねて描かない。
+動きやマークが指す名前は、少なくとも 1 つの案の図になければならない。
+見ている案の図に名前がなければ、その部品だけを飛ばす。
+
+共通のノードや枠は、`extends: <図>` で別の図から受け継ぐ。同じ名前のものは、受け継いだ側で上書きする。
+
+満たす要件: xref:requirements.adoc#guide.compare-options[解説ごとに案を決め、案ごとに図、表、グラフを切り替えられる]
+
+[#motions]
+== 動きは部品の組み合わせで書く
+
+文の `motion` に並べた部品は、文を話し始めるときに同時に始まる。
+`sequence` の中に並べた部品は順番に進み、その中の `together` に並べた部品は同時に進む。
+長さは、等倍で再生したときの秒で書き、省けば部品ごとの既定の長さになる。
+
+[cols="1,3,2"]
+|===
+|部品 |すること |いつまで残るか
+
+|`focus`
+|書いたノードが収まるように寄る。空なら全体を映す
+|次の `focus` か `show` まで
+
+|`spotlight`
+|書いたノードを明るくし、ほかを暗くする。空なら戻す
+|次の `spotlight` か `show` まで
+
+|`highlight`
+|線、表の行、グラフの項目を強調する
+|次の `highlight` か `clear` まで
+
+|`flow`
+|線の上に印を流す。続けて通る線を順に書ける。逆向きと、印の形（丸か鍵）を選べる
+|流れ終わるまで
+
+|`stop`、`start`
+|ノードを止まった姿、動いている姿にする。隠したノードは `start` で出る。枠を書くと、中のノードをまとめて変える
+|同じノードへの次の `stop`、`start` か、`clear` まで
+
+|`spawn`、`remove`
+|ノードの所に、書いた数だけ一時的な部品を出す、消す
+|`remove` か `clear` まで
+
+|`count`
+|数を数え上げて見せる（待ち時間など）
+|最後の数を、`clear` まで
+
+|`note`
+|図の左下に、題と短い行のメモを出す
+|`clear` まで。`stamp` と合わせて 4 つを超えたら、古いものから消す
+
+|`stamp`
+|「拒否」のような結果を、短い文字で目立たせる
+|`note` と同じ
+
+|`option`
+|見せる案を切り替える
+|次の `option` か、場面の終わりまで。終わると、見る人が選んでいた案に戻す
+
+|`show`
+|図を替えるか、比較表やグラフを図の右に重ねる
+|次の `show` か、場面の終わりまで
+
+|`pulse`
+|理由、リスク、未決事項のマークや、画面の案の切り替えなどを光らせる
+|光り終わるまで
+
+|`wait`
+|`sequence` の中で待つ
+|—
+
+|`clear`
+|`highlight`、`stop`、`start`、`spawn`、`count`、`note`、`stamp` で変えた姿を戻す。寄り、明るさ、案、図は変えない
+|—
+
+|`run`
+|`motions.yaml` で名前を付けた組み合わせを使う
+|中の部品ごと
+|===
+
+場面が替わると、すべて元に戻る。
+
+題材に要る動きがこの部品で表せないときは、題材の側にプログラムを書かず、owlcast に部品を足す。
+
+満たす要件: xref:requirements.adoc#guide.reusable-motions[動きは部品を組み合わせて作り、名前を付けて使い回せる]
+
+[#annotations]
+== 根拠、理由、リスク、未決事項は、種類ごとのファイルに書く
+
+* 根拠（`evidence.yaml`）は、題、種類、何を裏付けるか、場所、開いて確かめた日を持つ。種類と裏付けるものの組み合わせは xref:../authoring/design.adoc#evidence-kinds[根拠の種類と、裏付けられること] に従う
+* 根拠の場所は、見る人が開ける URL で書く。URL がない資料は、題と置き場所を文字で書く
+* ソースコードを指す根拠は、コミットと、ファイルと行を持つ。リポジトリが Web で見られるなら、そのコミットの行を指す URL も書く
+* 理由、リスク、未決事項は、マークを付ける図とノードを `at` に持つ。選んでいる案の図にそのノードがなければ、マークは出さない
+* 理由は、判断の基準、採らなかった案、根拠を持つ
+* よくある質問の答えと、リスクにも、根拠を付けられる
+* 未決事項（`open-items.yaml`）は、次の形で書く
+
+[source,yaml]
+----
+stock-timing:
+  title: 在庫の更新は即時か、毎晩か
+  when: blocking            # blocking（決めないと進めない）、later（後で決める）
+  candidates: [即時, 毎晩]
+  affects: 費用、注文の流れ
+  at: [overview.stock]
+  source: docs/plans/main/phase-04-discussion-stock.md
+overseas:
+  title: 海外発送への対応
+  when: later
+  decide-by: 国内版の公開後
+----
+
+`when: blocking` では `candidates` と `affects` が、`when: later` では `decide-by` が要る。`at` と `source` は、どちらでも省ける。
+
+元になる正本や計画がまだなければ、このファイルだけに書いてよい。
+
+満たす要件: xref:requirements.adoc#guide.open-items[決まっていないことは一覧にするが、進み具合は管理しない]

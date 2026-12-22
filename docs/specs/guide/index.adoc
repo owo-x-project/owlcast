@@ -1,0 +1,17 @@
+= 解説のデータ
+:description: 台本、図表、動き、根拠などを、Git で差分を追えるファイルで持つ形
+:toc: left
+
+解説の中身を、使う側のリポジトリに置くテキストのファイルとして持つ。
+中身をどう考えて書くかは xref:../authoring/index.adoc[解説の作り方の案内]、どう見せるかは xref:../viewer/index.adoc[解説のページ] が受け持つ。
+
+== 知りたいこと
+
+* ファイルの置き場と分け方: xref:design.adoc#files[解説は docs/guides/ の下に 1 つずつフォルダで持つ]
+* 使える動きの部品: xref:design.adoc#motions[動きは部品の組み合わせで書く]
+* 案ごとに図を変える方法: xref:design.adoc#options[案ごとの図は 1 枚ずつ別のファイルにする]
+
+== 文書
+
+* xref:requirements.adoc[解説のデータの要件]
+* xref:design.adoc[解説のデータの設計]

@@ -1,0 +1,17 @@
+= 解説の作り方の案内
+:description: 深掘りの選び方、台本、図表、動き、根拠の決め方を、AI に案内するスキル
+:toc: left
+
+AI が解説を書くときの、進め方と判断の基準を受け持つ。
+データの形は xref:../guide/index.adoc[解説のデータ]、機械で見つけられる誤りは xref:../check/index.adoc[検査] が受け持つ。
+
+== 知りたいこと
+
+* ソースコードを根拠にしてよいのはいつか: xref:requirements.adoc#authoring.evidence-by-claim[根拠は、言っていることの種類で選ぶ]
+* 何を深掘りにするか: xref:design.adoc#deep-dives[見る人の判断が変わる疑問だけを深掘りにする]
+* どの図表を選ぶか: xref:design.adoc#figure-choice[図表は、伝えたいことの形で選ぶ]
+
+== 文書
+
+* xref:requirements.adoc[解説の作り方の案内の要件]
+* xref:design.adoc[解説の作り方の案内の設計]

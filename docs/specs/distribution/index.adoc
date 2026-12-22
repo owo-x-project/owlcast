@@ -1,0 +1,16 @@
+= 配布とライセンス
+:description: プラグインと実行ファイルの届け方、VOICEVOX の取得、公開するときに守るライセンスの決まり
+:toc: left
+
+owlcast を使う人の手元に届けることと、公開するものの権利を守ることを受け持つ。
+
+== 知りたいこと
+
+* 対応する OS: xref:requirements.adoc#distribution.platforms[Linux、macOS、Windows で動く]
+* VOICEVOX をリポジトリに入れてよいか: xref:requirements.adoc#distribution.voicevox-consent[VOICEVOX は同梱せず、同意を得てから公式の配布元から取得する]
+* 会社の案件の情報を例に使ってよいか: xref:requirements.adoc#distribution.no-private-content[公開するリポジトリに、特定の案件や会社の中身を入れない]
+
+== 文書
+
+* xref:requirements.adoc[配布とライセンスの要件]
+* xref:design.adoc[配布とライセンスの設計]

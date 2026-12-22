@@ -1,0 +1,63 @@
+= VOICEVOX CORE で四国めたんとずんだもんの声を作る
+:description: Docker なしで VOICEVOX の声を作るのに要る配布物、利用条件、呼び出し方、試して分かったこと
+:toc: left
+:wiki-type: reference
+:wiki-verified: 2026-12-22 ai
+:wiki-stale-after: 2027-06-30
+
+VOICEVOX CORE は、VOICEVOX の音声合成の部分を C の動的ライブラリとして配っているもの{empty}footnote:[https://github.com/VOICEVOX/voicevox_core[VOICEVOX/voicevox_core]]。
+Docker で動かす VOICEVOX ENGINE（配布物は約 1.9 GB）を使わずに、同じ声を作れる。
+
+== 要る配布物
+
+[cols="2,1,1,2"]
+|===
+|配布物 |試したバージョン |Linux x64 の大きさ |ライセンス
+
+|VOICEVOX CORE の C API
+|0.17.1
+|約 1.5 MB
+|MIT（0.16 より前のビルド済みのものは別のライセンス）
+
+|VOICEVOX ONNX Runtime
+|1.17.3
+|約 6.8 MB
+|専用の利用規約
+
+|音声モデル `0.vvm`{empty}footnote:[https://github.com/VOICEVOX/voicevox_vvm[VOICEVOX/voicevox_vvm]]
+|0.17.1
+|約 59 MB
+|専用の利用規約
+
+|Open JTalk の辞書（`r9y9/open_jtalk` のリリース v1.11.1）
+|1.11
+|約 24 MB（展開すると約 103 MB）
+|BSD 系
+|===
+
+* `0.vvm` に、四国めたん（ノーマルのスタイル ID は 2）とずんだもん（同 3）の両方が入っている
+* CORE の C API の配布物は、Linux（x64、arm64）、macOS（x64、arm64）、Windows（x64、x86）向けがある
+* Python の wheel の名前から、Linux では glibc 2.34 以降が要ると見られる
+* 公式のダウンローダーは、対話の画面で利用規約への同意を求めるため、自動の処理からは使いにくい。個々の配布物は、リリースの URL から直に取得できる
+
+== 利用条件
+
+* ONNX Runtime と音声モデルの規約は、商用の利用と、アプリケーションに組み込んでの再配布を認めている。逆コンパイルとリバースエンジニアリングは禁止
+* 作った音声には「VOICEVOX:四国めたん」「VOICEVOX:ずんだもん」のクレジットが要る
+* 音声の利用をほかの人に許すときは、その人にも声の規約を守らせる義務がある
+* 声ごとの詳しい規約は https://zunko.jp/con_ongen_kiyaku.html にある。2026-12-22 はサーバーが 503 を返し、中身を確かめられていない
+
+== 試して分かったこと
+
+* 試したのは Linux x64 だけ。macOS と Windows では試していない
+* Deno 2.9.9 の `Deno.dlopen` から呼び出せる。構造体の値渡しは `{ struct: [...] }` で書ける
+* `deno compile` で単体の実行ファイルにしても呼び出せる。Linux x64 で約 114 MB、gzip で約 42 MB になる
+* CPU が 32 スレッドのマシンで、準備に約 1.3 秒、10 秒分の声の合成に約 3 秒かかった
+* 24 kHz の声を、`@evan/opus`（MIT、中の libopus は BSD）で Opus にし、`webm-muxer`（MIT）で WebM に入れられる。11.4 秒で 49 KB だった
+* 作った WebM は、Brave で 2 倍速の再生とデコードができた。Safari と Firefox では試していない
+
+== 音声の圧縮とライセンス
+
+* `lamejs` は LGPL-3.0。`wasm-media-encoders` はパッケージの表示が MIT でも、中の LAME は LGPL
+* Bun の実行ファイルには、LGPL-2 の JavaScriptCore が静的にリンクされている{empty}footnote:[https://github.com/oven-sh/bun/blob/main/LICENSE.md[Bun の LICENSE.md]]。Deno は MIT で、V8 を使う。Deno 2.9.9 には、MPL-2.0 の `cssparser` などが依存として入っている
+* Safari は、Ogg に入れた Opus の長さを正しく読めないことがあると報告されている。WebM なら正しい{empty}footnote:[https://bugs.webkit.org/show_bug.cgi?id=293310[WebKit の不具合の報告]]
