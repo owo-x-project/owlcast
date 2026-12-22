@@ -58,6 +58,20 @@ Deno.test("組み合わせの中の動きと、途中で替わった図の動き
   assert.equal(firstSceneFor(over, { node: "map.a" }), "item/one");
 });
 
+Deno.test("案によって図にも表にもなる名前は、図になる案の動きで選ぶ", () => {
+  const table =
+    "type: table\ntitle: 表\ncolumns:\n  - {id: x, label: 列}\nrows:\n  - {id: r, label: 行, cells: [値]}\n";
+  const guide = withDeep(script(["show: view"], ["spotlight: [a]"]), script([]), {
+    "demo/guide.yaml": small("guide.yaml") +
+      "deep-dives:\n  - {group: 詳しく, items: [deep]}\n" +
+      "options:\n  - {id: x, name: 前}\n  - {id: y, name: 後}\n",
+    "demo/figures/view.x.yaml": table,
+    "demo/figures/view.y.yaml": small("figures/map.yaml"),
+  });
+  assert.equal(firstSceneFor(guide, { node: "view.a" }), "item/one");
+  assert.equal(firstSceneFor(guide, { node: "map.a" }), "item/one");
+});
+
 Deno.test("未決事項は、話す最初の場面を返す", () => {
   assert.equal(firstSceneFor(guide, { openItem: "overseas" }), "two-plans/compare");
   assert.equal(firstSceneFor(guide, { openItem: "standby-place" }), "outage/stop");

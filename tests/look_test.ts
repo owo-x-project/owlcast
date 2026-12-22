@@ -26,9 +26,9 @@ Deno.test("動きを減らす設定では、寄りを一瞬で切り替え、数
   const [before, after] = [calm(compiled, start - 0.01), calm(compiled, start)];
   assert.deepEqual(before.view, stateAt(compiled, 0).view);
   assert.deepEqual(after.view.map(Math.round), stateAt(compiled, 9).view);
-  assert.deepEqual(after.counts, { a: "12秒" });
+  assert.deepEqual({ ...after.counts }, { a: "12秒" });
   // 場面の始めで止まっているときも、最後の値を出す
-  assert.deepEqual(calm(scene(["count: {at: a, to: 12}"]), 0).counts, { a: "12" });
+  assert.deepEqual({ ...calm(scene(["count: {at: a, to: 12}"]), 0).counts }, { a: "12" });
 });
 
 Deno.test("動きを減らす設定では、流れる印の代わりに、通る線をすべて強調する", () => {

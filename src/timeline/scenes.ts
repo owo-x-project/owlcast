@@ -1,6 +1,7 @@
 // owldex-impl: viewer.open-items
 import type { Guide, OpenItem, Scene } from "../model/types.ts";
-import { expand, figureKey, isBoard, listedItems, optionsOf } from "./events.ts";
+import { expand, listedItems, optionsOf } from "./events.ts";
+import { layers } from "./timeline.ts";
 
 type Places = Pick<Guide, "main" | "deep-dives" | "options" | "figures" | "motions"> & {
   items: Record<string, { scenes: Scene[] }>;
@@ -34,18 +35,22 @@ export function firstSceneFor(
   })?.name ?? null;
 }
 
-/** 場面が寄るか明るくする、すべてのノード */
+/** 場面が、どれかの案で寄るか明るくする、すべてのノード */
 function nodesSeen(guide: Places, scene: Scene): Set<string> {
-  const { figures, motions } = guide;
-  const board = (name: string) =>
-    optionsOf(guide).some((option) => isBoard(figures[figureKey(figures, name, option)]));
-  let figure = scene.figure;
-  const seen = new Set<string>();
-  for (const { motion } of scene.lines.flatMap((line) => expand(line.motion, motions, 0).events)) {
-    // 比較表とグラフは、図の上に重なるだけで、図は替わらない
-    if ("show" in motion && (board(figure) || !board(motion.show))) figure = motion.show;
-    const ids = "focus" in motion ? motion.focus : "spotlight" in motion ? motion.spotlight : [];
-    for (const id of ids) seen.add(`${figure}.${id}`);
-  }
-  return seen;
+  const events = scene.lines.flatMap(({ motion }) => expand(motion, guide.motions, 0).events);
+  return new Set(
+    optionsOf(guide).flatMap((option) => {
+      const names = [scene.figure];
+      return events.flatMap(({ motion }) => {
+        if ("show" in motion) names.push(motion.show);
+        const ids = "focus" in motion
+          ? motion.focus
+          : "spotlight" in motion
+          ? motion.spotlight
+          : [];
+        const [figure] = layers(guide.figures, names, option)[0].split(".");
+        return ids.map((id) => `${figure}.${id}`);
+      });
+    }),
+  );
 }
