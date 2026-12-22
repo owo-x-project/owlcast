@@ -2,9 +2,12 @@
 // owldex-test: voice.natural-pause
 import assert from "node:assert/strict";
 import type { Diagram, Figure, Motion } from "../src/model/types.ts";
-import { chartShape, linePoints } from "../src/timeline/geometry.ts";
-import { compileScene, stateAt } from "../src/timeline/timeline.ts";
+import { chartShape, lineChartArea, linePoints } from "../src/timeline/geometry.ts";
+import { type CompiledScene, compileScene, stateAt as stateOf } from "../src/timeline/timeline.ts";
 import { orderSystem } from "./guides.ts";
+
+/** 名前から引く表はプロトタイプを持たないので、{} と比べられるように写す */
+const stateAt = (scene: CompiledScene, t: number) => structuredClone(stateOf(scene, t));
 
 const guide = orderSystem();
 const [scene] = guide.items["receive-order"].scenes;
@@ -130,6 +133,13 @@ const figures: Record<string, Figure> = {
   map,
   "map.large": { ...map, nodes: [...map.nodes, { id: "cache", at: [320, 400], label: "控え" }] },
   other: { ...map, lines: [] },
+  "mix.large": { ...map, lines: [] },
+  "mix.small": {
+    type: "table",
+    title: "案の表",
+    columns: [{ id: "x", label: "X" }],
+    rows: [{ id: "cost", label: "費用", cells: ["1"] }],
+  },
   table: {
     type: "table",
     title: "表",
@@ -285,6 +295,46 @@ Deno.test("表の show は、図の右に重ね、次の show まで残る。単
   assert.deepEqual([alone(L3 + 1).figure, alone(L3 + 1).board?.figure], ["map", "table"]);
 });
 
+// owldex-test: guide.compare-options
+Deno.test("案によって表と図が入れ替わる名前は、案を替えると、初めからその案だったときと同じ出し方になる", () => {
+  const swap: Motion[][] = [[{ show: "mix" }], [{ option: "large" }], [{ option: "small" }]];
+  const at = play(swap, "small");
+  const shown = (t: number) => [at(t).figure, at(t).board];
+  assert.deepEqual(shown(5), ["map", { figure: "mix.small", shown: 1 }]);
+  // 表のない案では、図が全面に出る。右を空けたままにしない
+  assert.deepEqual(shown(L2), ["mix.large", null]);
+  assert.deepEqual(shown(L2 + 1), ["mix.large", null]);
+  assert.deepEqual(shown(L3 + 1), ["map", { figure: "mix.small", shown: 1 }]);
+  const large = play(swap.slice(0, 1), "large");
+  assert.deepEqual([large(5).figure, large(5).board], ["mix.large", null]);
+});
+
+Deno.test("ノードや線の名前が constructor でも、動きがなければ何も変わっていないことになる", () => {
+  const id = "constructor";
+  const figure: Diagram = {
+    ...map,
+    nodes: [...map.nodes, { id, at: [320, 400], label: "組み立て" }],
+    lines: [{ id, from: "a", to: "b" }],
+  };
+  const lines = [{ speaker: "metan" as const, text: "文", motion: [] }];
+  const state = stateOf(
+    compileScene({ figures: { map: figure }, motions }, { figure: "map", lines }, null, () => 1),
+    0,
+  );
+  for (
+    const key of [
+      "lit",
+      "highlights",
+      "stopped",
+      "running",
+      "hidden",
+      "spawned",
+      "counts",
+      "pulses",
+    ] as const
+  ) assert.ok(!(id in state[key]), key);
+});
+
 Deno.test("sequence は順番に、その中の together と run は同時に進み、wait だけ待つ", () => {
   const at = play([[], [{
     sequence: [
@@ -332,4 +382,19 @@ Deno.test("グラフは、0 だけでも、1 つだけの値でも、枠の中�
   // 負の値があれば、いちばん下を 0 ではなく、その値にする
   const { values, low, high } = chart("line", [-5], [0], [5]);
   assert.deepEqual([values, low, high], [[[0], [0.5], [1]], -5, 5]);
+});
+
+Deno.test("折れ線の目盛りは、値が 0 をまたいでも 2 本以上になる", () => {
+  const marks = (...values: number[]) =>
+    lineChartArea({
+      type: "chart",
+      title: "",
+      unit: "",
+      form: "line",
+      items: values.map((v, i) => ({ id: `${i}`, label: "", values: [v] })),
+    }, 440).marks;
+  assert.deepEqual(marks(-0.4, 0.4), [-0.4, -0.2, 0, 0.2, 0.4]);
+  assert.deepEqual(marks(-8, 8), [-5, 0, 5]);
+  assert.deepEqual(marks(0, 0.9), [0, 0.5]);
+  assert.deepEqual(marks(0, 30), [0, 10, 20, 30]);
 });

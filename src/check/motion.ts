@@ -20,17 +20,17 @@ export function motionProblems(
   const problems: Problem[] = [];
   const events = new Map<Event["motion"], boolean>();
   for (const scene of scenes) {
-    for (const [i, option] of optionsOf(guide).entries()) {
+    const still: Problem[][] = [];
+    for (const option of optionsOf(guide)) {
       const compiled = compileScene(guide, scene, option, seconds);
-      problems.push(
-        ...cutMotions(guide, compiled, scene),
-        ...stillLines(compiled, scene.lines, guide.options?.[i]?.name),
-      );
+      problems.push(...cutMotions(guide, compiled, scene));
+      still.push(stillLines(compiled, scene.lines));
       for (const event of compiled.events) {
         const { motion } = event;
         events.set(motion, events.get(motion) || changes(guide, compiled, event));
       }
     }
+    problems.push(...mergeOptions(guide, still));
   }
   // 案や、名前を付けた動きを使う所によって、変わったり変わらなかったりするのはよい
   for (const [motion, changed] of events) {
@@ -39,6 +39,17 @@ export function motionProblems(
     }
   }
   return problems;
+}
+
+/** 案ごとの問題を合わせる。どの案にもある問題は 1 つにし、一部の案だけの問題には、案の名前を付ける */
+function mergeOptions(guide: Guide, found: Problem[][]): Problem[] {
+  const same = (a: Problem) => (b: Problem) => a.line === b.line && a.message === b.message;
+  return found.flatMap((problems, i) =>
+    problems.flatMap((problem) => {
+      if (found.every((others) => others.some(same(problem)))) return i ? [] : [problem];
+      return [{ ...problem, message: `${problem.message}（案：${guide.options![i].name}）` }];
+    })
+  );
 }
 
 const partOf = (motion: object) => Object.keys(motion)[0];
@@ -50,10 +61,9 @@ function lookAt(scene: CompiledScene, t: number): { all: string; figure: string 
   return { all: text + JSON.stringify(notes), figure: text };
 }
 
-function stillLines(scene: CompiledScene, lines: Line[], option: string | undefined): Problem[] {
+function stillLines(scene: CompiledScene, lines: Line[]): Problem[] {
   const problems: Problem[] = [];
   const times = scene.events.flatMap(({ start, seconds }) => [start, start + seconds]);
-  const suffix = option ? `（案：${option}）` : "";
   let before = { all: "", figure: "" };
   let same = 0;
   let sameFigure = 0;
@@ -65,11 +75,10 @@ function stillLines(scene: CompiledScene, lines: Line[], option: string | undefi
     sameFigure = looks.every(({ figure }) => figure === before.figure) ? sameFigure + 1 : 1;
     before = looks.at(-1)!;
     if (same === SAME_LINES) {
-      const message = `図の姿が同じまま、${SAME_LINES} 文続けて話しています${suffix}`;
+      const message = `図の姿が同じまま、${SAME_LINES} 文続けて話しています`;
       problems.push(problemAt(lines[i], message));
     } else if (sameFigure === NOTE_ONLY_LINES && same < SAME_LINES) {
-      const message =
-        `メモのほかに図が変わらないまま、${NOTE_ONLY_LINES} 文続けて話しています${suffix}`;
+      const message = `メモのほかに図が変わらないまま、${NOTE_ONLY_LINES} 文続けて話しています`;
       problems.push(problemAt(lines[i], message));
     }
   }

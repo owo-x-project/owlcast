@@ -20,6 +20,13 @@ export const problemAt = (value: object, message: string): Problem => ({
   message,
 });
 
+/** フォルダや、読む権限のないもの。元のエラーには、直す所が分かる形でパスが付かない */
+export const unreadable = (file: string, error: unknown): Problem => ({
+  file,
+  line: 1,
+  message: `ファイルとして読めません：${(error as Error).message}`,
+});
+
 export const fileOf = (value: object) => places.get(value)!.file;
 
 /** 読んでいるファイル。見つけた問題を、行を付けて problems に足す。 */
@@ -33,8 +40,11 @@ export class Source {
     try {
       text = Deno.readTextFileSync(this.file);
     } catch (error) {
-      if (!(error instanceof Deno.errors.NotFound)) throw error;
-      this.problems.push({ file: this.file, line: 1, message: "ファイルが見つかりません" });
+      this.problems.push(
+        error instanceof Deno.errors.NotFound
+          ? { file: this.file, line: 1, message: "ファイルが見つかりません" }
+          : unreadable(this.file, error),
+      );
       return;
     }
     const doc = parseDocument(text, { lineCounter: this.#lines, prettyErrors: false });
@@ -73,7 +83,7 @@ export const text: Parse<string> = (node, source) =>
 
 /** 台本の文。引用符のない「 #」から後ろは YAML のコメントになり、黙って消えるので止める */
 export const speech: Parse<string> = (node, source) =>
-  isScalar(node) && node.comment
+  isScalar(node) && node.type === "PLAIN" && node.comment
     ? source.problem(node, "「 #」から後ろが消えます。文を引用符で囲んでください")
     : text(node, source);
 
@@ -90,6 +100,8 @@ export const numberWhere =
       ? value
       : source.problem(node, `${rule}で書いてください`);
   };
+
+export const above = numberWhere("0 より大きい数", (n) => n > 0);
 
 export const flag: Parse<boolean> = (node, source) =>
   isScalar(node) && typeof node.value === "boolean"

@@ -124,7 +124,7 @@ export function stateAt(scene: CompiledScene, t: number): State {
     change: (motion: Event["motion"], id: string, last: number) => number | undefined,
     from = 0,
   ) =>
-    Object.fromEntries(
+    byName(
       ids.map((id) => {
         const [amount] = follow([from], easeOut, (motion, [last]) => {
           const value = change(motion, id, last);
@@ -218,14 +218,14 @@ export function stateAt(scene: CompiledScene, t: number): State {
     stopped: settled("stopped"),
     running: settled("running"),
     hidden,
-    spawned: Object.fromEntries(
+    spawned: byName(
       Object.entries(spawned).map(([id, count]) => {
         const last = past.findLast(({ motion }) => "spawn" in motion && motion.spawn.at === id);
         const icon = last && "spawn" in last.motion ? last.motion.spawn.icon : undefined;
         return [id, { count, ...icon && { icon } }];
       }),
     ),
-    counts: Object.fromEntries(sinceClear.flatMap((event) => {
+    counts: byName(sinceClear.flatMap((event) => {
       if (!("count" in event.motion) || !nodes.includes(event.motion.count.at)) return [];
       const { at, to, unit = "" } = event.motion.count;
       const digits = `${to}`.split(".")[1]?.length ?? 0;
@@ -237,7 +237,7 @@ export function stateAt(scene: CompiledScene, t: number): State {
       if ("note" in motion) return [{ ...motion.note, stamp: false, shown }];
       return "stamp" in motion ? [{ title: motion.stamp, stamp: true, shown }] : [];
     }).slice(-MAX_NOTES),
-    pulses: Object.fromEntries(
+    pulses: byName(
       past.flatMap((event) =>
         "pulse" in event.motion && t < event.start + event.seconds
           ? event.motion.pulse.map((id) => [id, 1 - progress(event) * PULSES % 1])
@@ -247,30 +247,47 @@ export function stateAt(scene: CompiledScene, t: number): State {
   };
 }
 
+/** constructor のような名前を、書いていないのに引けることのない表 */
+const byName = <T>(entries: Iterable<readonly [string, T]>): Record<string, T> =>
+  Object.assign(Object.create(null), Object.fromEntries(entries));
+
+/** その案で出す図と、あれば右に重ねる表かグラフ。names は、場面の始まりから順に出したもの */
+export function layers(
+  figures: Guide["figures"],
+  names: string[],
+  option: string | null,
+): string[] {
+  const [first, ...rest] = names.map((name) => figureKey(figures, name, option));
+  let figure = first;
+  let board: string | undefined;
+  for (const key of rest) {
+    if (isBoard(figures[key]) && !isBoard(figures[figure])) board = key;
+    else [figure, board] = [key, undefined];
+  }
+  return board === undefined ? [figure] : [figure, board];
+}
+
 /** t のときの案と図。since は、図がこの絵に替わった時刻 */
 function shownAt(scene: CompiledScene, past: Event[], t: number) {
   const { figures } = scene;
-  let { option, figure: name } = scene;
+  let { option } = scene;
+  const names = [scene.figure];
   let since = 0;
-  let board: { name: string; since: number; closed?: number } | null = null;
-  let figure = figureKey(figures, name, option);
+  let board: { figure: string; since: number; closed?: number } | null = null;
+  let [figure] = layers(figures, names, option);
   for (const { start, motion } of past) {
     if ("option" in motion) option = motion.option;
-    else if ("show" in motion) {
-      const over = isBoard(figures[figureKey(figures, motion.show, option)]) &&
-        !isBoard(figures[figure]);
-      if (over) {
-        // 続けて重ねるときは、出したまま中身だけを替える
-        const open: number = board && board.closed === undefined ? board.since : start;
-        board = { name: motion.show, since: open };
-      } else {
-        name = motion.show;
-        if (board && board.closed === undefined) board.closed = start;
-      }
-    } else continue;
-    const key = figureKey(figures, name, option);
-    if (key === figure) continue;
-    figure = key;
+    else if ("show" in motion) names.push(motion.show);
+    else continue;
+    // 表と図が案で入れ替わる名前もあるので、重ねるかどうかは、案を替えるたびに決め直す
+    const [under, over] = layers(figures, names, option);
+    if (over) {
+      // 続けて重ねるときは、出したまま中身だけを替える
+      const open: number = board && board.closed === undefined ? board.since : start;
+      board = { figure: over, since: open };
+    } else if (board && board.closed === undefined) board.closed = start;
+    if (under === figure) continue;
+    figure = under;
     since = start;
     if (board?.closed !== undefined) board = null;
   }
@@ -282,7 +299,7 @@ function shownAt(scene: CompiledScene, past: Event[], t: number) {
     figure,
     since,
     board: board && (shown > 0 || board.closed === undefined)
-      ? { figure: figureKey(figures, board.name, option), shown }
+      ? { figure: board.figure, shown }
       : null,
   };
 }

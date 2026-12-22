@@ -87,13 +87,16 @@ Deno.test({
       "在庫管理担当者変更申請画面。",
       "どうして受付と処理を分けたのだ？",
       "ぜんぶ 1 つにまとめたら、だめなのだ？",
+      "1 件ずつ送る。",
+      "Google Cloud Storage に置く。",
       "月に 10 万円の見込みで、まとめたときより 4 万円増えるわ。",
       "データベースとサーバーとネットワークをまとめて見られるダッシュボードよ。",
     ];
     for (const text of texts) {
       for (const speaker of ["metan", "zundamon"] as const) {
-        const ratio = estimateSeconds(guide, { speaker, text, motion: [] }) /
-          (synthesizer.speak(text, speaker).length / SAMPLE_RATE);
+        const line = { speaker, text, motion: [] };
+        const ratio = estimateSeconds(guide, line) /
+          (synthesizer.speak(spokenText(guide, line), speaker).length / SAMPLE_RATE);
         assert.ok(ratio >= 1 / PACES.at(-1)! && ratio <= 1, `${speaker} ${text} ${ratio}`);
       }
     }
@@ -117,6 +120,13 @@ Deno.test("どこからも使われていない根拠、図、質問、名前を
   // 使われていない組み合わせの中からの run は、使ったことに数えない
   const found = check({ "demo/motions.yaml": "x:\n  - run: y\ny:\n  - focus: a\n" });
   assert.deepEqual(found.map((p) => p.split(": ")[0]), ["motions.yaml:1", "motions.yaml:3"]);
+});
+
+Deno.test("目次のどこにも載せていない台本は、使われていないので問題になる", () => {
+  const spare = { "demo/scripts/spare.yaml": script(["focus: [a]"]) };
+  expectOne(check(spare), /scripts\/spare\.yaml:1: .*使われていない台本.*spare/);
+  const deep = GUIDE + "deep-dives:\n  - {group: ほか, items: [spare]}\n";
+  assert.deepEqual(check({ ...spare, "demo/guide.yaml": deep }), []);
 });
 
 Deno.test("extends の元、案ごとの図、理由から指した根拠は、使われていると数える", () => {
@@ -342,6 +352,12 @@ Deno.test("図の姿が同じまま 3 文続くと、3 文目の問題になる"
   assert.deepEqual(check(scene(["sequence: [{wait: 7}, {focus: [a]}]"], [], [])), []);
 });
 
+// owldex-test: guide.compare-options
+Deno.test("どの案でも同じ「3 文続けて」は、案の名前を付けずに 1 度だけ出す", () => {
+  const files = { "demo/guide.yaml": OPTIONS, ...scene(["focus: [a]"], [], []) };
+  expectOne(check(files), /item\.yaml:10: .*3 文続けて話しています$/);
+});
+
 Deno.test("メモだけが替わって図が変わらないと、4 文目の問題になる", () => {
   const note = (n: number) => [`note: {title: 題 ${n}}`];
   assert.deepEqual(check(scene(["focus: [a]"], note(1), note(2))), []);
@@ -388,6 +404,18 @@ Deno.test("図が替わると、途中の印も消えるので問題になる", 
     check({ ...other, ...scene(["flow: [a-b, b-c]"], ["show: other"]) }, 1),
     /item\.yaml:8: .*flow/,
   );
+});
+
+Deno.test("画面の部品の輪は、図が替わっても続く。図のマークの輪は、途中で切れる", () => {
+  const files = (id: string) => ({
+    "demo/figures/other.yaml": MAP,
+    "demo/risks.yaml": "late:\n  title: 遅れ\n  text: 遅れる\n  at: [map.a]\n",
+    ...scene([`pulse: ${id}`], ["show: other"]),
+  });
+  for (const part of ["premises", "options", "open-items"]) {
+    assert.deepEqual(check(files(part), 1), [], part);
+  }
+  expectOne(check(files("late"), 1), /item\.yaml:8: pulse が途中で切れます/);
 });
 
 // owldex-test: guide.compare-options
