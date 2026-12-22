@@ -1,0 +1,74 @@
+# owlcast
+
+仕様書や解説を、ボイスとアニメーション付きの 1 つの HTML にする [Claude Code](https://claude.com/claude-code) のプラグインです。
+
+話している所を図の上で示しながら、質問（ずんだもん）と答え（四国めたん）の掛け合いで説明します。
+新しく入る人に今のシステムを伝えるときや、見積もりの前に案を見比べるときに使えます。
+
+## できること
+
+- 仕様書、コード、要件の資料から、AI が台本、図、動きを書き、声を付けて HTML にします
+- できた HTML は、オフラインでもブラウザーで開くだけで見られます。再生速度は 0.25〜2.0 倍で変えられます
+- 解説のデータは、リポジトリの `docs/guides/` に YAML で残ります。Git で差分を読めて、直した文の声だけを作り直せます
+- 図のはみ出しや、途中で切れる動きなどを、再生せずに見つけます
+
+## 対応する環境
+
+| OS | CPU |
+|---|---|
+| Linux（glibc 2.34 以降） | x86_64、arm64 |
+| macOS | x86_64、arm64 |
+| Windows | x64 |
+
+- 入れておくものは Claude Code だけです。Node.js、Python、Docker、ffmpeg は要りません
+- 見た目を画像で確かめるときだけ、パソコンに入っている Chrome、Chromium、Edge、Brave のどれかを使います
+- できた HTML は、PC の今の Chrome、Edge、Firefox、Safari で再生できます
+
+## 入れ方
+
+Claude Code で、次の 2 つを順に実行します。
+
+```text
+/plugin marketplace add owo-x-project/owlcast
+/plugin install owlcast@owlcast
+```
+
+足りないものは、初めて使うときに自動で取得し、OS のキャッシュの場所に置きます。
+
+| 取得するもの | 取得元 | 大きさ |
+|---|---|---|
+| owlcast の実行ファイル | このリポジトリのリリース | 約 80〜120 MB |
+| VOICEVOX のライブラリ、音声モデル、辞書 | それぞれの公式の配布元 | 約 92 MB |
+
+VOICEVOX は、利用規約への同意を確かめてから取得します。同意しなくても、データの検査と、見た目の画像を作ることまではできます。
+
+キャッシュの場所は次のとおりです。使うのをやめるときは、このフォルダを消してください。
+
+- Linux：`~/.cache/owlcast`
+- macOS：`~/Library/Caches/owlcast`
+- Windows：`%LOCALAPPDATA%\owlcast`
+
+## 始め方
+
+解説を置きたいリポジトリで Claude Code を開き、作りたいものを頼みます。
+
+```text
+来月から注文システムの開発に加わる人に、注文が届いてから発送されるまでの流れを説明する解説を作って。
+資料は docs/ の仕様書と src/ のコードを見て。
+```
+
+見る人、伝えること、見せてはいけないことなどを始めに 1 度だけ聞かれます。答えると、HTML ができるまで進みます。
+直したい所は、「在庫を確かめる場面を、もう少し短くして」のように頼めます。
+
+## 声のクレジットと利用規約
+
+声は [VOICEVOX](https://voicevox.hiroshiba.jp/) の四国めたんとずんだもんです。できた解説を人に渡すときは、次のことを守ってください。
+
+- ページに出るクレジット「VOICEVOX:四国めたん」「VOICEVOX:ずんだもん」を消さない
+- [四国めたんとずんだもんの声の利用規約](https://zunko.jp/con_ongen_kiyaku.html)と、[VOICEVOX の利用規約](https://voicevox.hiroshiba.jp/term/)に従う。渡した相手にも、同じ規約を守ってもらう
+
+## ライセンス
+
+owlcast は、[MIT](LICENSE-MIT) と [Apache-2.0](LICENSE-APACHE) のどちらかを選んで使えます。
+実行ファイルに入っている依存の一覧とライセンスの文面は、リリースごとに `THIRD-PARTY-LICENSES.txt` として添えています。
+VOICEVOX のライブラリ、音声モデル、辞書は、owlcast には含まれません。
