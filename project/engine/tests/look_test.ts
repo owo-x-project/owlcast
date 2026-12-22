@@ -35,8 +35,8 @@ Deno.test("動きを減らす設定では、流れる印の代わりに、通る
   const compiled = scene(["flow: [a-b, b-c]"]);
   const state = calm(compiled, 0.5);
   assert.deepEqual(state.tokens, []);
-  assert.deepEqual(state.highlights, { "a-b": 1, "b-c": 1 });
-  assert.deepEqual(calm(compiled, 3).highlights, {});
+  assert.deepEqual({ ...state.highlights }, { "a-b": 1, "b-c": 1 });
+  assert.deepEqual({ ...calm(compiled, 3).highlights }, {});
 });
 
 Deno.test("鍵の形の印は、最後の線の先に止めて出す", () => {
@@ -48,7 +48,15 @@ Deno.test("鍵の形の印は、最後の線の先に止めて出す", () => {
 
 Deno.test("光らせる輪は、消さずに出したままにする", () => {
   const compiled = scene(["pulse: [options]"]);
-  for (const t of [0, 0.4, 0.9, 2.9]) assert.deepEqual(calm(compiled, t).pulses, { options: 1 });
+  for (const t of [0, 0.4, 0.9, 2.9]) {
+    assert.deepEqual({ ...calm(compiled, t).pulses }, { options: 1 });
+  }
+});
+
+Deno.test("動きを減らす設定でも、書いていない名前は、constructor でも引けない", () => {
+  const { highlights, pulses } = calm(scene(["flow: a-b", "pulse: [options]"]), 0.5);
+  assert.equal(highlights.constructor, undefined);
+  assert.equal(pulses.constructor, undefined);
 });
 
 Deno.test("動きを減らす設定でも、図か表が替わった時刻に、重ねた表と明るいノードが見える", () => {
