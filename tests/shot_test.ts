@@ -136,6 +136,21 @@ Deno.test("同じフォルダに別の解説の画像を作っても、前の解
   Deno.removeSync(dir, { recursive: true });
 });
 
+Deno.test("前の記録が壊れていれば、画像を作る前に、直す所を伝えて止まる", async () => {
+  const dir = Deno.makeTempDirSync();
+  const { asked, open } = fakeBrowser();
+  for (const broken of ['{"demo.item.one": {', "null", "[]"]) {
+    Deno.writeTextFileSync(`${dir}/shots.json`, broken);
+    await assert.rejects(
+      makeShots(twoScenes(), "demo", seconds, dir, [], open),
+      (error: Error) => error.message.includes(`${dir}/shots.json`) && /消/.test(error.message),
+      broken,
+    );
+  }
+  assert.deepEqual([asked, files(dir)], [[], ["shots.json"]]);
+  Deno.removeSync(dir, { recursive: true });
+});
+
 Deno.test("案で姿の変わる場面は、案ごとに作る", async () => {
   const dir = Deno.makeTempDirSync();
   const { open } = fakeBrowser();
@@ -202,6 +217,20 @@ Deno.test({
     assert.equal(new DataView(a.buffer).getUint32(16), 1280);
     assert.ok(!same(a, b), "文が替わっても同じ画像になっている");
     assert.deepEqual(temporary(), before);
+    Deno.removeSync(dir, { recursive: true });
+  },
+});
+
+Deno.test({
+  name: "ノードの名前が constructor でも、画像にできる",
+  ignore: !findBrowser(),
+  fn: async () => {
+    const dir = Deno.makeTempDirSync();
+    const map = small("figures/map.yaml").replace("id: c,", "id: constructor,")
+      .replace("to: c}", "to: constructor}");
+    const guide = twoScenes(undefined, { "demo/figures/map.yaml": map });
+    const open = (html: string) => openBrowser(findBrowser()!, html);
+    assert.equal((await makeShots(guide, "demo", seconds, dir, ["item/one"], open)).length, 2);
     Deno.removeSync(dir, { recursive: true });
   },
 });
