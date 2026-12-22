@@ -1,4 +1,5 @@
 import { existsSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { setTimeout as delay } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 
@@ -7,6 +8,8 @@ const [WIDTH, HEIGHT] = [1280, 720];
 const START_SECONDS = 30;
 const CLOSE_SECONDS = 5;
 const MAX_SHOTS = 10;
+/** これより長い一時フォルダでは、中に作るソケットのパスが Linux の上限を超え、ブラウザーが起動しない */
+const MAX_TEMP_BYTES = 62;
 /** 途中で止められたときも、ブラウザーと一時フォルダを片付ける */
 const SIGNALS: Deno.Signal[] = Deno.build.os === "windows" ? ["SIGINT"] : ["SIGINT", "SIGTERM"];
 
@@ -83,6 +86,8 @@ export async function openBrowser(
   // ユーザーの使っているブラウザーの設定に触らないよう、設定の置き場も一時のものにする
   const dir = await Deno.makeTempDir({ prefix: "owlcast-shot-" });
   await Deno.writeTextFile(`${dir}/page.html`, html);
+  const long = Deno.build.os === "linux" &&
+    new TextEncoder().encode(tmpdir()).length > MAX_TEMP_BYTES;
   let process: Deno.ChildProcess | undefined;
   let stderr: Promise<void> = Promise.resolve();
   let connecting: Promise<Send> | undefined;
@@ -117,6 +122,7 @@ export async function openBrowser(
         "--hide-scrollbars",
         "about:blank",
       ],
+      env: long ? { TMPDIR: "/tmp" } : {},
       stdin: "null",
       stdout: "null",
       stderr: "piped",

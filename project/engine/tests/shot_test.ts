@@ -311,6 +311,26 @@ Deno.test("始めの 1 枚は、続けて 2 枚が同じになるまで撮り直
   assert.equal(count, 10);
 });
 
+Deno.test({
+  name: "一時フォルダのパスが、文字数では短く、バイト数で長くても、画像にできる",
+  ignore: !findBrowser(),
+  fn: async () => {
+    const long = `${temporary}/${"長".repeat(12)}`;
+    assert.ok(new TextEncoder().encode(long).length > 62 && long.length <= 62, long);
+    Deno.mkdirSync(long);
+    Deno.env.set("TMPDIR", long);
+    try {
+      const html = exportHtml([orderSystem()], new Map(), () => 3);
+      const browser = await openBrowser(findBrowser()!, html);
+      assert.ok((await browser.capture(0, 3, null)).length);
+      await browser.close();
+      assert.deepEqual(files(long), []);
+    } finally {
+      Deno.env.set("TMPDIR", temporary);
+    }
+  },
+});
+
 Deno.test("起動できないブラウザーを指しても、一時フォルダを残さない", async () => {
   const before = leftovers();
   await assert.rejects(openBrowser(tmpdir(), "<p></p>"));
