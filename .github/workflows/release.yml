@@ -108,16 +108,47 @@ jobs:
           git push origin "v$VERSION"
           gh release create "v$VERSION" "$RELEASE"/* LICENSE-MIT LICENSE-APACHE --verify-tag \
             --title "v$VERSION" --notes "入っている依存の一覧とライセンスの文面は、THIRD-PARTY-LICENSES.txt にあります。"
-      - name: 起動スクリプトで、公開したものを取得して動かす
-        run: |
-          project=$(mktemp -d)
-          mkdir "$project/docs"
-          cp -r tests/fixtures/guides "$project/docs/"
-          launcher="$GITHUB_WORKSPACE/$PLUGIN/bin/owlcast"
-          cd "$project"
-          "$launcher" check order-system
+
+  fetch:
+    needs: publish
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    env:
+      # private の間は、起動スクリプトが gh の認証で取得する
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: v${{ inputs.version }}
+      - run: mkdir -p "$RUNNER_TEMP/try/docs" && cp -R tests/fixtures/guides "$RUNNER_TEMP/try/docs/"
+      - name: Windows の cmd で、公開したものを取得して動かす
+        if: runner.os == 'Windows'
+        shell: cmd
+        working-directory: ${{ runner.temp }}/try
+        run: call "%GITHUB_WORKSPACE%\plugin\owlcast\bin\owlcast.cmd" check order-system
+      - name: sh で、公開したものを取得して動かす
+        # Windows では、cmd が置いたものを使う
+        run: cd "$RUNNER_TEMP/try" && "$GITHUB_WORKSPACE/$PLUGIN/bin/owlcast" check order-system
+
+  deliver:
+    needs: fetch
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
       - name: 使う人のプラグインに届ける
-        # 作っている間にブランチが進んでいたら、取り込んでから入れる
+        # 作っている間にブランチが進んでいたら、まとめてから入れる
         run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git pull --no-rebase --no-edit origin "$GITHUB_REF_NAME"
+          git merge --no-edit "v$VERSION"
           git push origin "HEAD:$GITHUB_REF_NAME"
