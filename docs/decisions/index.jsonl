@@ -1,0 +1,1 @@
+{"id": "no-bun-executable", "about": "architecture.adoc#one-language", "rejected": "Bun で単体の実行ファイルにする", "reason": "Bun 1.4.5 の実行ファイルには LGPL-2 の JavaScriptCore が静的にリンクされていて、配るときに再リンクできる形での提供が求められる。試作では Bun でも VOICEVOX CORE を呼び出せたので、JavaScriptCore を外せるようになれば結論は変わりうる"}

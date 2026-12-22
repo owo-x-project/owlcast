@@ -1,0 +1,1 @@
+{"id": "no-auto-layout", "about": "guide/requirements.adoc#guide.free-layout", "rejected": "図を D2 などの自動の配置で描く", "reason": "ユーザーが以前に作った解説で、自動の配置では一般的な構成図のように整わず見づらいと判断し、座標を決めて丁寧に描く方を選んだ"}
