@@ -3,10 +3,20 @@
 import assert from "node:assert/strict";
 import { exportHtml } from "../src/export/html.ts";
 import { firstSceneFor } from "../src/timeline/scenes.ts";
+import type { Guide } from "../src/model/types.ts";
 import type { PageGuide } from "../src/viewer/page.ts";
 import { loadFiles, orderRenewal, script, small } from "./guides.ts";
 
-const guide = orderRenewal();
+/** ページに入れたデータ。どの文も 3 秒 */
+function pageOf(guide: Guide): PageGuide {
+  const html = exportHtml([guide], new Map(), () => 3);
+  const body = html.match(/<script src="data:text\/javascript;charset=utf-8;base64,([^"]+)/)![1];
+  const code = new TextDecoder().decode(Uint8Array.fromBase64(body));
+  // 初めの文が、ページのデータ
+  return JSON.parse(code.slice("globalThis.page=".length, code.indexOf("};") + 1)).guides[0];
+}
+
+const guide = pageOf(orderRenewal());
 
 /** 本編が item、深掘りが deep の解説 */
 function withDeep(item: string, deep: string, files: Record<string, string> = {}) {
@@ -17,7 +27,7 @@ function withDeep(item: string, deep: string, files: Record<string, string> = {}
     ...files,
   });
   assert.deepEqual(problems, []);
-  return guide!;
+  return pageOf(guide!);
 }
 
 Deno.test("ノードに寄るか、明るくする最初の場面を返す", () => {
@@ -58,6 +68,17 @@ Deno.test("組み合わせの中の動きと、途中で替わった図の動き
   assert.equal(firstSceneFor(over, { node: "map.a" }), "item/one");
 });
 
+Deno.test("前の文の動きの途中で、次の文が始まるときは、時刻の順で図を追う", () => {
+  // 1 文目の show は 5 秒後。2 文目は、図が替わる前に a を照らす
+  const guide = withDeep(
+    script(["sequence: [{wait: 5}, {show: other}]"], ["spotlight: [a]"]),
+    script([]),
+    { "demo/figures/other.yaml": small("figures/map.yaml") },
+  );
+  assert.equal(firstSceneFor(guide, { node: "map.a" }), "item/one");
+  assert.equal(firstSceneFor(guide, { node: "other.a" }), null);
+});
+
 Deno.test("案によって図にも表にもなる名前は、図になる案の動きで選ぶ", () => {
   const table =
     "type: table\ntitle: 表\ncolumns:\n  - {id: x, label: 列}\nrows:\n  - {id: r, label: 行, cells: [値]}\n";
@@ -86,14 +107,4 @@ Deno.test("話す場面のない未決事項は、図の場所で選び、それ
   });
   assert.equal(firstSceneFor(deep, { openItem: "place" }), "deep/one");
   assert.equal(firstSceneFor(deep, { openItem: "nowhere" }), null);
-});
-
-Deno.test("ページに入れたデータでも、同じ場面を返す", () => {
-  const html = exportHtml([guide], new Map(), () => 3);
-  const script = html.match(/<script src="data:text\/javascript;charset=utf-8;base64,([^"]+)/)![1];
-  const code = new TextDecoder().decode(Uint8Array.fromBase64(script));
-  // 初めの文が、ページのデータ
-  const json = code.slice("globalThis.page=".length, code.indexOf("};") + 1);
-  const page = JSON.parse(json).guides[0] as PageGuide;
-  assert.equal(firstSceneFor(page, { openItem: "standby-place" }), "remaining/undecided");
 });

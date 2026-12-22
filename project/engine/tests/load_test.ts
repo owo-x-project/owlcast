@@ -135,7 +135,10 @@ Deno.test("同じ並びの中で重なった名前は、後の行の問題にな
     "receive-order",
   );
   const items = "\ndeep-dives:\n  - {group: ほか, items: [receive-order, receive-order]}\n";
-  only({ [GUIDE]: (t) => t.trimEnd() + items }, GUIDE, 11, "receive-order");
+  const { problems } = loadChanged({ [GUIDE]: (t) => t.trimEnd() + items });
+  // 本編にある項目を、深掘りにもう 2 度書いた
+  assert.deepEqual(problems.map(({ line }) => line), [11, 11]);
+  assert.match(problems[0].message, /目次に 2 度.*receive-order/);
   const twice = (t: string) => t + t.slice(t.indexOf("  - id: queue-first"));
   only({ [SCRIPT]: twice }, SCRIPT, 23, "queue-first");
 });

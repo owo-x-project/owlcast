@@ -1,10 +1,12 @@
 // owldex-impl: viewer.open-items
-import type { Guide, OpenItem, Scene } from "../model/types.ts";
-import { expand, listedItems, optionsOf } from "./events.ts";
-import { layers } from "./timeline.ts";
+import type { Guide, Line, OpenItem, Scene } from "../model/types.ts";
+import { listedItems, optionsOf } from "./events.ts";
+import { compileScene, layers } from "./timeline.ts";
 
+/** seconds は、文の長さ */
+type TimedScene = Omit<Scene, "lines"> & { lines: (Line & { seconds: number })[] };
 type Places = Pick<Guide, "main" | "deep-dives" | "options" | "figures" | "motions"> & {
-  items: Record<string, { scenes: Scene[] }>;
+  items: Record<string, { scenes: TimedScene[] }>;
   "open-items": Record<string, Pick<OpenItem, "at">>;
 };
 
@@ -36,8 +38,9 @@ export function firstSceneFor(
 }
 
 /** 場面が、どれかの案で寄るか明るくする、すべてのノード */
-function nodesSeen(guide: Places, scene: Scene): Set<string> {
-  const events = scene.lines.flatMap(({ motion }) => expand(motion, guide.motions, 0).events);
+function nodesSeen(guide: Places, scene: TimedScene): Set<string> {
+  // 前の文の動きが、次の文に食い込むことがあるので、時刻の順に見る
+  const { events } = compileScene(guide, scene, null, ({ seconds }) => seconds);
   return new Set(
     optionsOf(guide).flatMap((option) => {
       const names = [scene.figure];

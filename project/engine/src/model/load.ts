@@ -36,12 +36,12 @@ const guideFile = (item: Parse<string>) =>
     audience: text,
     goal: text,
     "as-of": text,
-    main: filled(distinct(list(item))),
+    main: filled(list(item)),
   }, {
     withhold: text,
     premises: list(text),
     options: distinct(list(object({ id: name, name: text }))),
-    "deep-dives": list(object({ group: text, items: distinct(list(item)) })),
+    "deep-dives": list(object({ group: text, items: list(item) })),
   });
 
 const IMAGES: Record<string, string> = {
@@ -86,12 +86,16 @@ export function loadGuide(
     return { values, names: problems.length === before ? Object.keys(values) : undefined };
   };
 
+  const listed = new Set<string>();
   const policy = read(
     `${dir}/guide.yaml`,
     guideFile((node, source) => {
       const value = name(node, source);
+      if (value === undefined) return;
+      if (listed.has(value)) return source.problem(node, `目次に 2 度載せています：${value}`);
+      listed.add(value);
       const script = `scripts/${value}.yaml`;
-      return value === undefined || existsSync(`${dir}/${script}`)
+      return existsSync(`${dir}/${script}`)
         ? value
         : source.problem(node, `項目の台本が見つかりません：${script}`);
     }),
@@ -187,11 +191,11 @@ export function loadGuide(
     }
   }
   // 読めなかった台本は目次からも外し、読めなかった図や動きを使う場面は、姿を求められないので外す
-  const listed = (names: string[]) => names.filter((name) => Object.hasOwn(items, name));
-  guide.main = listed(guide.main);
+  const readable = (names: string[]) => names.filter((name) => Object.hasOwn(items, name));
+  guide.main = readable(guide.main);
   guide["deep-dives"] = guide["deep-dives"]?.map(({ group, items }) => ({
     group,
-    items: listed(items),
+    items: readable(items),
   }));
   for (const item of Object.values(items)) {
     item.scenes = item.scenes.filter((scene) => readableScene(guide, scene));

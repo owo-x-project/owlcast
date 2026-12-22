@@ -43,7 +43,7 @@ export function checkReadable(guide: Guide, ...lengths: Seconds[]): Problem[] {
     ...lines.flatMap((line) => lineProblems(guide, line)),
     ...inside(motions).flatMap(noteProblems),
     ...Object.values(guide.figures).flatMap((f) => f.type === "diagram" ? figureProblems(f) : []),
-    ...boardProblems(guide, scenes, lengths[0]),
+    ...lengths.flatMap((seconds) => boardProblems(guide, scenes, seconds)),
     ...lateNames(guide, scenes, lengths),
     ...lengths.flatMap((seconds) => motionProblems(guide, scenes, seconds)),
   ];
@@ -110,6 +110,13 @@ function unused(guide: Guide): Problem[] {
   const listed = listedItems(guide);
   const inherited = Object.values(guide.figures)
     .flatMap((figure) => figure.type === "diagram" && figure.extends ? [figure.extends] : []);
+  const unplaced = (what: string, items: Record<string, { at?: string[] }>) =>
+    Object.entries(items).flatMap(([name, item]) =>
+      item.at?.length ? [] : [problemAt(
+        item,
+        `マークを付ける所（at）がないので、ページのどこからも開けない${what}です：${name}`,
+      )]
+    );
   const report = (what: string, items: Record<string, object>, isUsed: (name: string) => boolean) =>
     Object.entries(items).flatMap(([name, item]) =>
       isUsed(name) ? [] : [problemAt(item, `どこからも使われていない${what}です：${name}`)]
@@ -118,6 +125,8 @@ function unused(guide: Guide): Problem[] {
     ...report("台本", guide.items, (name) => listed.includes(name)),
     ...report("根拠", guide.evidence, (name) => evidence.includes(name)),
     ...report("図", guide.figures, (name) => shown.has(name) || inherited.includes(name)),
+    ...unplaced("理由", guide.reasons),
+    ...unplaced("リスク", guide.risks),
     ...report("質問", guide.faq, (name) => lines.some(({ faq }) => faq === name)),
     ...report("名前を付けた動き", guide.motions, (name) => runs.has(name)),
   ];
