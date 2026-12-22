@@ -1,10 +1,13 @@
 // owldex-impl: viewer.subtitle
 import { listedItems, optionsOf } from "../timeline/events.ts";
+import { lookAt } from "../timeline/look.ts";
 import { compileScene, SCENE_GAP, stateAt } from "../timeline/timeline.ts";
 import { BoardView } from "./board.ts";
+import { Cards } from "./cards.ts";
 import { Clock } from "./clock.ts";
 import { FigureView, iconElement } from "./figure.ts";
 import type { Page } from "./page.ts";
+import type { Player } from "./player.ts";
 import { Voice } from "./voice.ts";
 import type { State } from "../timeline/timeline.ts";
 
@@ -34,6 +37,7 @@ const openScenes = (option?: string) =>
     return {
       guide,
       item,
+      name: `${item}/${scene.id}`,
       compiled,
       lines: scene.lines.map((line, i) => ({ ...line, ...compiled.lines[i] })),
       hasNotes: compiled.events.some(({ motion }) => "note" in motion || "stamp" in motion),
@@ -45,9 +49,35 @@ let view: FigureView | BoardView | null = null;
 let board: BoardView | null = null;
 /** 今描いてある図と、重ねた表の名前。場面を替えたら null にして、どちらも作り直す */
 let drawn: { figure: string; board?: string } | null = null;
+/** カードを開く前に再生していたか */
+let held = false;
+const player: Player = {
+  hold() {
+    held = clock.playing;
+    setPlaying(false);
+  },
+  release() {
+    if (held) setPlaying(true);
+  },
+  openScene(name) {
+    const { guide } = scenes[current];
+    openScene(
+      scenes.findIndex((scene) => scene.guide === guide && scene.name === name),
+      0,
+    );
+    draw();
+  },
+  draw,
+};
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+let cards = new Cards(figure, page.guides[0], page.icons, player);
 
 function openScene(index: number, time: number) {
   voice.stop();
+  if (scenes[index].guide !== scenes[current].guide) {
+    cards.remove();
+    cards = new Cards(figure, scenes[index].guide, page.icons, player);
+  }
   current = index;
   clock.seek(time);
   drawn = null;
@@ -65,7 +95,8 @@ function build(state: State) {
         ...mark,
         at: mark.at.flatMap((at) => at.startsWith(`${base}.`) ? [at.slice(base.length + 1)] : []),
       }));
-      view = new FigureView(shown, { ...page.icons, ...guide.images }, marks, "図");
+      const icons = { ...page.icons, ...guide.images };
+      view = new FigureView(shown, icons, marks, "図", cards.input(state.figure));
     } else {
       view = new BoardView(shown, true);
     }
@@ -82,11 +113,11 @@ function build(state: State) {
 
 function draw() {
   const { compiled, lines, hasNotes } = scenes[current];
-  const state = stateAt(compiled, clock.now());
+  const state = lookAt(compiled, clock.now(), calm.matches);
   build(state);
   if (view instanceof FigureView) {
-    view.show(state, figure.clientWidth, figure.clientHeight, hasNotes);
-  } else view?.show(state, 1, hasNotes);
+    view.show(state, figure.clientWidth, figure.clientHeight, hasNotes, cards.width);
+  } else view?.show(state, 1, hasNotes, cards.width);
   if (state.board) board?.show(state, state.board.shown);
 
   const line = lines[state.line];

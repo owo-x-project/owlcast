@@ -2,9 +2,9 @@
 import type { Chart, Table } from "../model/types.ts";
 import { chartShape, formatNumber as format, lineChartArea } from "../timeline/geometry.ts";
 import type { State } from "../timeline/timeline.ts";
-import { svg } from "./figure.ts";
+import { own, svg } from "./figure.ts";
 
-function html<K extends keyof HTMLElementTagNameMap>(
+export function html<K extends keyof HTMLElementTagNameMap>(
   tag: K,
   className = "",
   ...children: (Node | string)[]
@@ -39,13 +39,14 @@ export class BoardView {
     );
   }
 
-  /** hasNotes なら、単独の表の下に、メモの場所を空ける */
-  show(state: State, shown: number, hasNotes = false) {
+  /** hasNotes なら、単独の表の下に、メモの場所を空ける。card は、単独の表の右に重ねたカードの幅 */
+  show(state: State, shown: number, hasNotes = false, card = 0) {
     this.element.classList.toggle("noted", hasNotes);
+    if (card || this.element.style.right) this.element.style.right = `${card}px`;
     this.element.style.opacity = `${shown}`;
     this.element.style.translate = `0 ${(1 - shown) * 8}px`;
     for (const [id, item] of this.#items) {
-      const on = state.highlights[id] ?? 0;
+      const on = own(state.highlights, id) ?? 0;
       item.style.setProperty("--on", `${on}`);
       item.classList.toggle("on", on > 0.5);
     }

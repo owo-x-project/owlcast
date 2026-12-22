@@ -153,7 +153,7 @@ components:
 |---|---|
 | 再生、停止、前、次、閉じる | `play`、`pause`、`skip-back`、`skip-forward`、`x` |
 | 目次のまだ、今、見終わった | `circle`、`play`（塗り）、`circle-check` |
-| カードの理由、リスク、未決事項 | `lightbulb`、`triangle-alert`、`circle-dashed` |
+| カードの理由、リスク、未決事項 | `lightbulb`、`triangle-exclamation-point`、`circle-dashed` |
 | カードの用語、質問、根拠、目的と前提 | `book-open`、`circle-question-mark`、`link`、`target` |
 | 結果のスタンプ、鍵の形の印 | `ban`、`key-round` |
 
