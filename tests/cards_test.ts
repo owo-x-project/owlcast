@@ -1,4 +1,5 @@
 // owldex-test: viewer.annotations
+// owldex-test: viewer.premises
 import assert from "node:assert/strict";
 import { assets } from "../src/assets.ts";
 import { exportHtml } from "../src/export/html.ts";

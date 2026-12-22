@@ -144,13 +144,15 @@ pageTest("動かした図は、次の寄りが始まると、台本の映し方�
   near((await page.box(node("待ち行列")))[0], target[0] + 60);
 });
 
+const TABLE =
+  "type: table\ntitle: 表\ncolumns:\n  - {id: x, label: 列}\nrows:\n  - {id: r, label: 行, cells: [値]}\n";
+
 /** 表とメモを重ね、ノードを明るくする解説。リスクのマークからカードを開く */
 function covered(...first: string[]) {
   const { guide, problems } = loadFiles({
     "demo/scripts/item.yaml": script([...first, "focus: [a, b]", "spotlight: [a, b]"], []),
     "demo/risks.yaml": "down:\n  title: 止まる\n  text: 代わりがない\n  at: [map.a]\n",
-    "demo/figures/list.yaml":
-      "type: table\ntitle: 表\ncolumns:\n  - {id: x, label: 列}\nrows:\n  - {id: r, label: 行, cells: [値]}\n",
+    "demo/figures/list.yaml": TABLE,
   });
   assert.deepEqual(problems, []);
   return exportHtml([guide!], new Map(), () => 3);
@@ -199,6 +201,47 @@ for (
   );
 }
 
+// owldex-test: viewer.boards
+pageTest("表の行を話しているときにカードを開いても、表とメモを隠さない", () => {
+  const { guide } = loadFiles({
+    "demo/scripts/item.yaml": script(
+      ["show: list", "highlight: r", ...notes],
+      [],
+    ),
+    "demo/risks.yaml": "down:\n  title: 止まる\n  text: 代わりがない\n  at: [map.a]\n",
+    "demo/figures/list.yaml": TABLE,
+  });
+  // 2 つ目の場面は、単独の表
+  const [scene] = guide!.items.item.scenes;
+  guide!.items.item.scenes.push({ ...scene, id: "two", figure: "list" });
+  scene.lines.pop();
+  return exportHtml([guide!], new Map(), () => 3);
+}, async (page) => {
+  const covered = () =>
+    page.run(`(() => {
+      const box = (e) => e.getBoundingClientRect();
+      const meets = (a, b) => box(a).right > box(b).left && box(a).left < box(b).right &&
+        box(a).bottom > box(b).top && box(a).top < box(b).bottom;
+      const [board, card] = [".board", ".card"].map((name) => document.querySelector(name));
+      return [
+        ...meets(board, card) ? ["表がカードに"] : [],
+        ...[...document.querySelectorAll(".note")].filter((e) => meets(e, board) || meets(e, card))
+          .map(() => "メモが"),
+      ].join();
+    })()`);
+  await show(page, 0, 2);
+  const before = await page.box(".board");
+  await page.click(".mark.risk");
+  await new Promise((done) => setTimeout(done, 400));
+  assert.equal(await covered(), "");
+  await show(page, 1, 2);
+  assert.equal(await covered(), "");
+  await page.click(`.card [aria-label="閉じる"]`);
+  await show(page, 0, 2);
+  await new Promise((done) => setTimeout(done, 400));
+  assert.deepEqual(await page.box(".board"), before);
+});
+
 const common = () => {
   const rename = (text: string) =>
     text.replaceAll("id: b,", "id: constructor,").replaceAll("to: b}", "to: constructor}")
@@ -206,8 +249,7 @@ const common = () => {
   const { guide, problems } = loadFiles({
     "demo/scripts/item.yaml": script(["focus: [a, constructor]"], ["show: list"]),
     "demo/figures/map.yaml": rename(small("figures/map.yaml")),
-    "demo/figures/list.yaml":
-      "type: table\ntitle: 表\ncolumns:\n  - {id: x, label: 列}\nrows:\n  - {id: constructor, label: 行, cells: [値]}\n",
+    "demo/figures/list.yaml": TABLE.replace("id: r,", "id: constructor,"),
   });
   assert.deepEqual(problems, []);
   return exportHtml([guide!], new Map(), () => 3);

@@ -196,6 +196,12 @@ body {
   right: max(472px, calc(45% + 16px));
 }
 
+/* 2 段のメモの上に置く */
+#figure:has(.note) .board.aside,
+#figure:has(.card) .board.noted {
+  bottom: 168px;
+}
+
 /* 図を押す、動かす */
 #map {
   cursor: grab;

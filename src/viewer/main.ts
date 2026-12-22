@@ -118,7 +118,7 @@ function draw() {
   if (view instanceof FigureView) {
     view.show(state, figure.clientWidth, figure.clientHeight, hasNotes, cards.width);
   } else view?.show(state, 1, hasNotes, cards.width);
-  if (state.board) board?.show(state, state.board.shown);
+  if (state.board) board?.show(state, state.board.shown, false, cards.width);
 
   const line = lines[state.line];
   subtitle.className = line.speaker;
