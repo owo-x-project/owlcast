@@ -6,9 +6,8 @@
 import { existsSync } from "node:fs";
 import type { Node } from "yaml";
 import { assets } from "../assets.ts";
-import { estimateSeconds, PACES } from "../check/estimate.ts";
-import { expand, figureKey, inside, optionsOf, targetsOf } from "../timeline/events.ts";
-import { compileScene, layers } from "../timeline/timeline.ts";
+import { wrongNames } from "../check/names.ts";
+import { expand, figureKey, inside, optionsOf } from "../timeline/events.ts";
 import { annotations, evidence } from "./annotations.ts";
 import { figure } from "./figure.ts";
 import {
@@ -28,7 +27,7 @@ import {
   unreadable,
 } from "./parse.ts";
 import { motion, type Names, script } from "./script.ts";
-import type { Diagram, Figure, Guide, Line, Motion, Problem, Scene } from "./types.ts";
+import type { Diagram, Figure, Guide, Motion, Problem, Scene } from "./types.ts";
 
 const guideFile = (item: Parse<string>) =>
   object({
@@ -202,7 +201,7 @@ export function loadGuide(
   for (const item of Object.values(items)) {
     item.scenes = item.scenes.filter((scene) => readableScene(guide, scene));
   }
-  problems.push(...nameProblems(guide));
+  problems.push(...wrongNames(guide));
   return { guide: problems.length ? null : guide, readable: guide, problems };
 }
 
@@ -312,43 +311,4 @@ function readableScene(guide: Guide, scene: Scene): boolean {
   const { events } = expand(motions, guide.motions, 0);
   const shown = events.flatMap(({ motion }) => "show" in motion ? [motion.show] : []);
   return [scene.figure, ...shown].every((name) => versions(guide, name));
-}
-
-/**
- * 動きが指す名前が、その時に出ている図の、どれか 1 つの案にあること。
- * 声の長さはまだ決まっていないので、どの長さで話しても見つからない名前だけを問題にする
- */
-function nameProblems(guide: Guide): Problem[] {
-  const found = new Map<string, Problem>();
-  for (const scene of Object.values(guide.items).flatMap(({ scenes }) => scenes)) {
-    const [first, ...others] = PACES.map((pace) =>
-      missingNames(guide, scene, (line) => estimateSeconds(guide, line) * pace)
-    );
-    for (const [key, problem] of first) {
-      if (others.every((missing) => missing.has(key))) found.set(key, problem);
-    }
-  }
-  return [...found.values()];
-}
-
-function missingNames(
-  guide: Guide,
-  scene: Scene,
-  seconds: (line: Line) => number,
-): Map<string, Problem> {
-  const found = new Map<string, Problem>();
-  const names = [scene.figure];
-  for (const { motion } of compileScene(guide, scene, null, seconds).events) {
-    if ("show" in motion) names.push(motion.show);
-    const [what, ids, has] = targetsOf(motion);
-    const shown = ids.length
-      ? optionsOf(guide).flatMap((o) => layers(guide.figures, names, o))
-      : [];
-    for (const id of ids) {
-      if (shown.some((key) => has(guide.figures[key], id))) continue;
-      const problem = problemAt(motion, `今の図に${what}が見つかりません：${id}`);
-      found.set(JSON.stringify(problem), problem);
-    }
-  }
-  return found;
 }

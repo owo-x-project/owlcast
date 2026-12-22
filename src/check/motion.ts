@@ -5,6 +5,7 @@ import { SCREEN_PARTS } from "../model/script.ts";
 import type { Guide, Line, Problem, Scene } from "../model/types.ts";
 import { type Event, itemsIn, nodesIn, optionsOf, targetsOf } from "../timeline/events.ts";
 import { type CompiledScene, compileScene, type State, stateAt } from "../timeline/timeline.ts";
+import { missingNames } from "./names.ts";
 
 const SAME_LINES = 3;
 const NOTE_ONLY_LINES = 4;
@@ -21,13 +22,18 @@ export function motionProblems(
   const events = new Map<Event["motion"], boolean>();
   for (const scene of scenes) {
     const still: Problem[][] = [];
+    // 見つからない名前があれば、そちらだけを問題にする
+    const missing = new Set(missingNames(guide, scene, seconds).map(({ motion }) => motion));
     for (const option of optionsOf(guide)) {
       const compiled = compileScene(guide, scene, option, seconds);
       problems.push(...cutMotions(guide, compiled, scene));
       still.push(stillLines(compiled, scene.lines));
       for (const event of compiled.events) {
         const { motion } = event;
-        events.set(motion, events.get(motion) || changes(guide, compiled, event));
+        events.set(
+          motion,
+          events.get(motion) || missing.has(motion) || changes(guide, compiled, event),
+        );
       }
     }
     problems.push(...mergeOptions(guide, still));
@@ -162,6 +168,8 @@ function cuts(guide: Guide, scene: CompiledScene, event: Event, next: Event): bo
   const order = scene.events.indexOf(next) - scene.events.indexOf(event);
   if (order <= 0 || next.start >= event.start + event.seconds - JUST) return false;
   const [a, b] = [event.motion, next.motion];
+  // 図を替えるのと同時に消すと、替わった図は、始めから消し終えた姿で出る
+  if ("clear" in a && next.start === event.start) return false;
   const state = stateAt(scene, next.start);
   if (!appears(scene, event, stateAt(scene, event.start)) || !appears(scene, next, state)) {
     return false;
