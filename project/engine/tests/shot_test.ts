@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { assets } from "../src/assets.ts";
-import { findBrowser, openBrowser, settled } from "../src/check/browser.ts";
+import { findBrowser, openBrowser, removeBusy, settled } from "../src/check/browser.ts";
 import { exportHtml } from "../src/export/html.ts";
 import { makeShots } from "../src/check/shot.ts";
 import type { Guide } from "../src/model/types.ts";
@@ -393,6 +393,17 @@ Deno.test("起動できないブラウザーを指しても、一時フォルダ
   const before = leftovers();
   await assert.rejects(openBrowser(tmpdir(), "<p></p>"));
   assert.deepEqual(leftovers(), before);
+});
+
+Deno.test("使用中で消せない一時フォルダは、消せるまで試し、消せなくても失敗にしない", async () => {
+  let tries = 0;
+  const busy = (until: number) => () => {
+    if (++tries < until) throw new Error("EBUSY");
+  };
+  await removeBusy("dir", busy(3), 1);
+  assert.equal(tries, 3);
+  await removeBusy("dir", busy(Infinity), 1);
+  assert.ok(tries > 10);
 });
 
 Deno.test({

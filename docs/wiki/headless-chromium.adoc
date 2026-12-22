@@ -16,4 +16,5 @@ Chrome 系のブラウザーは、Chrome DevTools Protocol（外から操作す�
 * 接続先は、`--remote-debugging-port=0` を付けて起動すると、標準エラーに `DevTools listening on ws://…` の形で出る
 * Linux では、一時フォルダ（`TMPDIR`）のパスが長いと、`Socket path too long` で起動に失敗し、`org.chromium.Chromium.` で始まるフォルダを残す。中に作るソケット（`org.chromium.Chromium.XXXXXX/SingletonSocket`）のパスが、107 バイトを超えるため。Chromium 159 で、62 バイトのフォルダでは起動し、63 バイトでは失敗した。起動するときに `TMPDIR=/tmp` を渡すと避けられる
 * macOS の Chromium は、97 から、このソケットのパスに 253 バイトまで使える{empty}footnote:[https://github.com/chromium/chromium/blob/main/chrome/browser/process_singleton_posix.cc[process_singleton_posix.cc]]。既定の一時フォルダ（`/var/folders/…/T/`。約 50 バイト）でも足りる。macOS 15（arm64、x64）の Chrome で、既定より長いパスの一時フォルダを使って画像を作れた
+* Windows では、ブラウザーが終わった直後に、設定の置き場（`--user-data-dir`）を消そうとすると、`EBUSY` で失敗することがある。消せるまで、間をおいて試す。Deno 2.9.9 の `node:fs` の `rmSync` と `rm` は、`maxRetries` を渡しても試し直さず、1 ミリ秒で失敗する
 * 混んだマシンでは、描き直し（`requestAnimationFrame`）の間が 400 ミリ秒を超えることがある。動きの終わりを決まった秒数で待つと、途中の姿を測ってしまう。ページの中で、動きの長さだけ待ってから描き直しを待つ

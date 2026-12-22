@@ -78,6 +78,28 @@ export async function settled(shoot: () => Promise<Uint8Array>): Promise<Uint8Ar
   );
 }
 
+/**
+ * Windows では、ブラウザーが終わった直後のファイルをまだ消せないことがあるので、消せるまで試す。
+ * Deno の rmSync は maxRetries を無視する。
+ */
+export async function removeBusy(
+  dir: string,
+  remove = () => rmSync(dir, { recursive: true, force: true }),
+  wait = 200,
+) {
+  let reason: unknown;
+  for (let i = 0; i < 50; i++) {
+    try {
+      return remove();
+    } catch (error) {
+      reason = error;
+      await delay(wait);
+    }
+  }
+  // できた画像まで無駄にしないよう、失敗にはしない
+  console.error(`一時フォルダを消せませんでした：${dir}（${(reason as Error).message}）`);
+}
+
 /** ヘッドレスのブラウザーを 1 つ起動し、エクスポートと同じページを開く。call は、ページへの命令を送る */
 export async function openBrowser(
   file: string,
@@ -100,7 +122,7 @@ export async function openBrowser(
     try {
       process?.kill();
     } catch { /* もう終わっている */ }
-    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    await removeBusy(dir);
   };
   let closing: Promise<void> | undefined;
   const quit = () => {
