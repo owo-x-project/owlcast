@@ -21,7 +21,7 @@ docs/plans/main/phase-09-auto-distribution.md を読み、superpowers の execut
 - [ ] 起動スクリプト `plugin/bin/owlcast`（sh）と `plugin/bin/owlcast.cmd`。テスト：対応しない OS と CPU、チェックサムの不一致、途中で切れた取得、空白と日本語を含むパス、取得済みのときに通信しないこと
 - [ ] private の間は、手元の認証を使った取得で確かめる。公開した後に使う URL は変えない
 - [ ] `README.md`：できること、対応する環境、入れ方、始め方、声のクレジットと規約、ライセンス。日本語で書き、例は架空の注文システムを使う
-- [ ] エクスポートした HTML を、Chrome、Firefox、Safari で開くテストを CI に足し、声が読み込めて時計が進むことを確かめる
+- [ ] エクスポートした HTML を Chrome で開くテストを CI に足し、声が読み込めて時計が進むことを確かめる
 
 ## 受け持つ置き場
 
