@@ -5,6 +5,8 @@ import { findBrowser, openBrowser } from "./check/browser.ts";
 import { makeShots } from "./check/shot.ts";
 import { exportHtml } from "./export/html.ts";
 import { loadGuide } from "./model/load.ts";
+import { listedItems, optionsOf } from "./timeline/events.ts";
+import { compileScene, SCENE_GAP } from "./timeline/timeline.ts";
 import type { Guide, Line, Problem } from "./model/types.ts";
 import { lineKey, makeClips, readClips } from "./voice/clips.ts";
 import { cacheDir, fetchVoicevox } from "./voice/fetch.ts";
@@ -14,7 +16,7 @@ import { webmSeconds } from "./voice/webm.ts";
 const GUIDES = "docs/guides";
 
 const USAGE = `使い方（解説は、${GUIDES}/ の下のフォルダの名前）
-  owlcast check <解説>                             問題を探す。声がなくてもよい
+  owlcast check <解説>                             問題を探し、長さを出す。声がなくてもよい
   owlcast shot <解説> -o <フォルダ> [<項目>/<場面> …]
       場面の見た目を画像にする。場面を書かなければ、前に作ったときから変わった場面だけを作る
   owlcast voice <解説> [--accept-voicevox-terms]   声を作る
@@ -57,13 +59,39 @@ function checked(name: string) {
   const found = guide
     ? checkGuide(guide, ...lengths)
     : [...problems, ...checkReadable(readable, ...lengths)];
-  return { guide: readable, problems: found, clips, missing };
+  return { guide: readable, problems: found, clips, missing, lengths };
+}
+
+const clockText = (seconds: number) =>
+  `${Math.floor(Math.round(seconds) / 60)} 分 ${Math.round(seconds) % 60} 秒`;
+
+// owldex-impl: check.length
+/** 等倍で続けて見たときの長さ。lengths が 2 つ以上なら、短い見込みから長い見込みまで */
+function lengthText(guide: Guide, lengths: ReturnType<typeof secondsOf>[]) {
+  const text = (items: string[]) => {
+    const scenes = items.flatMap((item) => guide.items[item].scenes);
+    const texts = lengths.map((seconds) =>
+      clockText(scenes.reduce(
+        (sum, scene) =>
+          sum + compileScene(guide, scene, optionsOf(guide)[0], seconds).seconds + SCENE_GAP,
+        0,
+      ))
+    );
+    return [...new Set([texts[0], texts[texts.length - 1]])].join("〜");
+  };
+  const about = lengths.length > 1 ? "の見込み" : "";
+  const row = (label: string, items: string[]) =>
+    `${label}：${text(items)}${about}（${
+      items.map((item) => `${item} ${text([item])}`).join("、")
+    }）`;
+  const deep = listedItems(guide).filter((item) => !guide.main.includes(item));
+  return [row("本編", guide.main), ...deep.length ? [row("深掘り", deep)] : []].join("\n");
 }
 
 function check(name: string) {
-  const { problems } = checked(name);
+  const { guide, problems, lengths } = checked(name);
   if (problems.length) throw new Stop(`${list(problems)}\n${problems.length} 件の問題があります`);
-  console.log("問題はありません");
+  console.log(`問題はありません\n${lengthText(guide, lengths)}`);
 }
 
 async function shot(name: string, dir: string, scenes: string[]) {

@@ -95,6 +95,25 @@ Deno.test("check は、声がなくても検査し、読み込みと図と動き
   });
 });
 
+// owldex-test: check.length
+Deno.test("check は、問題がなければ、本編と深掘りの長さを出す。声がなければ、見込みの幅で出す", async () => {
+  await withProject(async (owlcast, _dir, cache) => {
+    const before = await owlcast("check", "order-system");
+    assert.match(before.text, /本編：\d+ 分 \d+ 秒〜\d+ 分 \d+ 秒の見込み（receive-order /);
+
+    const guide = orderSystem();
+    await makeClips(guide, cache, silent(6));
+    const after = await owlcast("check", "order-system");
+    assert.equal(after.code, 0, after.text);
+    const [, minutes, seconds] = after.text.match(/本編：(\d+) 分 (\d+) 秒（/)!;
+    const scenes = guide.main.flatMap((item) => guide.items[item].scenes);
+    const lines = scenes.flatMap((scene) => scene.lines).length;
+    const total = Number(minutes) * 60 + Number(seconds);
+    // 声のほかに、文と場面の間が入る
+    assert.ok(total > lines * 6 && total < lines * 7, after.text);
+  });
+});
+
 Deno.test("check は、声があれば、その長さで検査する", async () => {
   await withProject(async (owlcast, _dir, cache) => {
     await makeClips(orderSystem(), cache, silent(0.2));
