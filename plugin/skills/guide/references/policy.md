@@ -25,7 +25,8 @@
 ### `withhold` は、実物の名前を書かない
 
 `guide.yaml` も Git に入り、人に渡る。「取引先の名前と、契約の金額」のように、種類で書く。
-決まったら、資料の中の当てはまる語を探して手元に控え、段階 7 で、その語が残っていないかを探す。
+決まったら、資料の中から当てはまる実物（会社の名前、金額、割合の数字）を探して手元に控える。「値引き」のような一般の語は控えない。
+控えた語は、根拠にする文書を選ぶときと、渡す前に、残っていないかを探すのに使う。
 
 ## VOICEVOX の同意
 
@@ -36,7 +37,7 @@
 
 > 声を作るために、VOICEVOX（音声合成のソフトウェア）を公式の配布元から取得します。約 92 MB で、このパソコンのキャッシュに置きます。次の利用規約に同意しますか？
 > - 音声モデル：https://github.com/VOICEVOX/voicevox_vvm の TERMS.txt
-> - 四国めたん、ずんだもんの声：https://zunko.jp/con_ongen_kiyaku.html
+> - 四国めたん、ずんだもんの声：https://zunko.jp/con_ongen_kiyaku.html （証明書の警告が出て開けないときは、http:// で始めると開ける）
 > - VOICEVOX ONNX Runtime：https://github.com/VOICEVOX/onnxruntime-builder/releases の、取得する版の利用規約
 >
 > 同意しない場合は、データと、見た目の画像までを作ります。声付きの HTML は作れません。

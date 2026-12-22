@@ -49,10 +49,13 @@ function secondsOf(motion: Part): number {
   return SECONDS[Object.keys(motion).find((key) => key in SECONDS) ?? ""] ?? FADE_SECONDS;
 }
 
-/** 同時なら、図を替えるものと戻すものを先に当て、書いた順によらず同じ姿にする */
-const first = ({ motion }: Event) => "show" in motion || "option" in motion || "clear" in motion;
-export const byStart = (a: Event, b: Event) =>
-  a.start - b.start || Number(first(b)) - Number(first(a));
+/** 同時なら、この順に先に当て、書いた順によらず同じ姿にする。案は、図を替える前に決めておく */
+const FIRST = ["clear", "option", "show"];
+const rank = ({ motion }: Event) => {
+  const i = FIRST.findIndex((part) => part in motion);
+  return i < 0 ? FIRST.length : i;
+};
+export const byStart = (a: Event, b: Event) => a.start - b.start || rank(a) - rank(b);
 
 // owldex-impl: guide.compare-options
 /** 選べる案。案のない解説では、null だけ */

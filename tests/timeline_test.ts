@@ -281,6 +281,14 @@ Deno.test("show は図を替え、寄りと明るさを戻す。同時に書い�
   assert.deepEqual([at(L3).figure, at(L3).view], ["map", [0, 0, 1000, 600]]);
 });
 
+// owldex-test: guide.reusable-motions
+Deno.test("同時に書いた show と option は、書いた順によらず同じ姿になる", () => {
+  const both: Motion[] = [{ show: "map" }, { option: "large" }];
+  const [a, b] = [both, both.toReversed()]
+    .map((motions) => play([[{ option: "small" }, { show: "table" }], motions], "small"));
+  for (const t of [L2, L2 + 0.1, L2 + 1]) assert.deepEqual(a(t), b(t));
+});
+
 // owldex-test: viewer.boards
 Deno.test("表の show は、図の右に重ね、次の show まで残る。単独の表の後なら図を替える", () => {
   const at = play([[], [{ show: "table" }, { highlight: ["cost"] }], [{ show: "map" }]]);

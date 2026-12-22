@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { checkGuide, checkReadable } from "../src/check/check.ts";
 import { mismatch } from "../src/check/evidence.ts";
 import { estimateSeconds, PACES } from "../src/check/estimate.ts";
-import type { Guide, Line } from "../src/model/types.ts";
+import type { Line, Speaker } from "../src/model/types.ts";
 import { inside } from "../src/timeline/events.ts";
 import { spokenLines, spokenText } from "../src/voice/clips.ts";
 import { voicevoxReady } from "../src/voice/fetch.ts";
@@ -35,10 +35,26 @@ const map = (change: (text: string) => string) => {
 };
 const scene = (...lines: string[][]) => ({ "demo/scripts/item.yaml": script(...lines) });
 
-const WORKERS = 4;
-/** 実際に声を作って、長さを測る。手分けした方が、1 つですべてのコアを使うより速い */
-async function spokenSeconds(guide: Guide, lines: Line[]): Promise<number[]> {
-  const parts = await Promise.all(Array.from({ length: WORKERS }, (_, number) => {
+/** 声の長さの見込みを、実際の声と比べる文 */
+const SAMPLES = [
+  "はい。",
+  "全然違うわ。",
+  "在庫管理担当者変更申請画面。",
+  "どうして受付と処理を分けたのだ？",
+  "ぜんぶ 1 つにまとめたら、だめなのだ？",
+  "1 件ずつ送る。",
+  "Google Cloud Storage に置く。",
+  "注文 API を呼ぶ。",
+  "月に 10 万円の見込みで、まとめたときより 4 万円増えるわ。",
+  "データベースとサーバーとネットワークをまとめて見られるダッシュボードよ。",
+].flatMap((text) =>
+  (["metan", "zundamon"] as const).map((speaker): Line => ({ speaker, text, motion: [] }))
+);
+
+const WORKERS = Math.min(8, navigator.hardwareConcurrency);
+/** 1 スレッドずつで手分けすると、1 つで全コアを使うより、CPU の時間がずっと少なくて済む */
+function synthesize(lines: [string, Speaker][]): Promise<number[][]> {
+  return Promise.all(Array.from({ length: WORKERS }, (_, number) => {
     const { promise, resolve, reject } = Promise.withResolvers<number[]>();
     const worker = new Worker(import.meta.resolve("./synthesizer_worker.ts"), { type: "module" });
     worker.onmessage = ({ data }) => resolve(data);
@@ -46,13 +62,21 @@ async function spokenSeconds(guide: Guide, lines: Line[]): Promise<number[]> {
       event.preventDefault();
       reject(new Error(event.message));
     };
-    worker.postMessage(
-      lines.filter((_, i) => i % WORKERS === number)
-        .map((line) => [spokenText(guide, line), line.speaker]),
-    );
+    worker.postMessage(lines.filter((_, i) => i % WORKERS === number));
     return promise.finally(() => worker.terminate());
   }));
-  return lines.map((_, i) => parts[i % WORKERS][Math.floor(i / WORKERS)]);
+}
+let measured: Promise<number[][]> | undefined;
+/** 実際の声の長さ。合成の用意に時間がかかるので、使う文をすべて、初めの 1 度で測る */
+async function spokenSeconds(): Promise<(line: Line) => number> {
+  const guide = orderRenewal();
+  const lines = [...spokenLines(guide), ...SAMPLES]
+    .map((line): [string, Speaker] => [spokenText(guide, line), line.speaker]);
+  const parts = await (measured ??= synthesize(lines));
+  const known = new Map(
+    lines.map((line, i) => [line.join(), parts[i % WORKERS][Math.floor(i / WORKERS)]]),
+  );
+  return (line) => known.get([spokenText(guide, line), line.speaker].join())!;
 }
 
 Deno.test("正しい解説では、問題が 0 件になる", () => {
@@ -84,10 +108,7 @@ Deno.test({
   ignore: !voicevoxReady(),
   fn: async () => {
     const guide = orderRenewal();
-    const lines = spokenLines(guide);
-    const seconds = await spokenSeconds(guide, lines);
-    const known = new Map(lines.map((line, i) => [line, seconds[i]]));
-    assert.deepEqual(checkGuide(guide, (line) => known.get(line)!), []);
+    assert.deepEqual(checkGuide(guide, await spokenSeconds()), []);
   },
 });
 
@@ -96,24 +117,9 @@ Deno.test({
   ignore: !voicevoxReady(),
   fn: async () => {
     const guide = orderSystem();
-    const texts = [
-      "はい。",
-      "全然違うわ。",
-      "在庫管理担当者変更申請画面。",
-      "どうして受付と処理を分けたのだ？",
-      "ぜんぶ 1 つにまとめたら、だめなのだ？",
-      "1 件ずつ送る。",
-      "Google Cloud Storage に置く。",
-      "注文 API を呼ぶ。",
-      "月に 10 万円の見込みで、まとめたときより 4 万円増えるわ。",
-      "データベースとサーバーとネットワークをまとめて見られるダッシュボードよ。",
-    ];
-    const lines = texts.flatMap((text) =>
-      (["metan", "zundamon"] as const).map((speaker): Line => ({ speaker, text, motion: [] }))
-    );
-    const seconds = await spokenSeconds(guide, lines);
-    for (const [i, line] of lines.entries()) {
-      const ratio = estimateSeconds(guide, line) / seconds[i];
+    const seconds = await spokenSeconds();
+    for (const line of SAMPLES) {
+      const ratio = estimateSeconds(guide, line) / seconds(line);
       const message = `${line.speaker} ${line.text} ${ratio}`;
       assert.ok(ratio >= 1 / PACES.at(-1)! && ratio <= 1, message);
     }
@@ -534,6 +540,18 @@ Deno.test("案の切り替えで図が替わると、続きのない動きは途
     check(files(both, "pulse: premises", "focus: [a]", "sequence: [{wait: 1}, {option: large}]")),
     [],
   );
+});
+
+Deno.test("重ねた表を閉じながら案を替えても、書いた順によらず、途中で切れたことにならない", () => {
+  const files = (...motions: string[]) => ({
+    "demo/guide.yaml": OPTIONS,
+    "demo/figures/map.large.yaml": "type: diagram\nextends: map\nsize: [1240, 600]\n",
+    "demo/figures/diff.yaml": "type: table\ntitle: 違い\ncolumns:\n  - {id: x, label: 前}\n" +
+      "rows:\n  - {id: r, label: 速さ, cells: [遅い]}\n",
+    ...scene(["option: small", "show: diff"], motions),
+  });
+  assert.deepEqual(check(files("show: map", "option: large")), []);
+  assert.deepEqual(check(files("option: large", "show: map")), []);
 });
 
 Deno.test("隠したままのノードと線への動きは、見えないので問題になる。後で出すならならない", () => {

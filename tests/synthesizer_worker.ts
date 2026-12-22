@@ -5,7 +5,7 @@ import { openSynthesizer } from "../src/voice/synthesizer.ts";
 import { SAMPLE_RATE } from "../src/voice/webm.ts";
 
 globalThis.onmessage = async ({ data }: MessageEvent<[string, Speaker][]>) => {
-  const synthesizer = openSynthesizer(await fetchVoicevox(false), 2);
+  const synthesizer = openSynthesizer(await fetchVoicevox(false), 1);
   const seconds = data.map(([text, speaker]) =>
     synthesizer.speak(text, speaker).length / SAMPLE_RATE
   );
