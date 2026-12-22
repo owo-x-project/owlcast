@@ -1,7 +1,7 @@
 // owldex-impl: viewer.current-spot
 // owldex-impl: voice.natural-pause
 // 再生と検査が共有する。DOM と Deno の API を使わない。
-import type { Figure, Guide, Line, Motion, Scene } from "../model/types.ts";
+import type { Figure, Guide, Line, Motion } from "../model/types.ts";
 import { around, type Box, linePoints, type Point } from "./geometry.ts";
 
 const LINE_GAP = 0.32;
@@ -40,11 +40,11 @@ function duration(motion: Motion): number {
   return "focus" in motion ? MOVE_SECONDS : FADE_SECONDS;
 }
 
-export function compileScene(
-  guide: Guide,
-  scene: Scene,
+export function compileScene<L extends Line>(
+  guide: Pick<Guide, "figures">,
+  scene: { figure: string; lines: L[] },
   _option: string | null,
-  seconds: (line: Line) => number,
+  seconds: (line: L) => number,
 ): CompiledScene {
   const lines: CompiledScene["lines"] = [];
   const motions: CompiledScene["motions"] = [];

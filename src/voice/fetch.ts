@@ -96,8 +96,8 @@ const CONSENT = `VOICEVOX を取得していません。取得するには、次
 同意するときは、--accept-voicevox-terms を付けて呼んでください。`;
 
 /** OS のキャッシュの場所の中の、owlcast のフォルダ */
-export function cacheDir(): string {
-  const { HOME, LOCALAPPDATA, XDG_CACHE_HOME } = Deno.env.toObject();
+export function cacheDir(env: Record<string, string | undefined> = Deno.env.toObject()): string {
+  const { HOME, LOCALAPPDATA, XDG_CACHE_HOME } = env;
   const base = {
     windows: LOCALAPPDATA,
     darwin: HOME && `${HOME}/Library/Caches`,

@@ -43,8 +43,8 @@ const SYMBOLS = {
     parameters: ["pointer", "buffer", "u32", { struct: ["bool"] }, "buffer", "buffer"],
     result: "i32",
   },
-  voicevox_json_free: { parameters: ["pointer"], result: "void" },
-  voicevox_wav_free: { parameters: ["pointer"], result: "void" },
+  voicevox_string_free: { parameters: ["pointer"], result: "void" },
+  voicevox_bytes_free: { parameters: ["pointer"], result: "void" },
   voicevox_error_result_to_message: { parameters: ["i32"], result: "pointer" },
 } as const;
 
@@ -123,7 +123,7 @@ export function openSynthesizer(dir: string): Synthesizer {
           ),
       )!;
       const query = JSON.parse(Deno.UnsafePointerView.getCString(json));
-      c.voicevox_json_free(json);
+      c.voicevox_string_free(json);
 
       const size = new BigUint64Array(1);
       const wav = out(`「${text}」を合成`, (slot) =>
@@ -139,7 +139,7 @@ export function openSynthesizer(dir: string): Synthesizer {
       const pcm = new Int16Array(
         Deno.UnsafePointerView.getArrayBuffer(wav, Number(size[0]) - 44, 44).slice(0),
       );
-      c.voicevox_wav_free(wav);
+      c.voicevox_bytes_free(wav);
       return pcm;
     },
     close() {

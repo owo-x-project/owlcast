@@ -4,7 +4,7 @@
 // owldex-impl: guide.as-of
 // owldex-impl: check.all-problems
 import { existsSync } from "node:fs";
-import icons from "lucide-static/icon-nodes.json" with { type: "json" };
+import { assets } from "../assets.ts";
 import { isMap, isSeq, type Node } from "yaml";
 import {
   entries,
@@ -49,7 +49,7 @@ const figure: Parse<Figure> = (node, source) => {
     nodes: list(object({
       id: name,
       at: list(number, 2),
-      icon: oneOf("アイコン", Object.keys(icons)),
+      icon: oneOf("アイコン", Object.keys(assets.icons)),
       label: text,
     }, { note: text, in: frame })),
   }, {
