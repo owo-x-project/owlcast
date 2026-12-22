@@ -1,0 +1,290 @@
+// owldex-test: viewer.current-spot
+// owldex-test: viewer.annotations
+import assert from "node:assert/strict";
+import { exportHtml } from "../src/export/html.ts";
+import { type Page, pageTest } from "./browser_page.ts";
+import { loadFiles, orderRenewal, script, small } from "./guides.ts";
+
+const html = () => exportHtml([orderRenewal()], new Map(), () => 3);
+/** two-plans/large と outage/stop の、目次での番号 */
+const [LARGE, STOP] = [1, 4];
+const show = (page: Page, scene: number, time: number) =>
+  page.run(`owlcast.show(${scene}, ${time}, "large")`);
+const text = (page: Page, selector: string) =>
+  page.run<string>(`document.querySelector(${JSON.stringify(selector)})?.textContent ?? ""`);
+/** 時計だけを進めて描き直す */
+const seek = (page: Page, time: number) =>
+  page.run(`owlcast.clock.seek(${time}); dispatchEvent(new Event("resize"))`);
+const node = (name: string) => `.hit[aria-label^="${name}"]`;
+const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1.5, `${a} と ${b}`);
+
+pageTest(
+  "マークを押すと中身が出て、閉じるとマークにフォーカスが戻り、開いた印が付く",
+  html,
+  async (page) => {
+    await show(page, LARGE, 6);
+    assert.equal(await text(page, ".mark.opened"), "");
+    await page.click(".mark.reason");
+    assert.ok((await text(page, ".card")).includes("注文処理を受付から分ける"));
+    assert.equal(await text(page, ".mark.opened"), "理由");
+    await page.until(`document.querySelector(".card")`);
+    await page.click(`.card [aria-label="閉じる"]`);
+    assert.equal(await text(page, ".card"), "");
+    assert.ok(await page.run(`document.activeElement.matches(".mark.reason")`));
+    // 場面を替えて図を作り直しても、開いた印は残る
+    await show(page, STOP, 1);
+    await show(page, LARGE, 6);
+    assert.equal(await text(page, ".mark.opened"), "理由");
+  },
+);
+
+pageTest("マークとノードを、Enter とスペースで押せる", html, async (page) => {
+  await show(page, LARGE, 6);
+  for (const key of ["Enter", " "]) {
+    await page.run(`document.querySelector(".mark.risk").focus()`);
+    await page.key(key);
+    assert.notEqual(await text(page, ".card"), "", `「${key}」で開かない`);
+    await page.click(`.card [aria-label="閉じる"]`);
+  }
+  await page.run(`document.querySelector('${node("決済会社")}').focus()`);
+  await page.key("Enter");
+  assert.ok((await text(page, "#subtitle")).includes("何を決めればいいのだ"));
+});
+
+pageTest("再生中にマークを押すと止まり、閉じると続きから再生する", html, async (page) => {
+  await show(page, LARGE, 3.5);
+  const playing = () => page.run<boolean>("owlcast.clock.playing");
+  await page.click("#play");
+  assert.equal(await playing(), true);
+  await page.click(".mark.reason");
+  assert.equal(await playing(), false);
+  const stopped = await page.run<number>("owlcast.clock.now()");
+  await page.click(`.card [aria-label="閉じる"]`);
+  assert.equal(await playing(), true);
+  assert.ok(await page.run<number>("owlcast.clock.now()") - stopped < 1);
+});
+
+pageTest(
+  "ノードを押すと、話している最初の場面へ移る。話さないノードは押せない",
+  html,
+  async (page) => {
+    await show(page, STOP, 5);
+    await page.click(node("待ち行列"));
+    assert.ok((await text(page, "#subtitle")).includes("受付は待ち行列にためるだけ"));
+    assert.equal(await page.run(`document.querySelector('${node("利用者")}')`), null);
+  },
+);
+
+pageTest("まだ出していないノードは、押せず、Tab でも止まらない", html, async (page) => {
+  const hidden = `getComputedStyle(document.querySelector('${node("予備")}')).visibility`;
+  const mark = `getComputedStyle(document.querySelector(".mark.open-item")).visibility`;
+  await show(page, STOP, 1);
+  assert.deepEqual([await page.run(hidden), await page.run(mark)], ["hidden", "hidden"]);
+  await show(page, STOP, 5);
+  assert.deepEqual([await page.run(hidden), await page.run(mark)], ["visible", "visible"]);
+});
+
+pageTest("図をドラッグで動かし、ホイールで拡大と縮小ができる", html, async (page) => {
+  await show(page, LARGE, 6);
+  const before = await page.box(node("待ち行列"));
+  await page.drag([200, 60], [300, 110]);
+  const moved = await page.box(node("待ち行列"));
+  near(moved[0] - before[0], 100);
+  near(moved[1] - before[1], 50);
+  // 指している所は動かない
+  const at = await page.center(node("待ち行列"));
+  await page.wheel(at, -200);
+  await page.until(
+    `document.querySelector('${node("待ち行列")}').getBoundingClientRect().width > ${
+      moved[2] - moved[0] + 10
+    }`,
+  );
+  const center = await page.center(node("待ち行列"));
+  near(center[0], at[0]);
+  near(center[1], at[1]);
+  await page.wheel(at, 200);
+  await page.until(
+    `document.querySelector('${node("待ち行列")}').getBoundingClientRect().width < ${
+      moved[2] - moved[0] + 2
+    }`,
+  );
+});
+
+pageTest("マークやノードの上からドラッグしても、押したことにしない", html, async (page) => {
+  await show(page, LARGE, 6);
+  const line = await text(page, "#subtitle");
+  for (const target of [".mark.reason", node("受付")]) {
+    const from = await page.center(target);
+    // 離す所も同じノードの上
+    await page.drag(from, [from[0] + 12, from[1] + 6]);
+  }
+  assert.equal(await text(page, ".card"), "");
+  assert.equal(await text(page, "#subtitle"), line);
+  // その後のクリックは効く
+  await page.click(".mark.reason");
+  assert.notEqual(await text(page, ".card"), "");
+});
+
+pageTest("動かした図は、次の寄りが始まると、台本の映し方に戻る", html, async (page) => {
+  // 3 文目（6.64 秒）で寄る
+  await show(page, LARGE, 9);
+  const target = await page.box(node("待ち行列"));
+  await show(page, LARGE, 5);
+  const before = await page.box(node("待ち行列"));
+  await page.drag([200, 60], [260, 160]);
+  await seek(page, 6);
+  near((await page.box(node("待ち行列")))[0], before[0] + 60);
+  await seek(page, 9);
+  const after = await page.box(node("待ち行列"));
+  after.forEach((side, i) => near(side, target[i]));
+  // 寄りの途中で動かしたら、次の寄りまでそのままにする
+  await show(page, LARGE, 6.8);
+  await page.drag([200, 60], [260, 160]);
+  await seek(page, 9);
+  near((await page.box(node("待ち行列")))[0], target[0] + 60);
+});
+
+const TABLE =
+  "type: table\ntitle: 表\ncolumns:\n  - {id: x, label: 列}\nrows:\n  - {id: r, label: 行, cells: [値]}\n";
+
+/** 表とメモを重ね、ノードを明るくする解説。リスクのマークからカードを開く */
+function covered(...first: string[]) {
+  const { guide, problems } = loadFiles({
+    "demo/scripts/item.yaml": script([...first, "focus: [a, b]", "spotlight: [a, b]"], []),
+    "demo/risks.yaml": "down:\n  title: 止まる\n  text: 代わりがない\n  at: [map.a]\n",
+    "demo/figures/list.yaml": TABLE,
+  });
+  assert.deepEqual(problems, []);
+  return exportHtml([guide!], new Map(), () => 3);
+}
+const notes = ["note: {title: 題}", "note: {title: 題}", "note: {title: 題}"];
+for (
+  const [name, first] of [
+    ["カードだけ", []],
+    ["メモとカード", notes],
+    ["表とカード", ["show: list"]],
+    ["表とメモとカード", ["show: list", ...notes]],
+  ] as const
+) {
+  pageTest(
+    `話しているノードは、重ねたものの下に入らない：${name}`,
+    () => covered(...first),
+    async (page) => {
+      await show(page, 0, 2);
+      const wide = await page.box(node("受付"));
+      await page.click(".mark.risk");
+      const settled = `document.querySelector(".card").getAnimations().length === 0`;
+      await page.until(settled);
+      await new Promise((done) => setTimeout(done, 300));
+      const over = ["card", "board", "note"].map((name) =>
+        `document.getElementsByClassName("${name}")`
+      );
+      const found = await page.run(`(() => {
+      const box = (e) => e.getBoundingClientRect();
+      const covers = [${over.map((e) => `...${e}`).join(",")}];
+      const lit = [...document.querySelectorAll(".node.lit")].filter((e) =>
+        e.closest("[opacity]").getAttribute("opacity") > 0).map((e) => e.querySelector("rect"));
+      if (lit.length !== 2) return "明るいノードが " + lit.length;
+      const hits = lit.flatMap((e) => covers.filter((c) =>
+        box(e).right > box(c).left && box(e).left < box(c).right &&
+        box(e).bottom > box(c).top && box(e).top < box(c).bottom).map((c) => c.className));
+      const [card] = document.getElementsByClassName("card");
+      const under = [...document.getElementsByClassName("note")].filter((e) =>
+        box(e).right > box(card).left);
+      return [...hits, ...under.map(() => "メモがカードに隠れる")].join();
+    })()`);
+      assert.equal(found, "");
+      await page.run(`document.querySelector('.card [aria-label="閉じる"]').click()`);
+      await new Promise((done) => setTimeout(done, 400));
+      (await page.box(node("受付"))).forEach((side, i) => near(side, wide[i]));
+    },
+  );
+}
+
+// owldex-test: viewer.boards
+pageTest("表の行を話しているときにカードを開いても、表とメモを隠さない", () => {
+  const { guide } = loadFiles({
+    "demo/scripts/item.yaml": script(
+      ["show: list", "highlight: r", ...notes],
+      [],
+    ),
+    "demo/risks.yaml": "down:\n  title: 止まる\n  text: 代わりがない\n  at: [map.a]\n",
+    "demo/figures/list.yaml": TABLE,
+  });
+  // 2 つ目の場面は、単独の表
+  const [scene] = guide!.items.item.scenes;
+  guide!.items.item.scenes.push({ ...scene, id: "two", figure: "list" });
+  scene.lines.pop();
+  return exportHtml([guide!], new Map(), () => 3);
+}, async (page) => {
+  const covered = () =>
+    page.run(`(() => {
+      const box = (e) => e.getBoundingClientRect();
+      const meets = (a, b) => box(a).right > box(b).left && box(a).left < box(b).right &&
+        box(a).bottom > box(b).top && box(a).top < box(b).bottom;
+      const [board, card] = [".board", ".card"].map((name) => document.querySelector(name));
+      return [
+        ...meets(board, card) ? ["表がカードに"] : [],
+        ...[...document.querySelectorAll(".note")].filter((e) => meets(e, board) || meets(e, card))
+          .map(() => "メモが"),
+      ].join();
+    })()`);
+  await show(page, 0, 2);
+  const before = await page.box(".board");
+  await page.click(".mark.risk");
+  await new Promise((done) => setTimeout(done, 400));
+  assert.equal(await covered(), "");
+  await show(page, 1, 2);
+  assert.equal(await covered(), "");
+  await page.click(`.card [aria-label="閉じる"]`);
+  await show(page, 0, 2);
+  await new Promise((done) => setTimeout(done, 400));
+  assert.deepEqual(await page.box(".board"), before);
+});
+
+const common = () => {
+  const rename = (text: string) =>
+    text.replaceAll("id: b,", "id: constructor,").replaceAll("to: b}", "to: constructor}")
+      .replaceAll("from: b,", "from: constructor,");
+  const { guide, problems } = loadFiles({
+    "demo/scripts/item.yaml": script(["focus: [a, constructor]"], ["show: list"]),
+    "demo/figures/map.yaml": rename(small("figures/map.yaml")),
+    "demo/figures/list.yaml": TABLE.replace("id: r,", "id: constructor,"),
+  });
+  assert.deepEqual(problems, []);
+  return exportHtml([guide!], new Map(), () => 3);
+};
+pageTest("constructor という名前のノードと行も、ほかと同じように描く", common, async (page) => {
+  await show(page, 0, 2);
+  const look = (selector: string) =>
+    page.run<string>(`[...document.querySelectorAll('${selector}')].map((e) =>
+      e.closest("[opacity]").getAttribute("opacity")).join()`);
+  assert.equal(await look(".node:not(.lit, .running, .stopped)"), "1,1,1");
+  assert.equal(await look(".node.stopped"), "0,0,0");
+  assert.equal(await page.run(`document.querySelectorAll(".badge, .spawned").length`), 0);
+  await show(page, 0, 5);
+  const on = `document.querySelector(".board tbody tr").style.getPropertyValue("--on")`;
+  assert.equal(await page.run(on), "0");
+});
+
+// owldex-test: viewer.reduced-motion
+pageTest("動きを減らす設定では、印を流さず、メモと表を動かさずに出す", html, async (page) => {
+  const tokens = `document.querySelectorAll(".token").length`;
+  await show(page, LARGE, 0.5);
+  assert.equal(await page.run(tokens), 1);
+  await page.call("Emulation.setEmulatedMedia", {
+    features: [{ name: "prefers-reduced-motion", value: "reduce" }],
+  });
+  await show(page, LARGE, 0.5);
+  assert.equal(await page.run(tokens), 0);
+  assert.equal(
+    await page.run(`[...document.querySelectorAll(".line.on")].filter((e) =>
+      e.getAttribute("opacity") === "1").length`),
+    2,
+  );
+  await page.run(`document.querySelector(".note").style.translate = "0 8px"`);
+  assert.equal(
+    await page.run(`getComputedStyle(document.querySelector(".note")).translate`),
+    "none",
+  );
+});

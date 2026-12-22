@@ -2,9 +2,9 @@
 import type { Chart, Table } from "../model/types.ts";
 import { chartShape, formatNumber as format, lineChartArea } from "../timeline/geometry.ts";
 import type { State } from "../timeline/timeline.ts";
-import { svg } from "./figure.ts";
+import { own, svg } from "./figure.ts";
 
-function html<K extends keyof HTMLElementTagNameMap>(
+export function html<K extends keyof HTMLElementTagNameMap>(
   tag: K,
   className = "",
   ...children: (Node | string)[]
@@ -24,8 +24,11 @@ export class BoardView {
   #items = new Map<string, HTMLElement | SVGElement>();
   #columns: { option?: string; head: HTMLElement }[] = [];
 
+  #alone: boolean;
+
   /** alone は、図に重ねずに単独で出すとき */
   constructor(figure: Table | Chart, alone: boolean) {
+    this.#alone = alone;
     this.element = html(
       "section",
       alone ? "board alone" : "board",
@@ -39,13 +42,18 @@ export class BoardView {
     );
   }
 
-  /** hasNotes なら、単独の表の下に、メモの場所を空ける */
-  show(state: State, shown: number, hasNotes = false) {
+  /** hasNotes なら、単独の表の下に、メモの場所を空ける。card は、右に重ねたカードの幅 */
+  show(state: State, shown: number, hasNotes = false, card = 0) {
     this.element.classList.toggle("noted", hasNotes);
+    // 図の上の表は、表の中身だけを話しているときに、カードの左へ寄せる。ほかのときは、図の方を見せる
+    const talked = [...this.#items.keys()].some((id) => own(state.highlights, id));
+    const aside = !this.#alone && talked && !Object.keys(state.lit).length ? card : 0;
+    this.element.classList.toggle("aside", aside > 0);
+    this.element.style.right = this.#alone ? `${card}px` : aside ? `${16 + aside}px` : "";
     this.element.style.opacity = `${shown}`;
     this.element.style.translate = `0 ${(1 - shown) * 8}px`;
     for (const [id, item] of this.#items) {
-      const on = state.highlights[id] ?? 0;
+      const on = own(state.highlights, id) ?? 0;
       item.style.setProperty("--on", `${on}`);
       item.classList.toggle("on", on > 0.5);
     }
