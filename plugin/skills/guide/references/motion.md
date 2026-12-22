@@ -27,7 +27,7 @@
 `motion` に並べたものは、文の始めに同時に始まる。
 
 ```yaml
-- metan: 分けて置くと、受付は待ち行列にためるだけで、すぐに返事をするの。
+- metan: 分けて置くと、受付は待ち行列にためるだけで、すぐに返事をする想定よ。
   motion:
     - focus: [reception, queue, worker]          # 話す範囲に寄る
     - spotlight: [reception, queue]              # 今の相手を照らす
@@ -38,7 +38,7 @@
 悪い例：
 
 ```yaml
-- metan: 分けて置くと、受付は待ち行列にためるだけで、すぐに返事をするの。
+- metan: 分けて置くと、受付は待ち行列にためるだけで、すぐに返事をする想定よ。
   motion:
     - spotlight: [reception]     # 照らすだけで、「ためる」が見えない
 ```

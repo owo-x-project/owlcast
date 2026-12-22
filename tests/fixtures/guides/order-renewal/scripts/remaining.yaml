@@ -1,0 +1,46 @@
+title: 残っていること
+scenes:
+  - id: risks
+    figure: plan
+    lines:
+      - zundamon: 選ぶ前に、気を付けておくことはあるのだ？
+        motion:
+          - option: small
+          - focus: [reception, orders]
+          - spotlight: [reception]
+      - metan: まとめて置くと、受付が止まったら、代わりに受けるものがないの。
+        motion:
+          - stop: reception
+          - pulse: reception-down
+        basis: estimate
+      - metan: 分けて置くと、途中で止まったときに、同じ注文を 2 回処理することがあるわ。
+        motion:
+          - clear: true
+          - option: large
+          - focus: [queue, worker]
+          - spotlight: [queue, worker]
+          - flow: queue-worker
+          - pulse: double-order
+        basis: estimate
+  - id: undecided
+    figure: plan
+    lines:
+      - zundamon: 決めないと進めないことは、あるのだ？
+        motion:
+          - focus: [reception, orders]
+          - spotlight: [orders]
+      - metan: 予備を同じ建物に置くか、離すかよ。費用と、止まったときの戻し方が変わるわ。
+        motion:
+          - pulse: open-items
+          - note: {title: 予備の置き場所, text: 同じ建物か、離すか}
+        terms: [予備]
+        open-items: [standby-place]
+      - zundamon: 後で決めてもよいことは、何なのだ？
+        motion:
+          - focus: []
+          - spotlight: [reception]
+      - metan: 海外からの注文への対応よ。国内版を公開した後に決めるの。
+        motion:
+          - pulse: open-items
+          - note: {title: 海外からの注文, text: 国内版の公開後}
+        open-items: [overseas]
