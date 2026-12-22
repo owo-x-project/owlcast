@@ -37,7 +37,7 @@
 
 > 声を作るために、VOICEVOX（音声合成のソフトウェア）を公式の配布元から取得します。約 92 MB で、このパソコンのキャッシュに置きます。次の利用規約に同意しますか？
 > - 音声モデル：https://github.com/VOICEVOX/voicevox_vvm の TERMS.txt
-> - 四国めたん、ずんだもんの声：https://zunko.jp/con_ongen_kiyaku.html （証明書の警告が出て開けないときは、http:// で始めると開ける）
+> - 四国めたん、ずんだもんの声：https://zunko.jp/con_ongen_kiyaku.html
 > - VOICEVOX ONNX Runtime：https://github.com/VOICEVOX/onnxruntime-builder/releases の、取得する版の利用規約
 >
 > 同意しない場合は、データと、見た目の画像までを作ります。声付きの HTML は作れません。

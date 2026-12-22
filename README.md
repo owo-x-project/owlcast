@@ -77,6 +77,7 @@ claude --plugin-dir plugin/owlcast
 
 - ページに出るクレジット「VOICEVOX:四国めたん」「VOICEVOX:ずんだもん」を消さない
 - [四国めたんとずんだもんの声の利用規約](https://zunko.jp/con_ongen_kiyaku.html)と、[VOICEVOX の利用規約](https://voicevox.hiroshiba.jp/term/)に従う。渡した相手にも、同じ規約を守ってもらう
+- キャラクターの絵や名前を宣伝などに使うときは、声の規約とは別の[キャラクター利用の手引き](https://zunko.jp/guideline.html)に従う。owlcast は、絵を使わない
 
 ## ライセンス
 
