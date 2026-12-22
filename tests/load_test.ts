@@ -436,6 +436,21 @@ Deno.test("動きの名前は、その時に出ている図で確かめる", () 
   assert.deepEqual(problemsOf(files(["sequence: [{show: other}, {focus: z}]"], ["run: look"])), []);
 });
 
+Deno.test("文をまたいで続く動きの名前も、文の順でなく、時刻の順で確かめる", () => {
+  const files = (...lines: string[][]) => ({
+    "demo/figures/other.yaml": MAP.replaceAll("id: c,", "id: z,").replace("to: c", "to: z"),
+    "demo/scripts/item.yaml": script(...lines),
+  });
+  // 1 文はおよそ 2 秒から 4 秒。2 文目を話し始めてから、図が替わる
+  const late = ["sequence: [{wait: 5}, {show: other}]"];
+  assert.deepEqual(problemsOf(files(late, ["focus: c"])), []);
+  expectOne(files(late, ["focus: z"]), /item\.yaml:11: .*z/);
+  expectOne(files(late, [], [], [], ["focus: c"]), /item\.yaml:14: .*c/);
+  // 2 文目で図が替わった後に、1 文目の続きが始まる
+  assert.deepEqual(problemsOf(files(["sequence: [{wait: 5}, {focus: z}]"], ["show: other"])), []);
+  expectOne(files(["sequence: [{wait: 5}, {focus: c}]"], ["show: other"]), /item\.yaml:8: .*c/);
+});
+
 Deno.test("動きの名前は、どれか 1 つの案の図にあればよく、どれにもなければ問題になる", () => {
   const files = (motion: string) => ({
     "demo/guide.yaml": OPTIONS,
