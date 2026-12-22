@@ -343,6 +343,34 @@ pageTest("キーボードだけで、カードを開いて閉じられる", rene
   assert.match(await page.run<string>("focused()"), /目的と前提/);
 });
 
+pageTest(
+  "カードの中にフォーカスがあっても、スペースと左右の矢印は、カードを閉じて再生と場面の移動をする",
+  renewal,
+  async (page) => {
+    const card = () => page.run<boolean>(`!!document.querySelector(".card")`);
+    const inside = () => page.run(`!!document.activeElement.closest(".card")`);
+    const scene = () => page.run(`document.querySelector("#ticks [aria-current=step]").ariaLabel`);
+    await page.click("#premises");
+    assert.ok(await inside());
+    await page.key(" ");
+    assert.deepEqual([await card(), await playing(page)], [false, true]);
+    await page.key(" ");
+    const before = await scene();
+    for (const [key, moved] of [["ArrowRight", true], ["ArrowLeft", false]] as const) {
+      await page.click("#premises");
+      await page.key("Tab"); // ボタンの上でも、矢印は場面の移動
+      await page.key(key);
+      assert.equal(await card(), false);
+      assert.equal(await scene() !== before, moved);
+    }
+    // ボタンの上のスペースは、そのボタンを押すだけで、再生しない
+    await page.click("#premises");
+    await page.key("Tab");
+    await page.key(" ");
+    assert.deepEqual([await card(), await playing(page)], [false, false]);
+  },
+);
+
 pageTest("根拠のない決め事と見込みを、字幕の横に示す", renewal, async (page) => {
   const basis = () => page.run<string>("document.querySelector('#basis').textContent");
   assert.equal(await basis(), "");

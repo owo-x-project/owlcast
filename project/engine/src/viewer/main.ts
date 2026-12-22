@@ -3,7 +3,7 @@
 import type { Line } from "../model/types.ts";
 import { optionsOf } from "../timeline/events.ts";
 import { type Look, lookAt } from "../timeline/look.ts";
-import { SCENE_GAP } from "../timeline/timeline.ts";
+import { hasNotes, SCENE_GAP } from "../timeline/timeline.ts";
 import { BoardView, html } from "./board.ts";
 import { Cards } from "./cards.ts";
 import { Clock } from "./clock.ts";
@@ -97,12 +97,10 @@ function draw() {
     toc = buildGuide();
   }
   build(state);
-  const hasNotes = playback.compiled.events.some(({ motion }) =>
-    "note" in motion || "stamp" in motion
-  );
+  const noted = hasNotes(playback.compiled);
   if (view instanceof FigureView) {
-    view.show(state, figure.clientWidth, figure.clientHeight, hasNotes, cards.width);
-  } else view?.show(state, 1, hasNotes, cards.width);
+    view.show(state, figure.clientWidth, figure.clientHeight, noted, cards.width);
+  } else view?.show(state, 1, noted, cards.width);
   if (state.board) board?.show(state, state.board.shown, false, cards.width);
 
   notes.className = state.board ? "beside" : "";

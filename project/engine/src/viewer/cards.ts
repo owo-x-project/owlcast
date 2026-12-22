@@ -145,10 +145,6 @@ export class Cards {
     element.role = "dialog";
     element.ariaLabel = `${name}：${title}`;
     element.tabIndex = -1;
-    // スペースと矢印が、ボタンやスクロールと、再生の操作の両方に効かないようにする
-    element.onkeydown = (event) => {
-      if (event.key !== "Escape") event.stopPropagation();
-    };
     return element;
   }
 
