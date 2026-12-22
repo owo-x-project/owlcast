@@ -5,6 +5,8 @@ import { VERSIONS } from "./fetch.ts";
 export type Synthesizer = {
   /** 24 kHz、モノラルの音を返す */
   speak(text: string, speaker: Speaker): Int16Array;
+  /** speak が返す音の数。合成しないので、ずっと速い */
+  samples(text: string, speaker: Speaker): number;
   close(): void;
 };
 
@@ -53,6 +55,23 @@ const FILES = {
   darwin: ["libvoicevox_core.dylib", `libvoicevox_onnxruntime.${VERSIONS.onnxruntime}.dylib`],
   windows: ["voicevox_core.dll", "voicevox_onnxruntime.dll"],
 };
+
+type Mora = { consonant_length: number | null; vowel_length: number; pitch: number };
+type Query = typeof QUERY & {
+  accent_phrases: { moras: Mora[]; pause_mora: Mora | null; is_interrogative: boolean }[];
+};
+/** VOICEVOX は、音ごとに 256 サンプルのコマの数へ丸めてから合成する。声のある疑問の句には 0.15 秒を足す */
+function samplesOf(query: Query): number {
+  const lengths = query.accent_phrases.flatMap(({ moras, pause_mora, is_interrogative }) => [
+    ...moras.flatMap((mora) => [mora.consonant_length ?? 0, mora.vowel_length]),
+    is_interrogative && moras.at(-1)!.pitch > 0 ? 0.15 : 0,
+    pause_mora?.vowel_length ?? 0,
+  ]);
+  return 256 *
+    [query.prePhonemeLength, ...lengths, query.postPhonemeLength]
+      .map((length) => Math.round(Math.round(length * 24000 / 256) / query.speedScale))
+      .reduce((sum, frames) => sum + frames);
+}
 
 const cString = (text: string) => new TextEncoder().encode(`${text}\0`);
 
@@ -114,26 +133,31 @@ export function openSynthesizer(dir: string, threads = 0): Synthesizer {
   );
   c.voicevox_voice_model_file_delete(model);
 
+  /** 合成の設計図。それぞれの音の長さと高さが入っている */
+  function queryOf(text: string, speaker: Speaker) {
+    const json = out(
+      `「${text}」の読み上げを用意`,
+      (slot) =>
+        c.voicevox_synthesizer_create_audio_query(
+          synthesizer,
+          cString(text),
+          STYLES[speaker],
+          slot,
+        ),
+    )!;
+    const query = JSON.parse(Deno.UnsafePointerView.getCString(json));
+    c.voicevox_string_free(json);
+    return { ...query, ...QUERY };
+  }
+
   return {
     speak(text, speaker) {
-      const json = out(
-        `「${text}」の読み上げを用意`,
-        (slot) =>
-          c.voicevox_synthesizer_create_audio_query(
-            synthesizer,
-            cString(text),
-            STYLES[speaker],
-            slot,
-          ),
-      )!;
-      const query = JSON.parse(Deno.UnsafePointerView.getCString(json));
-      c.voicevox_string_free(json);
-
+      const query = queryOf(text, speaker);
       const size = new BigUint64Array(1);
       const wav = out(`「${text}」を合成`, (slot) =>
         c.voicevox_synthesizer_synthesis(
           synthesizer,
-          cString(JSON.stringify({ ...query, ...QUERY })),
+          cString(JSON.stringify(query)),
           STYLES[speaker],
           Uint8Array.of(1), // 疑問文の終わりを上げる
           size,
@@ -146,6 +170,7 @@ export function openSynthesizer(dir: string, threads = 0): Synthesizer {
       c.voicevox_bytes_free(wav);
       return pcm;
     },
+    samples: (text, speaker) => samplesOf(queryOf(text, speaker)),
     close() {
       c.voicevox_synthesizer_delete(synthesizer);
       c.voicevox_open_jtalk_rc_delete(dictionary);

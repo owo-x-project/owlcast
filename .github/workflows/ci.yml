@@ -3,7 +3,15 @@ name: CI
 on:
   push:
     branches: [main]
+    # 結果に関わるものだけ。plugin の Markdown は、テストが読む
+    paths: &paths
+      - project/engine/**
+      - plugin/**
+      - LICENSE-*
+      - mise.toml
+      - .github/workflows/ci.yml
   pull_request:
+    paths: *paths
   workflow_dispatch:
 permissions:
   contents: read
@@ -36,8 +44,9 @@ jobs:
             ~/Library/Caches/owlcast/voicevox
             ~/AppData/Local/owlcast/voicevox
           key: voicevox-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/src/voice/fetch.ts') }}
-      - run: deno task check
-      - run: deno task licenses
+      # どの OS でも結果が同じものは、1 つで確かめる
+      - if: runner.os == 'Linux'
+        run: deno task check && deno task licenses
       - run: deno task build
       # VOICEVOX やブラウザーがないと、後のテストは一部を飛ばす。先に、どちらも使えることを確かめる
       - name: 実行ファイルで声と画像を作る

@@ -11,10 +11,10 @@ import { orderRenewal, orderSystem } from "./guides.ts";
  * どの文も 1 秒で、ブラウザーは、自動再生を止めるときと同じように声を断る
  */
 function htmlOf(...guides: Guide[]) {
+  // 文より短いと、読み込みが終わったときに再生の位置が縮み、時計が戻る
+  const second = encodeWebm(new Int16Array(24000));
   const clips = new Map(
-    guides.flatMap((guide) =>
-      spokenLines(guide).map((line) => [lineKey(guide, line), encodeWebm(new Int16Array(240))])
-    ),
+    guides.flatMap((guide) => spokenLines(guide).map((line) => [lineKey(guide, line), second])),
   );
   const probe = `<script>{
     let now = 1000;

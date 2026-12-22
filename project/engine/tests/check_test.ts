@@ -7,11 +7,13 @@ import { checkGuide, checkReadable } from "../src/check/check.ts";
 import { mismatch } from "../src/check/evidence.ts";
 import { estimateSeconds, PACES } from "../src/check/estimate.ts";
 import { usedIcons } from "../src/model/load.ts";
-import type { Diagram, Line, Speaker } from "../src/model/types.ts";
+import type { Diagram, Line } from "../src/model/types.ts";
 import { inside } from "../src/timeline/events.ts";
 import { linePoints } from "../src/timeline/geometry.ts";
-import { spokenLines, spokenText } from "../src/voice/clips.ts";
-import { voicevoxReady } from "../src/voice/fetch.ts";
+import { spokenText } from "../src/voice/clips.ts";
+import { fetchVoicevox, voicevoxReady } from "../src/voice/fetch.ts";
+import { openSynthesizer } from "../src/voice/synthesizer.ts";
+import { SAMPLE_RATE } from "../src/voice/webm.ts";
 import { loadFiles, orderRenewal, orderSystem, script, small } from "./guides.ts";
 
 const MAP = small("figures/map.yaml");
@@ -53,32 +55,15 @@ const SAMPLES = [
   (["metan", "zundamon"] as const).map((speaker): Line => ({ speaker, text, motion: [] }))
 );
 
-const WORKERS = Math.min(8, navigator.hardwareConcurrency);
-/** 1 スレッドずつで手分けすると、1 つで全コアを使うより、CPU の時間がずっと少なくて済む */
-function synthesize(lines: [string, Speaker][]): Promise<number[][]> {
-  return Promise.all(Array.from({ length: WORKERS }, (_, number) => {
-    const { promise, resolve, reject } = Promise.withResolvers<number[]>();
-    const worker = new Worker(import.meta.resolve("./synthesizer_worker.ts"), { type: "module" });
-    worker.onmessage = ({ data }) => resolve(data);
-    worker.onerror = (event) => {
-      event.preventDefault();
-      reject(new Error(event.message));
-    };
-    worker.postMessage(lines.filter((_, i) => i % WORKERS === number));
-    return promise.finally(() => worker.terminate());
-  }));
-}
-let measured: Promise<number[][]> | undefined;
-/** 実際の声の長さ。合成の用意に時間がかかるので、使う文をすべて、初めの 1 度で測る */
-async function spokenSeconds(): Promise<(line: Line) => number> {
+/** 実際の声の長さ */
+async function withVoice(test: (seconds: (line: Line) => number) => void) {
+  const synthesizer = openSynthesizer(await fetchVoicevox(false));
   const guide = orderRenewal();
-  const lines = [...spokenLines(guide), ...SAMPLES]
-    .map((line): [string, Speaker] => [spokenText(guide, line), line.speaker]);
-  const parts = await (measured ??= synthesize(lines));
-  const known = new Map(
-    lines.map((line, i) => [line.join(), parts[i % WORKERS][Math.floor(i / WORKERS)]]),
-  );
-  return (line) => known.get([spokenText(guide, line), line.speaker].join())!;
+  try {
+    test((line) => synthesizer.samples(spokenText(guide, line), line.speaker) / SAMPLE_RATE);
+  } finally {
+    synthesizer.close();
+  }
 }
 
 Deno.test("正しい解説では、問題が 0 件になる", () => {
@@ -108,24 +93,21 @@ Deno.test("見本の解説は、図の種類と動きの部品を、すべて使
 Deno.test({
   name: "声を作る前に 0 件だった解説は、声を作った後の長さでも 0 件になる",
   ignore: !voicevoxReady(),
-  fn: async () => {
-    const guide = orderRenewal();
-    assert.deepEqual(checkGuide(guide, await spokenSeconds()), []);
-  },
+  fn: () => withVoice((seconds) => assert.deepEqual(checkGuide(orderRenewal(), seconds), [])),
 });
 
 Deno.test({
   name: "声を作る前の長さの見込みは、実際より長くならず、検査で試す倍率の中に収まる",
   ignore: !voicevoxReady(),
-  fn: async () => {
-    const guide = orderSystem();
-    const seconds = await spokenSeconds();
-    for (const line of SAMPLES) {
-      const ratio = estimateSeconds(guide, line) / seconds(line);
-      const message = `${line.speaker} ${line.text} ${ratio}`;
-      assert.ok(ratio >= 1 / PACES.at(-1)! && ratio <= 1, message);
-    }
-  },
+  fn: () =>
+    withVoice((seconds) => {
+      const guide = orderSystem();
+      for (const line of SAMPLES) {
+        const ratio = estimateSeconds(guide, line) / seconds(line);
+        const message = `${line.speaker} ${line.text} ${ratio}`;
+        assert.ok(ratio >= 1 / PACES.at(-1)! && ratio <= 1, message);
+      }
+    }),
 });
 
 // ---- データ

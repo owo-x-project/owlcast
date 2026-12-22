@@ -127,6 +127,22 @@ Deno.test("四国めたんとずんだもんのノーマルの声を、正本に
   });
 });
 
+Deno.test({
+  name: "合成せずに求めた声の長さは、合成した声と同じになる",
+  ignore: !voicevoxReady(),
+  fn: async () => {
+    const synthesizer = openSynthesizer(await fetchVoicevox(false));
+    const spoken = (["metan", "zundamon"] as const).flatMap((speaker) =>
+      ["受付は、すぐに返す。", "えっ？どうして？"].map((text) => [
+        synthesizer.samples(text, speaker),
+        synthesizer.speak(text, speaker).length,
+      ])
+    );
+    synthesizer.close();
+    for (const [found, real] of spoken) assert.equal(found, real);
+  },
+});
+
 // owldex-test: voice.no-extra-install
 Deno.test({
   name: "VOICEVOX で 2 人の声を作る",

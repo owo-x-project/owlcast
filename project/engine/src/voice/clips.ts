@@ -52,7 +52,7 @@ const clipFile = (cache: string, key: string) => `${cache}/clips/${key}.webm`;
 export async function makeClips(
   guide: Guide,
   cache: string,
-  open: () => Promise<Synthesizer>,
+  open: () => Promise<Pick<Synthesizer, "speak" | "close">>,
 ): Promise<number> {
   const wanted = new Map(
     spokenLines(guide)
