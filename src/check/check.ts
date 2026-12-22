@@ -3,7 +3,7 @@
 // owldex-impl: check.fast
 import { problemAt } from "../model/parse.ts";
 import type { Guide, Line, Motion, Problem } from "../model/types.ts";
-import { inside } from "../timeline/events.ts";
+import { inside, listedItems } from "../timeline/events.ts";
 import { textWidth } from "../timeline/geometry.ts";
 import { spokenText } from "../voice/clips.ts";
 import { boardProblems } from "./board.ts";
@@ -105,6 +105,7 @@ function unused(guide: Guide): Problem[] {
     ...scenes.map(({ figure }) => figure),
     ...used.flatMap((motion) => "show" in motion ? [motion.show] : []),
   ];
+  const listed = listedItems(guide);
   const inherited = Object.values(guide.figures)
     .flatMap((figure) => figure.type === "diagram" && figure.extends ? [figure.extends] : []);
   const report = (what: string, items: Record<string, object>, isUsed: (name: string) => boolean) =>
@@ -112,6 +113,7 @@ function unused(guide: Guide): Problem[] {
       isUsed(name) ? [] : [problemAt(item, `どこからも使われていない${what}です：${name}`)]
     );
   return [
+    ...report("台本", guide.items, (name) => listed.includes(name)),
     ...report("根拠", guide.evidence, (name) => evidence.includes(name)),
     ...report(
       "図",

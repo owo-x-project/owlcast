@@ -46,7 +46,7 @@ export async function makeShots(
   }
 
   const record = `${dir}/shots.json`;
-  const made: Made = existsSync(record) ? JSON.parse(Deno.readTextFileSync(record)) : {};
+  const made = readRecord(record);
   const save = () => Deno.writeTextFileSync(record, JSON.stringify(made, null, 2));
   const forget = (name: string) => {
     for (let i = 0; i < made[name]?.count; i++) {
@@ -87,6 +87,18 @@ export async function makeShots(
     await browser.close();
   }
   return files;
+}
+
+function readRecord(file: string): Made {
+  if (!existsSync(file)) return {};
+  try {
+    const made = JSON.parse(Deno.readTextFileSync(file));
+    if (typeof made === "object" && made && !Array.isArray(made)) return made;
+  } catch { /* 下で伝える */ }
+  // 空として続けると、どの画像を消してよいかが分からなくなる
+  throw new Error(
+    `前に画像を作ったときの記録を読めません。消してからやり直すと、すべて作り直します：${file}`,
+  );
 }
 
 function plan(guide: Guide, guideName: string, seconds: (line: Line) => number): Shot[] {

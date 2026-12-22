@@ -273,6 +273,27 @@ Deno.test("文字の長さの上限は、検査と同じ", () => {
   }
 });
 
+Deno.test("図の変わらない文を続けられる数は、検査と同じ", () => {
+  const rows = tableUnder(FORMAT, "図の変わらない文");
+  const still = [
+    () => "{metan: 受けるわ。}",
+    (i: number) => `{metan: 受けるわ。, motion: [{note: {title: メモ ${i}}}]}`,
+  ];
+  assert.equal(rows.length, still.length);
+  for (const [row, [what, most]] of rows.entries()) {
+    const count = (length: number) =>
+      problemsOf(
+        withLines([
+          "{metan: 受けるわ。, motion: [{spotlight: reception}]}",
+          ...Array.from({ length }, (_, i) => still[row](i)),
+        ]),
+        EXAMPLE,
+      ).filter(({ message }) => message.includes("続けて話しています")).length;
+    assert.equal(count(Number(most)), 0, what);
+    assert.ok(count(Number(most) + 1) > 0, what);
+  }
+});
+
 // ---- 図の置き方
 
 Deno.test("図の良い例は、見本の図と同じ", () => {
