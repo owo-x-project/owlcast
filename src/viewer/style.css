@@ -156,7 +156,7 @@ body {
   border: 0;
   border-radius: 8px;
   background: none;
-  color: inherit;
+  color: var(--now);
   font: inherit;
   font-weight: 700;
   text-align: left;
