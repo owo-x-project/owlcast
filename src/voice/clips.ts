@@ -28,13 +28,14 @@ export const spokenText = (guide: Guide, line: Line) => applyReadings(line.text,
 
 export const lineKey = (guide: Guide, line: Line) => clipKey(spokenText(guide, line), line.speaker);
 
+/** 目次にある項目。本編、深掘りの順 */
+export const listedItems = (guide: Guide): string[] => [
+  ...new Set([...guide.main, ...guide["deep-dives"]?.flatMap(({ items }) => items) ?? []]),
+];
+
 /** 目次にある項目の、すべての文 */
-export function spokenLines(guide: Guide): Line[] {
-  const listed = [...guide.main, ...guide["deep-dives"]?.flatMap(({ items }) => items) ?? []];
-  return [...new Set(listed)].flatMap((item) =>
-    guide.items[item].scenes.flatMap(({ lines }) => lines)
-  );
-}
+export const spokenLines = (guide: Guide): Line[] =>
+  listedItems(guide).flatMap((item) => guide.items[item].scenes.flatMap(({ lines }) => lines));
 
 const clipFile = (cache: string, key: string) => `${cache}/clips/${key}.webm`;
 

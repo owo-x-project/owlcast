@@ -1,0 +1,196 @@
+import { existsSync, rmSync } from "node:fs";
+import { setTimeout as delay } from "node:timers/promises";
+import { pathToFileURL } from "node:url";
+
+/** 画像の大きさ。検査で見込む画面の幅に合わせる */
+const [WIDTH, HEIGHT] = [1280, 720];
+const START_SECONDS = 30;
+const CLOSE_SECONDS = 5;
+
+const APPS = {
+  linux: [
+    ["google-chrome", "google-chrome-stable"],
+    ["chromium", "chromium-browser"],
+    ["microsoft-edge", "microsoft-edge-stable"],
+    ["brave", "brave-browser"],
+  ].flat(),
+  darwin: ["Google Chrome", "Chromium", "Microsoft Edge", "Brave Browser"],
+  windows: [
+    "Google\\Chrome\\Application\\chrome.exe",
+    "Chromium\\Application\\chrome.exe",
+    "Microsoft\\Edge\\Application\\msedge.exe",
+    "BraveSoftware\\Brave-Browser\\Application\\brave.exe",
+  ],
+};
+
+/** 入っている Chrome 系のブラウザー。なければ undefined */
+export function findBrowser(
+  os: typeof Deno.build.os = Deno.build.os,
+  env: Record<string, string> = Deno.env.toObject(),
+  exists: (file: string) => boolean = existsSync,
+): string | undefined {
+  const own = env.OWLCAST_BROWSER;
+  if (own) {
+    if (exists(own)) return own;
+    throw new Error(`環境変数 OWLCAST_BROWSER のファイルが見つかりません：${own}`);
+  }
+  const files = os === "windows"
+    ? APPS.windows.flatMap((app) =>
+      [env.PROGRAMFILES, env["PROGRAMFILES(X86)"], env.LOCALAPPDATA]
+        .flatMap((dir) => dir ? [`${dir}\\${app}`] : [])
+    )
+    : os === "darwin"
+    ? APPS.darwin.flatMap((app) =>
+      ["", env.HOME].map((dir) => `${dir}/Applications/${app}.app/Contents/MacOS/${app}`)
+    )
+    : APPS.linux.flatMap((app) =>
+      (env.PATH ?? "").split(":").filter(Boolean).map((dir) => `${dir}/${app}`)
+    );
+  return files.find(exists);
+}
+
+export type Browser = {
+  /** 場面と時刻を指して、画像（PNG）にする */
+  capture(scene: number, time: number, option: string | null): Promise<Uint8Array>;
+  close(): Promise<void>;
+};
+
+/** ヘッドレスのブラウザーを 1 つ起動し、エクスポートと同じページを開く */
+export async function openBrowser(file: string, html: string): Promise<Browser> {
+  // ユーザーの使っているブラウザーの設定に触らないよう、設定の置き場も一時のものにする
+  const dir = await Deno.makeTempDir({ prefix: "owlcast-shot-" });
+  await Deno.writeTextFile(`${dir}/page.html`, html);
+  const process = new Deno.Command(file, {
+    args: [
+      "--headless=new",
+      "--remote-debugging-port=0",
+      `--user-data-dir=${dir}/profile`,
+      "--no-first-run",
+      "--no-default-browser-check",
+      "--hide-scrollbars",
+      "about:blank",
+    ],
+    stdin: "null",
+    stdout: "null",
+    stderr: "piped",
+  }).spawn();
+  let stderr: Promise<void> = Promise.resolve();
+  let send: Send | undefined;
+  const quit = async () => {
+    // ファイルが起動用のスクリプトだと、それを止めても本体が残る。つながっていれば、本体に閉じさせる
+    const closed = send?.("Browser.close").then(() => Promise.all([process.status, stderr]));
+    await Promise.race([closed, delay(closed ? CLOSE_SECONDS * 1000 : 0)]).catch(() => {});
+    try {
+      process.kill();
+    } catch { /* もう終わっている */ }
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  };
+  try {
+    const listening = Promise.withResolvers<string>();
+    stderr = readAddress(process.stderr, listening);
+    const timer = setTimeout(
+      () => listening.reject(new Error(`ブラウザーが ${START_SECONDS} 秒で起動しませんでした`)),
+      START_SECONDS * 1000,
+    );
+    const address = await listening.promise.finally(() => clearTimeout(timer));
+    const call = send = await connect(address);
+    const { targetInfos } = await call("Target.getTargets");
+    const page = targetInfos.find((target: { type: string }) => target.type === "page");
+    const { sessionId } = await call("Target.attachToTarget", {
+      targetId: page.targetId,
+      flatten: true,
+    });
+    const inPage = async (expression: string) => {
+      const { exceptionDetails } = await call(
+        "Runtime.evaluate",
+        { expression, awaitPromise: true },
+        sessionId,
+      );
+      if (exceptionDetails) {
+        throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
+      }
+    };
+    await call("Emulation.setDeviceMetricsOverride", {
+      width: WIDTH,
+      height: HEIGHT,
+      deviceScaleFactor: 1,
+      mobile: false,
+    }, sessionId);
+    await call("Page.enable", {}, sessionId);
+    const loaded = call.once("Page.loadEventFired");
+    await call("Page.navigate", { url: pathToFileURL(`${dir}/page.html`).href }, sessionId);
+    await loaded;
+    return {
+      async capture(scene, time, option) {
+        const args = [scene, time, option ?? undefined].map((value) => JSON.stringify(value));
+        await inPage(`owlcast.show(${args.join(",")})`);
+        const { data } = await call("Page.captureScreenshot", { format: "png" }, sessionId);
+        return Uint8Array.fromBase64(data);
+      },
+      close: quit,
+    };
+  } catch (error) {
+    await quit();
+    throw error;
+  }
+}
+
+/** ブラウザーが標準エラーに出す、接続先の URL を見つける。後の出力も、詰まらないよう読み続ける */
+async function readAddress(
+  stderr: ReadableStream<Uint8Array>,
+  listening: PromiseWithResolvers<string>,
+) {
+  let text = "";
+  for await (const part of stderr.pipeThrough(new TextDecoderStream() as never)) {
+    text = (text + part).slice(-10_000);
+    const address = text.match(/DevTools listening on (ws:\S+)\s/)?.[1];
+    if (address) listening.resolve(address);
+  }
+  listening.reject(new Error(`ブラウザーを起動できませんでした。\n${text.trim()}`));
+}
+
+// deno-lint-ignore no-explicit-any -- 応答の形は、命令ごとに違う
+type Reply = any;
+type Send = {
+  (method: string, params?: object, sessionId?: string): Promise<Reply>;
+  once(event: string): Promise<void>;
+};
+
+/** Chrome DevTools Protocol（ブラウザーを外から操作する決まり）でつなぐ */
+async function connect(address: string): Promise<Send> {
+  const socket = new WebSocket(address);
+  const waiting = new Map<number | string, PromiseWithResolvers<Reply>>();
+  const fail = () => {
+    for (const { reject } of waiting.values()) reject(new Error("ブラウザーとの接続が切れました"));
+    waiting.clear();
+  };
+  const opened = Promise.withResolvers<Reply>();
+  waiting.set("open", opened);
+  socket.onopen = () => opened.resolve(null);
+  socket.onclose = fail;
+  socket.onerror = fail;
+  socket.onmessage = ({ data }) => {
+    const { id, method, result, error } = JSON.parse(data);
+    const key = id ?? method;
+    if (error) waiting.get(key)?.reject(new Error(error.message));
+    else waiting.get(key)?.resolve(result);
+    waiting.delete(key);
+  };
+  await opened.promise;
+  waiting.delete("open");
+  let last = 0;
+  const wait = (key: number | string) => {
+    const reply = Promise.withResolvers<Reply>();
+    waiting.set(key, reply);
+    return reply.promise;
+  };
+  const send = (method: string, params: object = {}, sessionId?: string) => {
+    if (socket.readyState !== WebSocket.OPEN) {
+      return Promise.reject(new Error("ブラウザーとの接続が切れました"));
+    }
+    const reply = wait(++last);
+    socket.send(JSON.stringify({ id: last, method, params, sessionId }));
+    return reply;
+  };
+  return Object.assign(send, { once: wait });
+}

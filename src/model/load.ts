@@ -33,7 +33,7 @@ import {
   text,
 } from "./parse.ts";
 import { motion, type Names, script } from "./script.ts";
-import type { Diagram, Figure, Guide, Motion, Problem, Scene } from "./types.ts";
+import type { Diagram, Figure, Guide, Problem, Scene } from "./types.ts";
 
 const guideFile = (item: Parse<string>) =>
   object({

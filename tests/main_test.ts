@@ -11,10 +11,11 @@ async function withProject(
     dir: string,
     cache: string,
   ) => Promise<void>,
+  more: Record<string, string> = {},
 ) {
   const dir = Deno.makeTempDirSync();
   cpSync(GUIDES, `${dir}/docs/guides`, { recursive: true });
-  const env = { HOME: dir, LOCALAPPDATA: dir, XDG_CACHE_HOME: dir, NO_COLOR: "1" };
+  const env = { HOME: dir, LOCALAPPDATA: dir, XDG_CACHE_HOME: dir, NO_COLOR: "1", ...more };
   const cache = cacheDir(env);
   try {
     await run(
@@ -139,9 +140,30 @@ Deno.test("voice は、同意の引数がなければ、VOICEVOX を取得せず
   });
 });
 
+// owldex-test: check.screenshots
+Deno.test({
+  name: "shot は、ブラウザーがなければ、見た目を確かめていないことと、入れるものを伝える",
+  ignore: Deno.build.os !== "linux",
+  fn: async () => {
+    await withProject(async (owlcast, dir) => {
+      const { code, text } = await owlcast("shot", "order-system", "-o", "shots");
+      assert.equal(code, 1);
+      assert.match(text, /見た目は確かめていません[^]*Chrome[^]*OWLCAST_BROWSER/);
+      assert.ok(!existsSync(`${dir}/shots`));
+      assert.equal((await owlcast("check", "order-system")).code, 0);
+    }, { PATH: "", OWLCAST_BROWSER: "" });
+  },
+});
+
 Deno.test("使い方が違えば、使い方を示して止まる", async () => {
   await withProject(async (owlcast) => {
-    for (const args of [[], ["export", "order-system"], ["voice"], ["voice", "x", "--no"], ["y"]]) {
+    for (
+      const args of [[], ["export", "order-system"], ["voice"], ["check"], ["shot", "x"], [
+        "voice",
+        "x",
+        "--no",
+      ], ["y"]]
+    ) {
       const { code, text } = await owlcast(...args);
       assert.equal(code, 2, args.join(" "));
       assert.match(text, /使い方/);

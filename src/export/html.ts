@@ -16,7 +16,8 @@ const CREDITS: Record<Speaker, string> = {
 
 const UI_ICONS = ["play", "pause", "ban", "key-round", "box"];
 
-const marksOf = (guide: Guide): Mark[] =>
+/** 図に付けるマーク。ページに出さない中身は入れない */
+export const marksOf = (guide: Guide): Mark[] =>
   ([["reason", guide.reasons], ["risk", guide.risks], ["open-item", guide["open-items"]]] as const)
     .flatMap(([kind, items]) =>
       Object.entries(items).flatMap(([id, { at }]) => at ? [{ id, kind, at }] : [])

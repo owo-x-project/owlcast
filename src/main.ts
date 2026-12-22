@@ -1,6 +1,8 @@
 import { parseArgs } from "node:util";
 import { checkGuide, checkReadable } from "./check/check.ts";
 import { estimateSeconds } from "./check/estimate.ts";
+import { findBrowser, openBrowser } from "./check/browser.ts";
+import { makeShots } from "./check/shot.ts";
 import { exportHtml } from "./export/html.ts";
 import { loadGuide } from "./model/load.ts";
 import type { Guide, Line, Problem } from "./model/types.ts";
@@ -13,6 +15,8 @@ const GUIDES = "docs/guides";
 
 const USAGE = `使い方（解説は、${GUIDES}/ の下のフォルダの名前）
   owlcast check <解説>                             問題を探す。声がなくてもよい
+  owlcast shot <解説> -o <フォルダ> [<項目>/<場面> …]
+      場面の見た目を画像にする。場面を書かなければ、前に作ったときから変わった場面だけを作る
   owlcast voice <解説> [--accept-voicevox-terms]   声を作る
   owlcast export <解説> -o <ファイル>              1 つの HTML にする`;
 
@@ -33,14 +37,17 @@ function load(name: string): Guide {
   throw new Stop(list(problems));
 }
 
+/** 声があればその長さ、なければ見込み */
+const secondsOf = (guide: Guide, clips: ReturnType<typeof readClips>["clips"]) => (line: Line) => {
+  const clip = clips.get(lineKey(guide, line));
+  return clip ? webmSeconds(clip) : estimateSeconds(guide, line);
+};
+
 /** 読めない所があっても、読めた所は検査する。問題があれば、すべて挙げて止まる */
 function checked(name: string) {
   const { guide, readable, problems } = loadGuide(GUIDES, name);
   const { clips, missing } = readClips(readable, cacheDir());
-  const seconds = (line: Line) => {
-    const clip = clips.get(lineKey(readable, line));
-    return clip ? webmSeconds(clip) : estimateSeconds(readable, line);
-  };
+  const seconds = secondsOf(readable, clips);
   const found = guide
     ? checkGuide(guide, seconds)
     : [...problems, ...checkReadable(readable, seconds)];
@@ -51,6 +58,20 @@ function check(name: string) {
   const { problems } = checked(name);
   if (problems.length) throw new Stop(`${list(problems)}\n${problems.length} 件の問題があります`);
   console.log("問題はありません");
+}
+
+async function shot(name: string, dir: string, scenes: string[]) {
+  const guide = load(name);
+  const browser = findBrowser();
+  if (!browser) {
+    throw new Stop(
+      "見た目は確かめていません。画像を作るには、Chrome、Chromium、Edge、Brave のどれかを入れるか、" +
+        "環境変数 OWLCAST_BROWSER にブラウザーの実行ファイルを書いてください。",
+    );
+  }
+  const seconds = secondsOf(guide, readClips(guide, cacheDir()).clips);
+  const files = await makeShots(guide, seconds, dir, scenes, (html) => openBrowser(browser, html));
+  console.log(files.length ? files.join("\n") : "前に作ったときから変わった場面はありません");
 }
 
 async function voice(name: string, accepted: boolean) {
@@ -95,6 +116,8 @@ try {
     await voice(name, values["accept-voicevox-terms"]);
   } else if (command === "check" && name && !rest.length && output === undefined) {
     check(name);
+  } else if (command === "shot" && name && output) {
+    await shot(name, output, rest);
   } else if (command === "export" && name && !rest.length && output) {
     exportGuide(name, output);
   } else {

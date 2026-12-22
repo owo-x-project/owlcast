@@ -2,7 +2,7 @@
   "tasks": {
     "assets": "deno run --allow-run --allow-read --allow-write=dist scripts/assets.ts",
     "build": {
-      "command": "deno compile --exclude-unused-npm --allow-ffi --allow-read --allow-write --allow-env --allow-net --output dist/owlcast src/main.ts",
+      "command": "deno compile --exclude-unused-npm --allow-ffi --allow-read --allow-write --allow-env --allow-net --allow-run --output dist/owlcast src/main.ts",
       "dependencies": ["assets"]
     },
     "check": {
