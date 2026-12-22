@@ -163,22 +163,28 @@ export class FigureView {
       this.#lines.set(id, { base, on });
     }
 
+    const drawn = [...this.#lines.values()];
+    const bases = drawn.map(({ base }) => base);
+    const highlights = drawn.map(({ on }) => on);
+    // アイコンの形では、線がアイコンまで届くので、後ろに出す面で矢じりを隠さないよう、線を上に重ねる
+    const above = figure["node-shape"] === "icon";
     this.#camera = svg(
       "g",
       {},
       ...lanes(figure),
       ...frames(figure, icons),
-      ...[...this.#lines.values()].map(({ base }) => base),
+      ...above ? [] : bases,
       layer("base"),
       layer("running"),
       // 色を引いた札と線に重ねて出すもの
       svg(
         "g",
         { "aria-hidden": "true" },
-        ...[...this.#lines.values()].map(({ on }) => on),
+        ...above ? [] : highlights,
         layer("lit"),
         layer("stopped"),
       ),
+      ...above ? [...bases, svg("g", { "aria-hidden": "true" }, ...highlights)] : [],
       // マークより下で押せるようにする
       layer("hit"),
       layer("over"),

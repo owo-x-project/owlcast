@@ -425,3 +425,26 @@ pageTest("折れ線の値の文字に、線を重ねない", () => {
   })()`);
   assert.equal(found, "");
 });
+
+const iconMap = () => {
+  const { guide, problems } = loadFiles({
+    "demo/scripts/item.yaml": script(["spotlight: [a, b]"]),
+    "demo/figures/map.yaml": `node-shape: icon\n${small("figures/map.yaml")}`,
+  });
+  assert.deepEqual(problems, []);
+  return exportHtml([guide!], new Map(), () => 3);
+};
+pageTest(
+  "アイコンの形では、後ろに出す面が、アイコンに入る矢じりを隠さない",
+  iconMap,
+  async (page) => {
+    await show(page, 0, 2);
+    const order = (above: string, below: string) =>
+      page.run<boolean>(`[...document.querySelectorAll('${above}')].every((a) =>
+      [...document.querySelectorAll('${below}')].every((b) =>
+        b.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING))`);
+    assert.ok(await page.run(`document.querySelectorAll(".node.lit.bare, .line").length > 1`));
+    assert.ok(await order(".line", ".node"));
+    assert.ok(await order(".hit", ".line"));
+  },
+);
