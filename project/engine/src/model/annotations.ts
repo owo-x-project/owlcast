@@ -1,6 +1,6 @@
 // owldex-impl: guide.open-items
 import { isMap, isScalar, type Node } from "yaml";
-import { filled, list, object, oneOf, oneOrMore, type Parse, text } from "./parse.ts";
+import { distinct, filled, list, object, oneOf, oneOrMore, type Parse, text } from "./parse.ts";
 import type { Evidence, Faq, OpenItem, Reason, Risk } from "./types.ts";
 import { KINDS } from "../check/evidence.ts";
 
@@ -43,7 +43,7 @@ export const evidence: Parse<Evidence> = (node, source) => {
 
 /** at は、マークを付ける所。「<図>.<ノード>」で書く */
 export const annotations = (evidence: string[] | undefined, at: Parse<string>) => {
-  const proof = { evidence: list(oneOf("根拠", evidence)) };
+  const proof = { evidence: distinct(list(oneOf("根拠", evidence))) };
   const marked = { at: oneOrMore(at) };
   const reason: Parse<Reason> = object({ title: text, criteria: text }, {
     rejected: list(object({ name: text, why: text })),

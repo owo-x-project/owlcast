@@ -71,10 +71,11 @@ function lengthText(guide: Guide, lengths: ReturnType<typeof secondsOf>[]) {
   const text = (items: string[]) => {
     const scenes = items.flatMap((item) => guide.items[item].scenes);
     const texts = lengths.map((seconds) =>
+      // 間は場面と場面の間だけに入り、最後の場面の後には入らない
       clockText(scenes.reduce(
         (sum, scene) =>
-          sum + compileScene(guide, scene, optionsOf(guide)[0], seconds).seconds + SCENE_GAP,
-        0,
+          sum + SCENE_GAP + compileScene(guide, scene, optionsOf(guide)[0], seconds).seconds,
+        -SCENE_GAP,
       ))
     );
     return [...new Set([texts[0], texts[texts.length - 1]])].join("〜");

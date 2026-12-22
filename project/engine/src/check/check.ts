@@ -3,7 +3,7 @@
 // owldex-impl: check.fast
 import { problemAt } from "../model/parse.ts";
 import type { Guide, Line, Motion, Problem } from "../model/types.ts";
-import { inside, listedItems } from "../timeline/events.ts";
+import { inside, listedItems, shownFigures } from "../timeline/events.ts";
 import { textWidth } from "../timeline/geometry.ts";
 import { spokenText } from "../voice/clips.ts";
 import { boardProblems } from "./board.ts";
@@ -103,10 +103,10 @@ function unused(guide: Guide): Problem[] {
     ...Object.values(guide.risks),
     ...Object.values(guide.faq),
   ].flatMap((item) => item.evidence ?? []);
-  const shown = [
+  const shown = shownFigures(guide, [
     ...scenes.map(({ figure }) => figure),
     ...used.flatMap((motion) => "show" in motion ? [motion.show] : []),
-  ];
+  ]);
   const listed = listedItems(guide);
   const inherited = Object.values(guide.figures)
     .flatMap((figure) => figure.type === "diagram" && figure.extends ? [figure.extends] : []);
@@ -117,11 +117,7 @@ function unused(guide: Guide): Problem[] {
   return [
     ...report("台本", guide.items, (name) => listed.includes(name)),
     ...report("根拠", guide.evidence, (name) => evidence.includes(name)),
-    ...report(
-      "図",
-      guide.figures,
-      (name) => shown.includes(name.split(".")[0]) || inherited.includes(name),
-    ),
+    ...report("図", guide.figures, (name) => shown.has(name) || inherited.includes(name)),
     ...report("質問", guide.faq, (name) => lines.some(({ faq }) => faq === name)),
     ...report("名前を付けた動き", guide.motions, (name) => runs.has(name)),
   ];

@@ -58,11 +58,13 @@ function fits(figure: Table | Chart, { width, height }: typeof OVER): Problem[] 
   }
   const rows = figure.type === "table" ? tableRows(figure, width) : barRows(figure);
   return rows > room
-    ? [problemAt(figure, "画面に入りきりません。行を減らすか、文字を短くしてください")]
+    ? [problemAt(figure, "画面に入りきりません。行か列を減らすか、文字を短くしてください")]
     : [];
 }
 
-const linesOf = (text: string, width: number) => Math.ceil(textWidth(text) * TEXT / width);
+/** 1 文字も入らない幅なら、どんなに高くしても収まらない */
+const linesOf = (text: string, width: number) =>
+  width < TEXT ? Infinity : Math.ceil(textWidth(text) * TEXT / width);
 
 function tableRows({ columns, rows }: Table, width: number): number {
   const padding = 24;

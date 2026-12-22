@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { cpSync, existsSync } from "node:fs";
 import { cacheDir } from "../src/voice/fetch.ts";
-import { makeClips } from "../src/voice/clips.ts";
+import type { Line } from "../src/model/types.ts";
+import { listedItems } from "../src/timeline/events.ts";
+import { compileScene, SCENE_GAP } from "../src/timeline/timeline.ts";
+import { lineKey, makeClips, readClips } from "../src/voice/clips.ts";
+import { webmSeconds } from "../src/voice/webm.ts";
 import { GUIDES, orderRenewal, orderSystem } from "./guides.ts";
 
 /** 解説とキャッシュを一時の場所に置いて、コマンドを呼ぶ */
@@ -155,6 +159,23 @@ Deno.test("check は、問題がなければ、本編と深掘りの長さを出
     const total = Number(minutes) * 60 + Number(seconds);
     // 声のほかに、文と場面の間が入る
     assert.ok(total > lines * 6 && total < lines * 7, after.text);
+  });
+});
+
+Deno.test("項目の長さは、目次に出る長さと同じで、最後の場面の後の間を含まない", async () => {
+  await withProject(async (owlcast, _dir, cache) => {
+    const guide = orderRenewal();
+    await makeClips(guide, cache, silent(5));
+    const { text } = await owlcast("check", "order-renewal");
+    const { clips } = readClips(guide, cache);
+    const lengthOf = (line: Line) => webmSeconds(clips.get(lineKey(guide, line))!);
+    for (const item of listedItems(guide)) {
+      const lengths = guide.items[item].scenes
+        .map((scene) => compileScene(guide, scene, null, lengthOf).seconds);
+      const seconds = Math.round(lengths.reduce((sum, length) => sum + SCENE_GAP + length));
+      const shown = `${item} ${Math.floor(seconds / 60)} 分 ${seconds % 60} 秒`;
+      assert.ok(text.includes(shown), `${shown}\n${text}`);
+    }
   });
 });
 
