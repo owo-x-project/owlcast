@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { checkGuide, checkReadable } from "../src/check/check.ts";
 import { mismatch } from "../src/check/evidence.ts";
-import { estimateSeconds } from "../src/check/estimate.ts";
+import { estimateSeconds, PACES } from "../src/check/estimate.ts";
 import type { Line } from "../src/model/types.ts";
 import { inside } from "../src/timeline/events.ts";
 import { spokenLines, spokenText } from "../src/voice/clips.ts";
@@ -40,7 +40,8 @@ const scene = (...lines: string[][]) => ({ "demo/scripts/item.yaml": script(...l
 Deno.test("正しい解説では、問題が 0 件になる", () => {
   assert.deepEqual(check({}), []);
   for (const guide of [orderSystem(), orderRenewal()]) {
-    assert.deepEqual(checkGuide(guide, (line) => estimateSeconds(guide, line)), []);
+    const lengths = PACES.map((pace) => (line: Line) => estimateSeconds(guide, line) * pace);
+    assert.deepEqual(checkGuide(guide, ...lengths), []);
   }
 });
 
@@ -75,7 +76,7 @@ Deno.test({
 });
 
 Deno.test({
-  name: "声を作る前の長さの見込みは、実際より長くならず、半分より短くもならない",
+  name: "声を作る前の長さの見込みは、実際より長くならず、検査で試す倍率の中に収まる",
   ignore: !voicevoxReady(),
   fn: async () => {
     const guide = orderSystem();
@@ -93,7 +94,7 @@ Deno.test({
       for (const speaker of ["metan", "zundamon"] as const) {
         const ratio = estimateSeconds(guide, { speaker, text, motion: [] }) /
           (synthesizer.speak(text, speaker).length / SAMPLE_RATE);
-        assert.ok(ratio > 0.5 && ratio <= 1, `${speaker} ${text} ${ratio}`);
+        assert.ok(ratio >= 1 / PACES.at(-1)! && ratio <= 1, `${speaker} ${text} ${ratio}`);
       }
     }
     synthesizer.close();
@@ -582,8 +583,11 @@ Deno.test("場面 100、文 600 の解説を 10 秒以内に検査する", () =>
     "demo/guide.yaml": OPTIONS,
     "demo/scripts/item.yaml": `${head}scenes:\n${scenes.join("")}`,
   };
+  const { guide } = loadFiles(files);
   const start = performance.now();
-  assert.deepEqual(check(files), []);
+  // 声がまだないときは、いくつもの長さを試すので、いちばん時間がかかる
+  assert.deepEqual(checkGuide(guide!, ...PACES.map((pace) => () => 3 * pace)), []);
   const seconds = (performance.now() - start) / 1000;
+  console.log(`検査に ${seconds.toFixed(2)} 秒`);
   assert.ok(seconds < 10, `${seconds} 秒`);
 });

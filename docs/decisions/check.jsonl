@@ -1,0 +1,1 @@
+{"id": "no-gpu-flags-for-first-shot", "about": "check/design.adoc#screenshots", "rejected": "1 枚目の画像が壊れるのを、起動の引数（`--disable-gpu`、`--window-size`）で防ぐ", "reason": "Linux の Brave 149 では、どちらを付けても壊れた画像が出た。1 枚撮って捨てると、24 回とも正しかった"}

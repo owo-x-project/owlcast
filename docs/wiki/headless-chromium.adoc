@@ -1,0 +1,14 @@
+= ヘッドレスの Chromium で画像を撮る
+:description: Chrome 系のブラウザーを画面なしで起動し、外から操作して画像を撮るときの癖と避け方
+:toc: left
+:wiki-type: reference
+:wiki-verified: 2026-12-22 ai
+:wiki-stale-after: 2027-06-30
+
+Chrome 系のブラウザーは、Chrome DevTools Protocol（外から操作するための決まり）{empty}footnote:[https://chromedevtools.github.io/devtools-protocol/[Chrome DevTools Protocol]]で操作できる。
+次は、Linux（NixOS）の Brave 149.1.91.168 を `--headless=new` で起動して確かめたこと。ほかのブラウザーと OS では試していない。
+
+* 起動して最初の `Page.captureScreenshot` は、画面の左上の一部が並んだ壊れた画像になることがある。12 回中 11 回起きた。1 枚撮って捨てると、その後は 24 回中 0 回だった
+* `--disable-component-update` を付けないと、ブラウザーの部品の更新を取りに行き、`org.chromium.Chromium.BraveComponentUpdater_` で始まるフォルダを一時フォルダに残すことがある
+* NixOS の `brave` は起動用のスクリプトで、起動したプロセスを止めても本体が残る。`Browser.close` を送ると、本体が終わる
+* 接続先は、`--remote-debugging-port=0` を付けて起動すると、標準エラーに `DevTools listening on ws://…` の形で出る
