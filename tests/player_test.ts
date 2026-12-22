@@ -74,7 +74,12 @@ pageTest(
     assert.deepEqual(
       await page.run(`[...document.querySelectorAll("#toc [data-look]")].map((row) =>
         [row.dataset.look, row.ariaDescription])`),
-      [["circle-check", "見終わった項目"], ["play", "見終わった項目"], ["circle", ""]],
+      [
+        ["circle-check", "見終わった項目"],
+        ["circle-check", "見終わった項目"],
+        ["play", "見終わった項目"],
+        ["circle", ""],
+      ],
     );
   },
 );
@@ -82,10 +87,10 @@ pageTest(
 // owldex-test: viewer.main-and-deep-dives
 pageTest("深掘りは、目次から選んだ項目だけを流す", renewal, async (page) => {
   const guide = orderRenewal();
-  // 本編 2 つの次
-  await page.run(`document.querySelectorAll("#toc li button")[2].scrollIntoView()`);
+  // 本編 3 つの次
+  await page.run(`document.querySelectorAll("#toc li button")[3].scrollIntoView()`);
   await page.click(`#toc ul:last-child button`);
-  assert.match(await current(page), /処理が止まったら0:0\d/);
+  assert.match(await current(page), /処理が止まったら0:\d\d/);
   assert.equal(await playing(page), false);
   await page.click("#play");
   assert.deepEqual(await playOut(page), texts(guide, "outage"));
@@ -110,7 +115,7 @@ pageTest("キーボードだけで、目次を選び、再生と停止、場面�
   await page.key(" ");
   assert.equal(await playing(page), false);
   await page.key("ArrowRight");
-  assert.match(await current(page), /処理が止まったら/);
+  assert.match(await current(page), /残っていること/);
   await page.key("ArrowLeft");
   await page.key("ArrowLeft");
   assert.match(await current(page), /2 つの案の違い/);
@@ -249,8 +254,11 @@ pageTest("上の段と字幕の横のボタンでカードが開き、閉じる�
   await page.key("Escape");
   assert.equal(await playing(page), false);
 
-  // 分けて置く案の場面。1 文目に用語、2 文目に質問
+  // 分けて置く案の場面。2 文目に用語、3 文目に質問
   await page.key("ArrowRight");
+  await page.key(" ");
+  await page.run("advance(1.4)");
+  await page.key(" ");
   assert.equal(
     await page.run("getComputedStyle(document.querySelector('#ask')).visibility"),
     "hidden",
@@ -327,7 +335,7 @@ pageTest(
       page.run<string[]>(
         "[...document.querySelectorAll('#toc [data-look]')].map((e) => e.textContent)",
       );
-    assert.equal((await rows()).length, 3);
+    assert.equal((await rows()).length, 4);
     await page.click("#play");
     await page.click("#toc .guides li:last-child button");
     assert.equal(await playing(page), false);
@@ -348,7 +356,7 @@ pageTest(
     await tabTo(page, "作り直す計画");
     await page.key("Enter");
     assert.match(await page.run<string>("focused()"), /作り直す計画/);
-    assert.equal((await rows()).length, 3);
+    assert.equal((await rows()).length, 4);
     assert.equal(await option(page), "まとめて置く");
   },
 );
