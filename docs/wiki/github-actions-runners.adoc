@@ -1,0 +1,38 @@
+= GitHub Actions の環境に入っているブラウザーと、WebDriver での操作
+:description: OS ごとに使えるブラウザーとドライバー、arm64 の環境で足りないもの、WebDriver で動かして分かったこと
+:toc: left
+:wiki-type: reference
+:wiki-verified: 2026-12-22 ai
+:wiki-stale-after: 2027-06-30
+
+環境に入っているものは、イメージごとの一覧{empty}footnote:[https://github.com/actions/runner-images[actions/runner-images]]に載っている。
+
+[cols="2,1,1,1"]
+|===
+|環境 |Chrome |Firefox |Safari
+
+|`ubuntu-latest`、`ubuntu-22.04`、`windows-latest`
+|ある
+|ある
+|ない
+
+|`macos-latest`（arm64）、`macos-15-intel`
+|ある
+|ある
+|ある
+
+|`ubuntu-22.04-arm`、`ubuntu-24.04-arm`
+|ない
+|ある
+|ない
+|===
+
+* Linux と macOS の arm64、Intel の macOS の環境は、private のリポジトリでも使える{empty}footnote:[https://docs.github.com/en/actions/reference/runners/github-hosted-runners[GitHub-hosted runners]]
+* `chromedriver` と `geckodriver` の場所は、環境変数 `CHROMEWEBDRIVER` と `GECKOWEBDRIVER` のフォルダの中にある。Safari は `/usr/bin/safaridriver` で、先に `sudo safaridriver --enable` が要る
+
+== WebDriver で動かして分かったこと
+
+Linux の Chromium 159、Firefox 162、WebKitGTK 2.54.3 で試した。Safari では試していない。
+
+* `geckodriver` は、`Content-Type: application/json` のない要求を断る
+* WebKitGTK の `MiniBrowser` は、要素のクリックが 27 ピクセル上にずれた。キーの入力は届く

@@ -1,0 +1,41 @@
+= owlcast をリリースする
+:description: 5 つの環境の実行ファイルを作って公開し、使う人のプラグインに届ける手順と、途中で止まったときの直し方
+:toc: left
+:wiki-type: task
+
+満たす決まりは xref:../specs/distribution/design.adoc#release[リリースは、実行ファイルを公開してから、プラグインに知らせる] にある。
+
+== 前提
+
+* 出す中身が main にあり、CI が通っている
+* GitHub Actions が main にプッシュできる（ブランチの保護で止めていない）
+* `plugin/bin/release.txt` の 1 行目が、リリースを置くリポジトリを指している
+
+== 手順
+
+. GitHub の Actions の「リリース」を、main で、バージョン（`1.2.3` の形）を渡して動かす
++
+[source,sh]
+----
+gh workflow run release.yml -f version=1.2.3
+----
+. 終わったら、`release.txt` と `plugin.json` のコミットが main に入ったことを確かめる
+
+手元で作れるかだけを確かめるときは、次のとおりにする。`release.txt` と `plugin.json` が書き換わるので、終わったら戻す。
+
+[source,sh]
+----
+deno task release 1.2.3
+deno task licenses dist/release/THIRD-PARTY-LICENSES.txt
+git checkout plugin
+----
+
+== 途中で止まったとき
+
+* タグを付ける前に止まったら、直してから同じバージョンでやり直せる
+* タグを付けた後に止まったら、使う人にはまだ届いていない。リリースとタグを消してから、やり直す
+* 最後のプッシュだけに失敗したら、`git merge v1.2.3` で、タグのコミットを main に入れる
+
+== 結果
+
+使う人がプラグインを更新すると、次に `owlcast` を呼んだときに、新しい実行ファイルを取得する。
