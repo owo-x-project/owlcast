@@ -4,8 +4,9 @@
 import { assets } from "../assets.ts";
 import { usedIcons } from "../model/load.ts";
 import type { Guide, Line, Speaker } from "../model/types.ts";
-import type { Mark, Page } from "../viewer/page.ts";
-import { lineKey } from "../voice/clips.ts";
+import { listedItems } from "../timeline/events.ts";
+import type { Mark, Page, PageGuide, PageLine } from "../viewer/page.ts";
+import { lineKey, spokenLines } from "../voice/clips.ts";
 import { webmSeconds } from "../voice/webm.ts";
 
 // owldex-impl: viewer.voice-credit
@@ -25,40 +26,24 @@ export const marksOf = (guide: Guide): Mark[] =>
 
 /**
  * clips は、クリップの名前（lineKey）から WebM を引く。
- * 声のないページを作るときは、出す項目と、文の長さを渡す。
+ * 声のないページを作るときは、文の長さを渡す。
  */
 export function exportHtml(
   guides: Guide[],
   clips: Map<string, Uint8Array<ArrayBuffer>>,
-  itemsOf = (guide: Guide) => guide.main,
   seconds = (guide: Guide, line: Line) => webmSeconds(clips.get(lineKey(guide, line))!),
 ): string {
   const used: string[] = [];
-  const page: Page = { guides: [], scenes: [], icons: {} };
+  const pageLine = (guide: Guide, line: Line): PageLine => {
+    const key = lineKey(guide, line);
+    if (clips.has(key) && !used.includes(key)) used.push(key);
+    return { ...line, clip: used.indexOf(key), seconds: seconds(guide, line) };
+  };
+  const page: Page = { guides: guides.map((guide) => pageGuide(guide, pageLine)), icons: {} };
   const names = [...UI_ICONS, ...guides.flatMap((guide) => [...usedIcons(guide)])];
   for (const icon of names) if (assets.icons[icon]) page.icons[icon] = assets.icons[icon];
-  for (const [number, guide] of guides.entries()) {
-    const { figures, motions, images, options } = guide;
-    page.guides.push({ figures, motions, images, options, marks: marksOf(guide) });
-    for (
-      const { id, figure, lines } of itemsOf(guide).flatMap((item) => guide.items[item].scenes)
-    ) {
-      page.scenes.push({
-        guide: number,
-        id,
-        figure,
-        lines: lines.map((line) => {
-          const { speaker, text, motion } = line;
-          const key = lineKey(guide, line);
-          if (clips.has(key) && !used.includes(key)) used.push(key);
-          const clip = used.indexOf(key);
-          return { speaker, text, motion, clip, seconds: seconds(guide, line) };
-        }),
-      });
-    }
-  }
 
-  const speakers = page.scenes.flatMap(({ lines }) => lines.map(({ speaker }) => speaker));
+  const speakers = guides.flatMap(spokenLines).map(({ speaker }) => speaker);
   const credits = (Object.keys(CREDITS) as Speaker[]).filter((s) => speakers.includes(s));
   const script = `globalThis.page=${JSON.stringify(page)};${assets.script}`;
   const audio = used.map((key) =>
@@ -96,4 +81,49 @@ function dataUri(type: string, body: string | Uint8Array<ArrayBuffer>): string {
 
 function escape(text: string): string {
   return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+}
+
+/** ページに出すものだけを、1 つずつ選んで入れる */
+function pageGuide(guide: Guide, pageLine: (guide: Guide, line: Line) => PageLine): PageGuide {
+  const { title, goal, premises, options, main, figures, motions, images } = guide;
+  const { reasons, risks, faq, glossary } = guide;
+  const without = <T extends object, K extends keyof T>(items: Record<string, T>, ...keys: K[]) =>
+    Object.fromEntries(
+      Object.entries(items).map(([id, item]) => {
+        const rest = { ...item };
+        for (const key of keys) delete rest[key];
+        return [id, rest as Omit<T, K>];
+      }),
+    );
+  return {
+    title,
+    goal,
+    "as-of": guide["as-of"],
+    premises,
+    options,
+    main,
+    "deep-dives": guide["deep-dives"],
+    items: Object.fromEntries(
+      listedItems(guide).map((id) => {
+        const { title, scenes } = guide.items[id];
+        return [id, {
+          title,
+          scenes: scenes.map((scene) => ({
+            ...scene,
+            lines: scene.lines.map((line) => pageLine(guide, line)),
+          })),
+        }];
+      }),
+    ),
+    figures,
+    motions,
+    images,
+    marks: marksOf(guide),
+    evidence: without(guide.evidence, "source", "supports"),
+    reasons,
+    risks,
+    faq,
+    "open-items": without(guide["open-items"], "source"),
+    glossary,
+  };
 }
