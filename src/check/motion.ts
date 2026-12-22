@@ -5,6 +5,7 @@ import { SCREEN_PARTS } from "../model/script.ts";
 import type { Guide, Line, Problem, Scene } from "../model/types.ts";
 import { type Event, itemsIn, nodesIn, optionsOf, targetsOf } from "../timeline/events.ts";
 import { type CompiledScene, compileScene, type State, stateAt } from "../timeline/timeline.ts";
+import { missingNames } from "./names.ts";
 
 const SAME_LINES = 3;
 const NOTE_ONLY_LINES = 4;
@@ -21,13 +22,18 @@ export function motionProblems(
   const events = new Map<Event["motion"], boolean>();
   for (const scene of scenes) {
     const still: Problem[][] = [];
+    // 見つからない名前があれば、そちらだけを問題にする
+    const missing = new Set(missingNames(guide, scene, seconds).map(({ motion }) => motion));
     for (const option of optionsOf(guide)) {
       const compiled = compileScene(guide, scene, option, seconds);
       problems.push(...cutMotions(guide, compiled, scene));
       still.push(stillLines(compiled, scene.lines));
       for (const event of compiled.events) {
         const { motion } = event;
-        events.set(motion, events.get(motion) || changes(guide, compiled, event));
+        events.set(
+          motion,
+          events.get(motion) || missing.has(motion) || changes(guide, compiled, event),
+        );
       }
     }
     problems.push(...mergeOptions(guide, still));
