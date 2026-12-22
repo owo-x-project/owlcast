@@ -1,5 +1,5 @@
 // owldex-impl: viewer.subtitle
-import { optionsOf } from "../timeline/events.ts";
+import { listedItems, optionsOf } from "../timeline/events.ts";
 import { compileScene, SCENE_GAP, stateAt } from "../timeline/timeline.ts";
 import { BoardView } from "./board.ts";
 import { Clock } from "./clock.ts";
@@ -20,8 +20,11 @@ const clock = new Clock(() => performance.now() / 1000);
 const voice = new Voice(document.querySelectorAll("audio"));
 /** 始めは、最初の案を選んでいる */
 const openScenes = (option?: string) =>
-  page.scenes.map((scene) => {
-    const guide = page.guides[scene.guide];
+  page.guides.flatMap((guide) =>
+    listedItems(guide).flatMap((item) =>
+      guide.items[item].scenes.map((scene) => ({ guide, item, scene }))
+    )
+  ).map(({ guide, item, scene }) => {
     const compiled = compileScene(
       guide,
       scene,
@@ -30,6 +33,7 @@ const openScenes = (option?: string) =>
     );
     return {
       guide,
+      item,
       compiled,
       lines: scene.lines.map((line, i) => ({ ...line, ...compiled.lines[i] })),
       hasNotes: compiled.events.some(({ motion }) => "note" in motion || "stamp" in motion),
@@ -106,7 +110,9 @@ function draw() {
 function tick() {
   if (!clock.playing) return;
   const end = scenes[current].compiled.seconds;
-  if (current + 1 < scenes.length) {
+  const next = scenes[current + 1];
+  // 本編の後の深掘りは、続けて流さない
+  if (next?.guide.main.includes(next.item)) {
     if (clock.now() >= end + SCENE_GAP) openScene(current + 1, 0);
   } else if (clock.now() >= end) {
     clock.seek(end);
@@ -129,8 +135,9 @@ function setPlaying(playing: boolean) {
 }
 
 play.onclick = () => {
-  const last = scenes.length - 1;
-  if (current === last && clock.now() >= scenes[last].compiled.seconds) openScene(0, 0);
+  const next = scenes[current + 1];
+  const last = !next?.guide.main.includes(next.item);
+  if (last && clock.now() >= scenes[current].compiled.seconds) openScene(0, 0);
   setPlaying(!clock.playing);
   draw();
 };

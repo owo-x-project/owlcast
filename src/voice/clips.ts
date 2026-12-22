@@ -3,6 +3,7 @@
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import type { Guide, Line, Speaker } from "../model/types.ts";
+import { listedItems } from "../timeline/events.ts";
 import { VERSIONS } from "./fetch.ts";
 import { QUERY, STYLES, type Synthesizer } from "./synthesizer.ts";
 import { BITRATE, encodeWebm } from "./webm.ts";
@@ -27,11 +28,6 @@ export function clipKey(text: string, speaker: Speaker, voice = VOICE): string {
 export const spokenText = (guide: Guide, line: Line) => applyReadings(line.text, guide.readings);
 
 export const lineKey = (guide: Guide, line: Line) => clipKey(spokenText(guide, line), line.speaker);
-
-/** 目次にある項目。本編、深掘りの順 */
-export const listedItems = (guide: Guide): string[] => [
-  ...new Set([...guide.main, ...guide["deep-dives"]?.flatMap(({ items }) => items) ?? []]),
-];
 
 /** 目次にある項目の、すべての文 */
 export const spokenLines = (guide: Guide): Line[] =>

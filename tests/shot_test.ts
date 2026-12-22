@@ -231,7 +231,7 @@ Deno.test({
   fn: async () => {
     // 起動した直後は、画面の一部が並んだ壊れた画像になることがある
     const guide = orderSystem();
-    const html = exportHtml([guide], new Map(), undefined, () => 3);
+    const html = exportHtml([guide], new Map(), () => 3);
     for (let i = 0; i < 3; i++) {
       const browser = await openBrowser(findBrowser()!, html);
       const [first, again] = [await browser.capture(0, 3, null), await browser.capture(0, 3, null)];
@@ -344,7 +344,7 @@ Deno.test({
           t.slice(t.length),
         { "demo/figures/list.yaml": figure },
       );
-      const html = exportHtml([guide], new Map(), undefined, () => 3) + probe;
+      const html = exportHtml([guide], new Map(), () => 3) + probe;
       const browser = await openBrowser(findBrowser()!, html);
       try {
         for (const scene of [0, 1]) await browser.capture(scene, 6, null);
