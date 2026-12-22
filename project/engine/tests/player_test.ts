@@ -187,8 +187,13 @@ pageTest(
     );
     assert.deepEqual([await rate(), await shown()], [1, "1.0×"]);
 
-    await page.run("document.querySelector('#rate').focus()");
-    await page.key("ArrowDown");
+    // 選択欄を開くキーは、OS で違う。選んだ後と同じく、フォーカスを残したまま値を変える
+    await page.run(`(() => {
+      const rate = document.querySelector("#rate");
+      rate.focus();
+      rate.value = "1.25";
+      rate.dispatchEvent(new Event("change"));
+    })()`);
     assert.deepEqual([await rate(), await shown()], [1.25, "1.25×"]);
     await page.key(" ");
     assert.equal(await playing(page), true);
