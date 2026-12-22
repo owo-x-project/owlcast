@@ -3,7 +3,7 @@ import { exportHtml } from "../src/export/html.ts";
 import type { Guide } from "../src/model/types.ts";
 import { lineKey, spokenLines } from "../src/voice/clips.ts";
 import { encodeWebm } from "../src/voice/webm.ts";
-import { orderSystem } from "./guides.ts";
+import { loadFiles, orderSystem, script } from "./guides.ts";
 
 const WEBM = encodeWebm(new Int16Array(24000));
 const clipsOf = (guide: Guide) =>
@@ -90,4 +90,22 @@ Deno.test("同じ文のクリップは 1 つだけ入り、使わないアイコ
   assert.equal(contents(guide).html.match(/<audio/g)!.length, 3);
   assert.ok(page.all.includes('"credit-card"'));
   assert.ok(!page.all.includes('"a-arrow-down"'));
+});
+
+Deno.test("マークには、名前と所だけが入り、未決事項の元の場所は入らない", () => {
+  const { guide } = loadFiles({
+    "demo/open-items.yaml": `timing:
+  title: 更新の時期
+  when: later
+  decide-by: 公開の後
+  at: [map.b]
+  source: docs/plans/secret-place.md
+`,
+    "shared/icons/server.svg": "<svg/>",
+    "demo/scripts/item.yaml": script(["pulse: timing", "stamp: 拒否"]),
+  });
+  const { all } = contents(guide!);
+  assert.ok(all.includes('"marks":[{"id":"timing","kind":"open-item","at":["map.b"]}]'));
+  assert.ok(!all.includes("secret-place"));
+  assert.ok(all.includes(`"server":"data:image/svg+xml;base64,${btoa("<svg/>")}"`));
 });

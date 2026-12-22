@@ -5,8 +5,18 @@
   --sunk: #f5f7fb;
   --ink: #1b2540;
   --sub: #56617a;
+  --rule: #d9dfea;
   --rule-strong: #8792a8;
   --now: #2a4b9b;
+  --now-tint: #e3eaf8;
+  --now-ink: #1d3a80;
+  --reason: #47546e;
+  --risk: #f5b82e;
+  --stop: #c2272d;
+  --stop-tint: #fdecec;
+  --series-1: #3563c4;
+  --series-2: #c47f12;
+  --series-3: #8a4fb5;
   --bar: #1b2540;
   --metan: #f492b8;
   --zundamon: #d5f2b0;
@@ -76,9 +86,37 @@ body {
   fill: none;
   stroke: var(--rule-strong);
   stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+.line.on {
+  stroke: var(--now);
+  stroke-width: 4;
+}
+.line-label {
+  fill: var(--sub);
+  font-size: 16px;
 }
 #arrow path {
   fill: var(--rule-strong);
+}
+#arrow-on path {
+  fill: var(--now);
+}
+.lane rect {
+  fill: var(--sunk);
+}
+.lane.white rect {
+  fill: var(--panel);
+}
+.lane .head,
+.lane.white .head {
+  fill: var(--reason);
+}
+.lane text {
+  fill: var(--panel);
+  font-size: 18px;
+  font-weight: 700;
+  text-anchor: middle;
 }
 .node > rect {
   fill: var(--panel);
@@ -88,6 +126,23 @@ body {
 .node.lit > rect {
   stroke: var(--now);
   stroke-width: 5;
+}
+.node.running > rect {
+  stroke: var(--now);
+  stroke-width: 3;
+}
+.node.stopped > rect {
+  fill: var(--stop-tint);
+  stroke: var(--stop);
+  stroke-width: 3;
+  stroke-dasharray: 8 6;
+}
+.node.stopped .icon,
+.node.stopped image {
+  opacity: 0.35;
+}
+.node.box text {
+  text-anchor: middle;
 }
 .node .icon {
   width: 40px;
@@ -106,10 +161,210 @@ body {
 .veil {
   fill: rgb(27 37 64 / 0.36);
 }
-.token {
+.token circle {
   fill: var(--now);
   stroke: var(--panel);
   stroke-width: 3;
+}
+.token {
+  color: var(--panel);
+}
+.token .icon {
+  width: 18px;
+  height: 18px;
+}
+.badge text,
+.mark text {
+  font-size: 16px;
+  font-weight: 700;
+  text-anchor: middle;
+}
+.badge text {
+  fill: var(--panel);
+}
+.badge.stopped rect {
+  fill: var(--stop);
+}
+.badge.running rect {
+  fill: var(--now);
+}
+.badge.count rect {
+  fill: var(--ink);
+}
+.badge.count text {
+  font-size: 18px;
+}
+.spawned {
+  color: var(--now);
+}
+.spawned rect {
+  fill: var(--panel);
+  stroke: var(--now);
+  stroke-width: 2;
+}
+.spawned .icon {
+  width: 16px;
+  height: 16px;
+}
+.spawned text {
+  fill: var(--now);
+  stroke: var(--panel);
+  stroke-width: 4;
+  paint-order: stroke;
+  font-size: 16px;
+  font-weight: 700;
+}
+.mark text {
+  fill: var(--ink);
+}
+.mark.reason > rect:first-child {
+  fill: var(--reason);
+  stroke: var(--panel);
+  stroke-width: 2;
+}
+.mark.reason text {
+  fill: var(--panel);
+}
+.mark.open-item > rect:first-child {
+  fill: var(--panel);
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-dasharray: 5 3;
+}
+.mark.risk path {
+  fill: var(--risk);
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.mark .ring {
+  fill: none;
+  stroke: var(--now);
+  stroke-width: 5;
+}
+
+.board {
+  position: absolute;
+  inset: 16px 16px 16px auto;
+  width: calc(45% - 16px);
+  padding: 24px;
+  border: 1.5px solid var(--rule-strong);
+  border-radius: 12px;
+  background: var(--panel);
+  overflow: auto;
+  word-break: auto-phrase;
+}
+.board.alone {
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: safe center;
+  width: auto;
+  padding: 40px max(40px, calc(50% - 440px));
+  border: 0;
+}
+.board h2 {
+  margin: 0 0 16px;
+  font-size: 18px;
+  line-height: 28px;
+}
+.board table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.board th,
+.board td {
+  padding: 12px;
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+  vertical-align: top;
+}
+.board thead :is(th, td) {
+  border-bottom: 2px solid var(--ink);
+}
+.board thead td {
+  width: 28%;
+}
+.board thead .on {
+  border-radius: 8px 8px 0 0;
+  background: var(--ink);
+  color: var(--panel);
+}
+.board tbody > *,
+.bar-row {
+  background: color-mix(in srgb, var(--now-tint) calc(var(--on, 0) * 100%), transparent);
+}
+.board tbody .on,
+.bar-row.on {
+  color: var(--now-ink);
+  font-weight: 700;
+}
+.bar-row {
+  display: grid;
+  grid-template-columns: 104px 1fr 80px;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 16px;
+  padding: 8px;
+  border-radius: 8px;
+}
+.bar-row > :last-child {
+  text-align: right;
+}
+.bars {
+  display: flex;
+  gap: 2px;
+  height: 28px;
+}
+.bars i:last-child {
+  border-radius: 0 4px 4px 0;
+}
+.legend {
+  display: flex;
+  gap: 16px;
+  margin-top: 8px;
+  font-size: 13px;
+}
+.legend span {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.legend i {
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+}
+.line-chart {
+  display: block;
+  width: 100%;
+}
+.line-chart text {
+  fill: var(--sub);
+  font-size: 15px;
+}
+.line-chart .grid {
+  stroke: var(--rule);
+}
+.line-chart polyline {
+  fill: none;
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+.line-chart circle {
+  stroke: var(--panel);
+  stroke-width: 2;
+}
+.point .now,
+.point .value {
+  fill: var(--now);
+  opacity: var(--on, 0);
+}
+.point .value,
+.point.on text {
+  fill: var(--ink);
+  font-weight: 700;
 }
 
 #notes {
@@ -129,6 +384,24 @@ body {
   font-size: 13px;
   white-space: nowrap;
   overflow: hidden;
+}
+#notes.beside {
+  right: calc(45% + 16px);
+  grid-template-columns: repeat(2, 1fr);
+}
+.note.stamp {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 3px solid var(--stop);
+  color: var(--stop);
+}
+.note.stamp .icon {
+  flex: none;
+}
+.note.stamp b {
+  color: inherit;
+  font-size: 18px;
 }
 .note b {
   display: block;

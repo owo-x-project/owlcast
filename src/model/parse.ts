@@ -1,5 +1,26 @@
-import { isMap, isScalar, isSeq, LineCounter, type Node, parseDocument, type YAMLMap } from "yaml";
+import {
+  type Alias,
+  isMap,
+  isScalar,
+  isSeq,
+  LineCounter,
+  type Node,
+  parseDocument,
+  visit,
+  type YAMLMap,
+} from "yaml";
 import type { Problem } from "./types.ts";
+
+/** 読んだ値の書いてある所。値に持たせると HTML にまで入るので、値から引く表にする */
+const places = new WeakMap<object, { file: string; line: number }>();
+
+/** value は、ファイルから読んだ object（写したものからは引けない） */
+export const problemAt = (value: object, message: string): Problem => ({
+  ...places.get(value)!,
+  message,
+});
+
+export const fileOf = (value: object) => places.get(value)!.file;
 
 /** 読んでいるファイル。見つけた問題を、行を付けて problems に足す。 */
 export class Source {
@@ -21,12 +42,24 @@ export class Source {
       const line = this.#lines.linePos(pos[0]).line;
       this.problems.push({ file: this.file, line, message: `YAML として読めません：${message}` });
     }
-    if (!doc.errors.length) return parse(doc.contents, this);
+    const aliases: Alias[] = [];
+    visit(doc, { Alias: (_, alias) => void aliases.push(alias) });
+    for (const alias of aliases) {
+      this.problem(alias, `YAML の別名（*${alias.source}）は使えません。同じ中身を書いてください`);
+    }
+    if (!doc.errors.length && !aliases.length) return parse(doc.contents, this);
+  }
+
+  place(value: object, node: Node) {
+    places.set(value, { file: this.file, line: this.#line(node) });
+  }
+
+  #line(node: Node | null) {
+    return node?.range ? this.#lines.linePos(node.range[0]).line : 1;
   }
 
   problem(node: Node | null, message: string): undefined {
-    const line = node?.range ? this.#lines.linePos(node.range[0]).line : 1;
-    this.problems.push({ file: this.file, line, message });
+    this.problems.push({ file: this.file, line: this.#line(node), message });
   }
 }
 
@@ -48,6 +81,20 @@ export const number: Parse<number> = (node, source) =>
   isScalar(node) && typeof node.value === "number" && Number.isFinite(node.value)
     ? node.value
     : source.problem(node, "数を書いてください");
+
+/** 数のうち、ok に合うもの。rule は、合わないときに伝える決まり */
+export const numberWhere =
+  (rule: string, ok: (value: number) => boolean): Parse<number> => (node, source) => {
+    const value = number(node, source);
+    return value === undefined || ok(value)
+      ? value
+      : source.problem(node, `${rule}で書いてください`);
+  };
+
+export const flag: Parse<boolean> = (node, source) =>
+  isScalar(node) && typeof node.value === "boolean"
+    ? node.value
+    : source.problem(node, "true か false を書いてください");
 
 export const NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 export const NAME_RULE = "使えるのは、小文字の英字、数字、ハイフンだけです";
@@ -76,9 +123,11 @@ export const list = <T>(item: Parse<T>, length?: number): Parse<T[]> => (node, s
   return complete(node.items.map((child) => item(child as Node, source)));
 };
 
-export const filled = <T>(items: Parse<T[]>): Parse<T[]> => (node, source) => {
+export const filled = <T>(items: Parse<T[]>, least = 1): Parse<T[]> => (node, source) => {
   const values = items(node, source);
-  return values?.length === 0 ? source.problem(node, "1 つ以上書いてください") : values;
+  return values && values.length < least
+    ? source.problem(node, `${least} つ以上書いてください`)
+    : values;
 };
 
 /** 並べた名前か、並べたものの id が重なっていないこと */
@@ -121,16 +170,26 @@ export const object = <R extends Shape, O extends Shape>(
   for (const key of Object.keys(required)) {
     if (!node.has(key)) source.problem(node, `${key} がありません`);
   }
-  if (source.problems.length === before) return out as Values<R> & Partial<Values<O>>;
+  if (source.problems.length > before) return;
+  source.place(out, node);
+  return out as Values<R> & Partial<Values<O>>;
 };
 
-export const record = <T>(item: Parse<T>): Parse<Record<string, T>> => (node, source) => {
-  if (!isMap(node)) return source.problem(node, "キーと値で書いてください");
-  const all = entries(node).map(([key, value]) => [key, item(value, source)] as const);
-  if (all.every(([, value]) => value !== undefined)) {
-    return Object.fromEntries(all) as Record<string, T>;
-  }
-};
+/** キーを自由に書けるもの。中身がコメントだけのファイルは、空として読む */
+export const record =
+  <T>(item: Parse<T>, key: Parse<string> = word): Parse<Record<string, T>> => (node, source) => {
+    if (node === null) return {};
+    if (!isMap(node)) return source.problem(node, "キーと値で書いてください");
+    const all = entries(node).map(([name, value, keyNode]) =>
+      [key(keyNode, source) ?? name, item(value, source)] as const
+    );
+    return Object.fromEntries(all.filter(([, value]) => value !== undefined)) as Record<string, T>;
+  };
+
+const word: Parse<string> = (node, source) =>
+  isScalar(node) && `${node.source ?? node.value}`.trim()
+    ? `${node.source ?? node.value}`
+    : source.problem(node, "語が空です");
 
 export function entries(map: YAMLMap): [string, Node | null, Node][] {
   return map.items.map((pair) => {

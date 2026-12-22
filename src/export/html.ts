@@ -2,8 +2,9 @@
 // owldex-impl: viewer.no-internal-notes
 // owldex-impl: distribution.notices
 import { assets } from "../assets.ts";
-import type { Guide, Speaker } from "../model/types.ts";
-import type { Page } from "../viewer/page.ts";
+import { usedIcons } from "../model/load.ts";
+import type { Guide, Line, Speaker } from "../model/types.ts";
+import type { Mark, Page } from "../viewer/page.ts";
 import { lineKey } from "../voice/clips.ts";
 import { webmSeconds } from "../voice/webm.ts";
 
@@ -13,36 +14,48 @@ const CREDITS: Record<Speaker, string> = {
   zundamon: "VOICEVOX:ずんだもん",
 };
 
-const UI_ICONS = ["play", "pause"];
+const UI_ICONS = ["play", "pause", "ban", "key-round", "box"];
 
-/** clips は、クリップの名前（lineKey）から WebM を引く。本編の文のクリップがそろっていること。 */
-export function exportHtml(guides: Guide[], clips: Map<string, Uint8Array<ArrayBuffer>>): string {
+const marksOf = (guide: Guide): Mark[] =>
+  ([["reason", guide.reasons], ["risk", guide.risks], ["open-item", guide["open-items"]]] as const)
+    .flatMap(([kind, items]) =>
+      Object.entries(items).flatMap(([id, { at }]) => at ? [{ id, kind, at }] : [])
+    );
+
+/**
+ * clips は、クリップの名前（lineKey）から WebM を引く。
+ * 声のないページを作るときは、出す項目と、文の長さを渡す。
+ */
+export function exportHtml(
+  guides: Guide[],
+  clips: Map<string, Uint8Array<ArrayBuffer>>,
+  itemsOf = (guide: Guide) => guide.main,
+  seconds = (guide: Guide, line: Line) => webmSeconds(clips.get(lineKey(guide, line))!),
+): string {
   const used: string[] = [];
-  const page: Page = { figures: {}, scenes: [], icons: {} };
+  const page: Page = { guides: [], scenes: [], icons: {} };
+  const names = [...UI_ICONS, ...guides.flatMap((guide) => [...usedIcons(guide)])];
+  for (const icon of names) if (assets.icons[icon]) page.icons[icon] = assets.icons[icon];
   for (const [number, guide] of guides.entries()) {
-    for (const { id, figure, lines } of guide.main.flatMap((item) => guide.items[item].scenes)) {
-      // 解説が違えば、同じ名前でも別の図になる
-      const name = `${number}.${figure}`;
-      page.figures[name] = guide.figures[figure];
+    const { figures, motions, images, options } = guide;
+    page.guides.push({ figures, motions, images, options, marks: marksOf(guide) });
+    for (
+      const { id, figure, lines } of itemsOf(guide).flatMap((item) => guide.items[item].scenes)
+    ) {
       page.scenes.push({
+        guide: number,
         id,
-        figure: name,
-        lines: lines.map(({ speaker, text, motion }) => {
-          const key = lineKey(guide, { speaker, text, motion });
-          if (!used.includes(key)) used.push(key);
-          return {
-            speaker,
-            text,
-            motion,
-            clip: used.indexOf(key),
-            seconds: webmSeconds(clips.get(key)!),
-          };
+        figure,
+        lines: lines.map((line) => {
+          const { speaker, text, motion } = line;
+          const key = lineKey(guide, line);
+          if (clips.has(key) && !used.includes(key)) used.push(key);
+          const clip = used.indexOf(key);
+          return { speaker, text, motion, clip, seconds: seconds(guide, line) };
         }),
       });
     }
   }
-  const nodeIcons = Object.values(page.figures).flatMap(({ nodes }) => nodes.map((n) => n.icon));
-  for (const icon of [...UI_ICONS, ...nodeIcons]) page.icons[icon] = assets.icons[icon];
 
   const speakers = page.scenes.flatMap(({ lines }) => lines.map(({ speaker }) => speaker));
   const credits = (Object.keys(CREDITS) as Speaker[]).filter((s) => speakers.includes(s));

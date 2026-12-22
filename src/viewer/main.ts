@@ -1,9 +1,12 @@
 // owldex-impl: viewer.subtitle
+import { optionsOf } from "../timeline/events.ts";
 import { compileScene, SCENE_GAP, stateAt } from "../timeline/timeline.ts";
+import { BoardView } from "./board.ts";
 import { Clock } from "./clock.ts";
 import { FigureView, iconElement } from "./figure.ts";
 import type { Page } from "./page.ts";
 import { Voice } from "./voice.ts";
+import type { State } from "../timeline/timeline.ts";
 
 const { page } = globalThis as unknown as { page: Page };
 const find = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -15,38 +18,82 @@ const rate = find<HTMLInputElement>("rate");
 
 const clock = new Clock(() => performance.now() / 1000);
 const voice = new Voice(document.querySelectorAll("audio"));
-const scenes = page.scenes.map((scene) => {
-  const compiled = compileScene(page, scene, null, (line) => line.seconds);
-  return {
-    compiled,
-    lines: scene.lines.map((line, i) => ({ ...line, ...compiled.lines[i] })),
-    hasNotes: scene.lines.some(({ motion }) => motion.some((part) => "note" in part)),
-  };
-});
+/** 始めは、最初の案を選んでいる */
+const openScenes = (option?: string) =>
+  page.scenes.map((scene) => {
+    const guide = page.guides[scene.guide];
+    const compiled = compileScene(
+      guide,
+      scene,
+      option ?? optionsOf(guide)[0],
+      (line) => line.seconds,
+    );
+    return {
+      guide,
+      compiled,
+      lines: scene.lines.map((line, i) => ({ ...line, ...compiled.lines[i] })),
+      hasNotes: compiled.events.some(({ motion }) => "note" in motion || "stamp" in motion),
+    };
+  });
+let scenes = openScenes();
 let current = 0;
-let view: FigureView;
+let view: FigureView | BoardView | null = null;
+let board: BoardView | null = null;
+/** 今描いてある図と、重ねた表の名前 */
+let drawn: { figure?: string; board?: string } = {};
 
 function openScene(index: number, time: number) {
   voice.stop();
   current = index;
   clock.seek(time);
-  view?.element.remove();
-  view = new FigureView(scenes[index].compiled.figure, page.icons, "図");
-  figure.prepend(view.element);
+  drawn = {};
+}
+
+/** 出す図が替わったときだけ、作り直す */
+function build(state: State) {
+  const { guide } = scenes[current];
+  if (drawn.figure !== state.figure) {
+    view?.element.remove();
+    const shown = guide.figures[state.figure];
+    if (shown.type === "diagram") {
+      const [base] = state.figure.split(".");
+      const marks = guide.marks.map((mark) => ({
+        ...mark,
+        at: mark.at.flatMap((at) => at.startsWith(`${base}.`) ? [at.slice(base.length + 1)] : []),
+      }));
+      view = new FigureView(shown, { ...page.icons, ...guide.images }, marks, "図");
+    } else {
+      view = new BoardView(shown, true);
+    }
+    figure.prepend(view.element);
+  }
+  if (drawn.board !== state.board?.figure) {
+    board?.element.remove();
+    const over = state.board && guide.figures[state.board.figure];
+    board = over && over.type !== "diagram" ? new BoardView(over, false) : null;
+    if (board) figure.append(board.element);
+  }
+  drawn = { figure: state.figure, board: state.board?.figure };
 }
 
 function draw() {
   const { compiled, lines, hasNotes } = scenes[current];
   const state = stateAt(compiled, clock.now());
-  view.show(state, figure.clientWidth, figure.clientHeight, hasNotes);
+  build(state);
+  if (view instanceof FigureView) {
+    view.show(state, figure.clientWidth, figure.clientHeight, hasNotes);
+  } else view?.show(state, 1);
+  if (state.board) board?.show(state, state.board.shown);
 
   const line = lines[state.line];
   subtitle.className = line.speaker;
   if (subtitle.textContent !== line.text) subtitle.textContent = line.text;
 
-  notes.replaceChildren(...state.notes.map(({ title, text, shown }) => {
+  notes.className = state.board ? "beside" : "";
+  notes.replaceChildren(...state.notes.map(({ title, text, stamp, shown }) => {
     const note = document.createElement("div");
-    note.className = "note";
+    note.className = stamp ? "note stamp" : "note";
+    if (stamp) note.append(iconElement(page.icons.ban, {}));
     note.style.opacity = `${shown}`;
     note.style.translate = `0 ${(1 - shown) * 8}px`;
     const heading = document.createElement("b");
@@ -110,9 +157,13 @@ animate();
 Object.assign(globalThis, {
   owlcast: {
     clock,
-    show(scene: number, time: number) {
+    /** 描き終えたら、続きに進む */
+    async show(scene: number, time: number, option?: string) {
+      scenes = openScenes(option);
       openScene(scene, time);
       draw();
+      await Promise.all([...document.images].map((image) => image.decode()));
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
     },
   },
 });

@@ -1,6 +1,6 @@
 import { cpSync } from "node:fs";
 import { loadGuide } from "../src/model/load.ts";
-import type { Guide } from "../src/model/types.ts";
+import type { Guide, Problem } from "../src/model/types.ts";
 
 export const GUIDES = "tests/fixtures/guides";
 
@@ -27,3 +27,64 @@ export function orderSystem(): Guide {
   if (!guide) throw new Error(JSON.stringify(problems));
   return guide;
 }
+
+/** 問題のない、いちばん小さい解説。files で、足すか置き換える（解説の置き場は demo/、共有は shared/）。 */
+const SMALL: Record<string, string> = {
+  "demo/guide.yaml": `title: 小さい解説
+kind: planning
+audience: 開発する人
+goal: 動きを説明できる
+as-of: 2026-12-22
+main: [item]
+`,
+  "demo/figures/map.yaml": `type: diagram
+size: [1200, 600]
+frames:
+  - {id: site, box: [40, 40, 760, 400], label: サイト}
+nodes:
+  - {id: a, at: [80, 200], icon: user, label: 受付, in: site}
+  - {id: b, at: [480, 200], icon: server, label: 処理, in: site}
+  - {id: c, at: [880, 200], icon: mail, label: 知らせ}
+lines:
+  - {id: a-b, from: a, to: b}
+  - {id: b-c, from: b, to: c}
+`,
+  "demo/scripts/item.yaml": `title: 項目
+scenes:
+  - id: one
+    figure: map
+    lines:
+      - zundamon: どう動くのだ？
+        motion:
+          - focus: [a, b]
+      - metan: 受付から処理へ、順番に届くのよ。
+        motion:
+          - flow: a-b
+`,
+};
+
+export function loadFiles(files: Record<string, string> = {}) {
+  const dir = Deno.makeTempDirSync();
+  try {
+    for (const [file, text] of Object.entries({ ...SMALL, ...files })) {
+      Deno.mkdirSync(`${dir}/${file}`.replace(/\/[^/]*$/, ""), { recursive: true });
+      Deno.writeTextFileSync(`${dir}/${file}`, text);
+    }
+    const { guide, readable, problems } = loadGuide(dir, "demo");
+    // 位置を持つ表は、読んだ値から引くので、解説は写さずに返す
+    const local = (p: Problem) => ({ ...p, file: p.file.slice(dir.length + 1) });
+    return { guide, readable, problems: problems.map(local), local };
+  } finally {
+    Deno.removeSync(dir, { recursive: true });
+  }
+}
+
+export const small = (file: string) => SMALL[`demo/${file}`];
+
+/** 場面 1 つの台本。lines は、文ごとの動きの YAML（1 行ずつ） */
+export const script = (...lines: string[][]) =>
+  `title: 項目\nscenes:\n  - id: one\n    figure: map\n    lines:\n` +
+  lines.map((motions) =>
+    `      - metan: 受付から処理へ、順番に届くのよ。\n` +
+    (motions.length ? `        motion:\n` + motions.map((m) => `          - ${m}\n`).join("") : "")
+  ).join("");

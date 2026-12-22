@@ -1,8 +1,8 @@
 // owldex-test: viewer.current-spot
 // owldex-test: voice.natural-pause
 import assert from "node:assert/strict";
-import type { Motion } from "../src/model/types.ts";
-import { linePoints } from "../src/timeline/geometry.ts";
+import type { Diagram, Figure, Motion } from "../src/model/types.ts";
+import { chartShape, linePoints } from "../src/timeline/geometry.ts";
 import { compileScene, stateAt } from "../src/timeline/timeline.ts";
 import { orderSystem } from "./guides.ts";
 
@@ -40,9 +40,9 @@ Deno.test("最後の文より長い動きがあると、場面がその分延び
 
 Deno.test("flow の真ん中の時刻で、印が線の長さの半分の点にある", () => {
   // 利用者の右の縁 280 から、受付の左の縁 360 まで
-  assert.deepEqual(stateAt(compiled, 0.65).tokens, [[320, 340]]);
+  assert.deepEqual(stateAt(compiled, 0.65).tokens, [{ at: [320, 340], key: false }]);
   // 2 文目は 2 本の線を順に通る。2 本目は 600 から 680 まで
-  const [[x, y]] = stateAt(compiled, 3.32 + 1.3 + 0.65).tokens;
+  const [{ at: [x, y] }] = stateAt(compiled, 3.32 + 1.3 + 0.65).tokens;
   near(x, 640);
   near(y, 340);
 });
@@ -53,7 +53,7 @@ Deno.test("印は、流れ終わると消える", () => {
 });
 
 Deno.test("線は、ノードの縁の真ん中どうしを、並んでいる向きに結ぶ", () => {
-  const { overview } = guide.figures;
+  const overview = guide.figures.overview as Diagram;
   assert.deepEqual(linePoints(overview, "queue-worker"), [[920, 340], [1000, 340]]);
   assert.deepEqual(linePoints(overview, "worker-mail"), [[1120, 300], [1120, 220]]);
   assert.deepEqual(linePoints(overview, "worker-orders"), [[1120, 380], [1120, 460]]);
@@ -106,4 +106,230 @@ Deno.test("時刻を前後させて求めても、同じ時刻なら同じ姿に
   const forward = times.map((t) => stateAt(compiled, t));
   const backward = times.toReversed().map((t) => stateAt(compiled, t)).toReversed();
   assert.deepEqual(backward, forward);
+});
+
+// ---- 部品ごとの姿。図は、案 large のときだけ cache がある
+const map: Diagram = {
+  type: "diagram",
+  size: [1000, 600],
+  frames: [
+    { id: "site", box: [0, 0, 700, 600], label: "サイト" },
+    { id: "core", box: [300, 0, 400, 600], label: "中", in: "site" },
+  ],
+  nodes: [
+    { id: "a", at: [20, 100], label: "A", icon: "user", in: "site" },
+    { id: "b", at: [320, 100], label: "B", icon: "server", in: "core" },
+    { id: "c", at: [720, 300], label: "C", hidden: true },
+  ],
+  lines: [
+    { id: "a-b", from: "a", to: "b" },
+    { id: "b-c", from: "b", to: "c", via: [[840, 140]] },
+  ],
+};
+const figures: Record<string, Figure> = {
+  map,
+  "map.large": { ...map, nodes: [...map.nodes, { id: "cache", at: [320, 400], label: "控え" }] },
+  other: { ...map, lines: [] },
+  table: {
+    type: "table",
+    title: "表",
+    columns: [{ id: "x", label: "X" }],
+    rows: [{ id: "cost", label: "費用", cells: ["1"] }],
+  },
+};
+const motions = { both: [{ stop: ["a"] }, { spotlight: ["b"] }] as Motion[] };
+/** 1 文 10 秒の場面。文の始まりは 0、10.32、20.64 */
+const play = (lines: Motion[][], option: string | null = null, figure = "map") => {
+  const compiled = compileScene(
+    { figures, motions },
+    { figure, lines: lines.map((motion) => ({ speaker: "metan", text: "文", motion })) },
+    option,
+    () => 10,
+  );
+  return (t: number) => stateAt(compiled, t);
+};
+const [L2, L3] = [10.32, 20.64];
+/** 小数の誤差を除いて比べる */
+const round = (values: Record<string, number>) =>
+  Object.fromEntries(Object.entries(values).map(([k, v]) => [k, Math.round(v * 1000) / 1000]));
+const between = (value: number) => assert.ok(value > 0 && value < 1, `${value}`);
+
+Deno.test("highlight は 0.24 秒かけて強まり、次の highlight か clear まで残る", () => {
+  const at = play([[], [{ highlight: ["a-b"] }], [{ highlight: ["b-c"] }], [{ clear: true }]]);
+  assert.deepEqual(at(5).highlights, {});
+  between(at(L2 + 0.1).highlights["a-b"]);
+  assert.deepEqual(round(at(L3).highlights), { "a-b": 1 });
+  assert.deepEqual(round(at(L3 + 1).highlights), { "b-c": 1 });
+  assert.deepEqual(at(40).highlights, {});
+});
+
+Deno.test("flow は、長さ、逆向き、鍵の形を選べ、折れ線の上を一定の速さで進む", () => {
+  const flow = { flow: ["a-b", "b-c"], seconds: 2, reverse: true, token: "key" };
+  const at = play([[], [flow]]);
+  // b-c は、右へ 280、下へ 160。逆にたどるので C から始まる
+  assert.deepEqual(at(L2).tokens, [{ at: [840, 300], key: true }]);
+  const [middle] = at(L2 + 0.5).tokens;
+  near(middle.at[0], 780);
+  near(middle.at[1], 140);
+  const [last] = at(L2 + 1.5).tokens;
+  near(last.at[0], 290);
+  assert.deepEqual(at(L2 + 2.01).tokens, []);
+});
+
+Deno.test("stop と start は、枠の中のノードをまとめて変え、同じノードの次の動きか clear まで残る", () => {
+  const at = play([[], [{ stop: ["site"] }], [{ start: ["b"] }], [{ clear: true }]]);
+  assert.deepEqual([at(5).stopped, at(5).running], [{}, {}]);
+  between(at(L2 + 0.1).stopped.a);
+  assert.deepEqual(round(at(L3).stopped), { a: 1, b: 1 });
+  assert.deepEqual([round(at(L3 + 1).stopped), round(at(L3 + 1).running)], [{ a: 1 }, { b: 1 }]);
+  assert.deepEqual([at(40).stopped, at(40).running], [{}, {}]);
+});
+
+Deno.test("隠したノードは start で出て、stop では出ず、clear で隠れる", () => {
+  const at = play([[{ stop: ["c"] }], [{ start: ["c"] }], [{ stop: ["c"] }], [{ clear: true }]]);
+  assert.deepEqual([at(5).hidden, at(5).stopped], [{ c: 1 }, {}]);
+  between(at(L2 + 0.1).hidden.c);
+  assert.deepEqual(at(L3 + 1).hidden, {});
+  assert.deepEqual(round(at(40).hidden), { c: 1 });
+});
+
+Deno.test("spawn は数だけ増やし、remove で減らし、数を省けばすべて消す", () => {
+  const at = play([
+    [],
+    [{ spawn: { at: "b", count: 3, icon: "package" } }],
+    [{ remove: { at: "b", count: 1 } }],
+    [{ remove: { at: "b" } }],
+  ]);
+  assert.deepEqual(at(5).spawned, {});
+  assert.ok(at(L2 + 0.1).spawned.b.count > 0 && at(L2 + 0.1).spawned.b.count < 3);
+  assert.deepEqual(at(L3).spawned, { b: { count: 3, icon: "package" } });
+  assert.deepEqual(at(L3 + 1).spawned, { b: { count: 2, icon: "package" } });
+  assert.deepEqual(at(40).spawned, {});
+});
+
+Deno.test("count は 1.6 秒で最後の数まで一定の速さで進み、clear まで残る", () => {
+  const at = play([[], [{ count: { at: "a", to: 30, unit: "秒" } }], [{
+    count: { at: "a", to: 0.5 },
+    seconds: 1,
+  }], [{ clear: true }]]);
+  assert.deepEqual(at(5).counts, {});
+  assert.deepEqual(at(L2).counts, { a: "0秒" });
+  assert.deepEqual(at(L2 + 0.8).counts, { a: "15秒" });
+  assert.deepEqual(at(L3 - 0.1).counts, { a: "30秒" });
+  assert.deepEqual(at(L3 + 0.41).counts, { a: "0.2" });
+  assert.deepEqual(at(40).counts, {});
+});
+
+Deno.test("stamp は、メモと同じ並びに出て、clear で消える", () => {
+  const at = play([[{ note: { title: "題" } }], [{ stamp: "拒否" }], [{ clear: true }]]);
+  assert.deepEqual(at(L2 + 5).notes, [
+    { title: "題", stamp: false, shown: 1 },
+    { title: "拒否", stamp: true, shown: 1 },
+  ]);
+  between(at(L2 + 0.1).notes[1].shown);
+  assert.deepEqual(at(L3).notes, []);
+});
+
+Deno.test("pulse は、輪を 1 秒かけて消すのを 3 回くり返す", () => {
+  const at = play([[], [{ pulse: ["late"] }]]);
+  assert.deepEqual(at(5).pulses, {});
+  assert.deepEqual(at(L2).pulses, { late: 1 });
+  near(at(L2 + 1.5).pulses.late, 0.5);
+  assert.deepEqual(at(L2 + 3.01).pulses, {});
+});
+
+Deno.test("option は、次の option か場面の終わりまで案を替え、その案の図で同じ部品に寄る", () => {
+  const at = play(
+    [[{ focus: ["b", "cache"] }], [{ option: "large" }], [{ option: "small" }]],
+    "small",
+  );
+  assert.deepEqual([at(5).option, at(5).figure], ["small", "map"]);
+  // small には cache がないので、その名前だけを除く
+  assert.deepEqual(at(5).view, [260, 20, 360, 240]);
+  assert.deepEqual([at(L2).option, at(L2).figure], ["large", "map.large"]);
+  // 別の図なので、途中の範囲を見せずに切り替える
+  assert.deepEqual(at(L2).view, [260, 20, 360, 540]);
+  assert.equal(at(L3).figure, "map");
+});
+
+Deno.test("選んでいる案の図に名前がなければ、focus は全体を映し、spotlight は暗くしない", () => {
+  const at = play([[{ focus: ["cache"] }, { spotlight: ["cache"] }]], "small");
+  assert.deepEqual([at(5).view, at(5).veil, at(5).lit], [[0, 0, 1000, 600], 0, {}]);
+});
+
+Deno.test("案にない名前を飛ばしても、場面の長さと、続く動きの時刻は変わらない", () => {
+  const steps: Motion[] = [{ sequence: [{ focus: ["cache"] }, { stop: ["a"] }] }];
+  assert.deepEqual(play([steps], "small")(0.75).stopped, play([steps], "large")(0.75).stopped);
+});
+
+Deno.test("show は図を替え、寄りと明るさを戻す。同時に書いた focus は、書いた順によらず効く", () => {
+  const first: Motion[] = [{ focus: ["a"] }, { spotlight: ["a"] }];
+  const at = play([first, [{ focus: ["b"] }, { show: "other" }], [{ show: "map" }]]);
+  assert.deepEqual([at(L2 - 1).figure, at(L2 - 1).lit], ["map", { a: 1 }]);
+  assert.deepEqual([at(L2).figure, at(L2).lit, at(L2).veil], ["other", {}, 0]);
+  assert.deepEqual(at(L2).view, [260, 20, 360, 240]);
+  assert.deepEqual([at(L3).figure, at(L3).view], ["map", [0, 0, 1000, 600]]);
+});
+
+// owldex-test: viewer.boards
+Deno.test("表の show は、図の右に重ね、次の show まで残る。単独の表の後なら図を替える", () => {
+  const at = play([[], [{ show: "table" }, { highlight: ["cost"] }], [{ show: "map" }]]);
+  assert.equal(at(5).board, null);
+  between(at(L2 + 0.1).board!.shown);
+  assert.deepEqual([at(L2 + 1).figure, at(L2 + 1).board], ["map", { figure: "table", shown: 1 }]);
+  assert.deepEqual(round(at(L2 + 1).highlights), { cost: 1 });
+  between(at(L3 + 0.1).board!.shown);
+  assert.equal(at(L3 + 1).board, null);
+  const alone = play([[], [{ show: "map" }], [{ show: "table" }]], null, "table");
+  assert.deepEqual([alone(5).figure, alone(5).board], ["table", null]);
+  assert.deepEqual([alone(L3 + 1).figure, alone(L3 + 1).board?.figure], ["map", "table"]);
+});
+
+Deno.test("sequence は順番に、その中の together と run は同時に進み、wait だけ待つ", () => {
+  const at = play([[], [{
+    sequence: [
+      { focus: ["a"] },
+      { wait: 1 },
+      { together: [{ stop: ["b"] }, { note: { title: "題" } }] },
+      { run: "both" },
+    ],
+  }]]);
+  assert.deepEqual([at(L2 + 1.69).stopped, at(L2 + 1.69).notes], [{}, []]);
+  assert.deepEqual(Object.keys(at(L2 + 1.8).stopped), ["b"]);
+  assert.equal(at(L2 + 1.8).notes.length, 1);
+  assert.deepEqual(Object.keys(at(L2 + 2.1).stopped), ["a", "b"]);
+  assert.deepEqual(Object.keys(at(L2 + 2.1).lit), ["b"]);
+});
+
+Deno.test("clear は、寄り、明るさ、図、案を変えない", () => {
+  const at = play([[{ focus: ["a"] }, { spotlight: ["a"] }, { option: "large" }], [{
+    clear: true,
+  }]]);
+  assert.deepEqual({ ...at(L2 + 1), line: 0 }, at(L2 - 1));
+});
+
+Deno.test("前の文の動きが次の文に食い込んでも、始まりの順に当てる", () => {
+  const long: Motion[] = [{ sequence: [{ wait: 12 }, { spotlight: ["b"] }] }];
+  const at = play([long, [{ spotlight: ["a"] }]]);
+  assert.deepEqual(round(at(11).lit), { a: 1 });
+  assert.deepEqual(round(at(13).lit), { b: 1 });
+});
+
+Deno.test("グラフは、0 だけでも、1 つだけの値でも、枠の中に描ける", () => {
+  const chart = (form: "bar" | "stacked" | "line", ...values: number[][]) =>
+    chartShape({
+      type: "chart",
+      title: "",
+      unit: "",
+      form,
+      items: values.map((v, i) => ({ id: `${i}`, label: "", values: v })),
+    });
+  assert.deepEqual(chart("bar", [3], [6]).values, [[0.5], [1]]);
+  assert.deepEqual(chart("bar", [0]).values, [[0]]);
+  assert.deepEqual(chart("stacked", [1, 1], [4, 0]).values, [[0.25, 0.25], [1, 0]]);
+  assert.deepEqual(chart("line", [5]).values, [[1]]);
+  assert.deepEqual(chart("line", [0], [0]).values, [[0], [0]]);
+  // 負の値があれば、いちばん下を 0 ではなく、その値にする
+  const { values, low, high } = chart("line", [-5], [0], [5]);
+  assert.deepEqual([values, low, high], [[[0], [0.5], [1]], -5, 5]);
 });

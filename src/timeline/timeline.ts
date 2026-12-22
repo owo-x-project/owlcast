@@ -1,123 +1,312 @@
 // owldex-impl: viewer.current-spot
+// owldex-impl: viewer.boards
 // owldex-impl: voice.natural-pause
 // 再生と検査が共有する。DOM と Deno の API を使わない。
-import type { Figure, Guide, Line, Motion } from "../model/types.ts";
-import { around, type Box, linePoints, type Point } from "./geometry.ts";
+import type { Guide, Line } from "../model/types.ts";
+import {
+  byStart,
+  type Event,
+  expand,
+  FADE_SECONDS,
+  figureKey,
+  isBoard,
+  itemsIn,
+  nodesIn,
+} from "./events.ts";
+import { along, around, type Box, linePoints, type Point } from "./geometry.ts";
 
 const LINE_GAP = 0.32;
 export const SCENE_GAP = 0.5;
 
-const MOVE_SECONDS = 0.7;
-const FADE_SECONDS = 0.24;
-const FLOW_SECONDS = 1.3; // 線 1 本あたり
 const MAX_NOTES = 4;
+const PULSES = 3;
 
 export type CompiledScene = {
-  figure: Figure;
+  figures: Guide["figures"];
+  figure: string;
+  option: string | null;
   lines: { start: number; seconds: number }[];
-  motions: { start: number; motion: Motion }[];
+  /** 始まりの順 */
+  events: Event[];
   /** 最後の文と動きが終わるまでの長さ。次の場面との間は含まない */
   seconds: number;
 };
 
+/** 名前から引く値は、効いているものだけを持つ。濃さは 0 より大きく 1 まで */
 export type State = {
   /** 話している文の番号。文と文の間は、前の文のまま */
   line: number;
+  /** 見せている案 */
+  option: string | null;
+  /** 出している図の、ファイルの名前 */
+  figure: string;
+  /** 図の右に重ねた比較表かグラフ。shown は現れ具合 */
+  board: { figure: string; shown: number } | null;
   /** 映す範囲（図の座標） */
   view: Box;
   /** 図を暗くする濃さ。0 から 1 */
   veil: number;
-  /** 明るくするノードの名前と、明るさ。0 より大きく 1 まで */
+  /** 明るくするノード */
   lit: Record<string, number>;
-  /** 線の上を流れる印の位置 */
-  tokens: Point[];
-  /** shown は現れ具合。0 から 1 */
-  notes: { title: string; text?: string; shown: number }[];
+  /** 強調する線、表の行、グラフの項目 */
+  highlights: Record<string, number>;
+  /** 線の上を流れる印。key は鍵の形 */
+  tokens: { at: Point; key: boolean }[];
+  stopped: Record<string, number>;
+  running: Record<string, number>;
+  /** まだ出していないノードの、隠し具合 */
+  hidden: Record<string, number>;
+  /** ノードに一時的に増えた部品。count は、増減の途中では小数になる */
+  spawned: Record<string, { count: number; icon?: string }>;
+  /** ノードに付ける、数え上げた数と単位 */
+  counts: Record<string, string>;
+  /** stamp は、結果のスタンプ。shown は現れ具合 */
+  notes: { title: string; text?: string; stamp: boolean; shown: number }[];
+  /** 光らせるマークと画面の部品の、輪の濃さ */
+  pulses: Record<string, number>;
 };
 
-function duration(motion: Motion): number {
-  if ("flow" in motion) return motion.flow.length * FLOW_SECONDS;
-  return "focus" in motion ? MOVE_SECONDS : FADE_SECONDS;
-}
-
 export function compileScene<L extends Line>(
-  guide: Pick<Guide, "figures">,
+  guide: Pick<Guide, "figures" | "motions">,
   scene: { figure: string; lines: L[] },
-  _option: string | null,
+  option: string | null,
   seconds: (line: L) => number,
 ): CompiledScene {
   const lines: CompiledScene["lines"] = [];
-  const motions: CompiledScene["motions"] = [];
+  const events: Event[] = [];
   let start = 0;
   let end = 0;
   for (const line of scene.lines) {
     const length = seconds(line);
+    const motions = expand(line.motion, guide.motions, start);
     lines.push({ start, seconds: length });
-    motions.push(...line.motion.map((motion) => ({ start, motion })));
-    end = Math.max(end, start + length, ...line.motion.map((m) => start + duration(m)));
+    events.push(...motions.events);
+    end = Math.max(end, start + length, motions.end);
     start += length + LINE_GAP;
   }
-  return { figure: guide.figures[scene.figure], lines, motions, seconds: end };
-}
-
-export function stateAt(scene: CompiledScene, t: number): State {
-  const { figure } = scene;
-  const past = scene.motions.filter(({ start }) => start <= t);
-  const spotlights = past.flatMap(({ start, motion }) =>
-    "spotlight" in motion ? [{ start, nodes: motion.spotlight }] : []
-  );
-  const fade = (on: (nodes: string[]) => boolean) =>
-    settle(spotlights.map(({ start, nodes }) => ({ start, value: [on(nodes) ? 1 : 0] })), t, {
-      from: [0],
-      seconds: FADE_SECONDS,
-      ease: easeOut,
-    })[0];
-  const lit = [...new Set(spotlights.flatMap(({ nodes }) => nodes))]
-    .map((id) => [id, fade((nodes) => nodes.includes(id))] as const)
-    .filter(([, amount]) => amount > 0);
-
+  const { figures } = guide;
   return {
-    line: Math.max(0, scene.lines.findLastIndex(({ start }) => start <= t)),
-    view: settle(
-      past.flatMap(({ start, motion }) =>
-        "focus" in motion ? [{ start, value: around(figure, motion.focus) }] : []
-      ),
-      t,
-      { from: around(figure, []), seconds: MOVE_SECONDS, ease: move },
-    ),
-    veil: fade((nodes) => nodes.length > 0),
-    lit: Object.fromEntries(lit),
-    tokens: past.flatMap(({ start, motion }) => {
-      if (!("flow" in motion)) return [];
-      const passed = (t - start) / FLOW_SECONDS;
-      if (passed >= motion.flow.length) return [];
-      const [a, b] = linePoints(figure, motion.flow[Math.floor(passed)]);
-      return [mix(a, b, passed % 1)];
-    }),
-    notes: past.flatMap(({ start, motion }) =>
-      "note" in motion
-        ? [{ ...motion.note, shown: start === 0 ? 1 : easeOut(clamp((t - start) / FADE_SECONDS)) }]
-        : []
-    ).slice(-MAX_NOTES),
+    figures,
+    figure: scene.figure,
+    option,
+    lines,
+    events: events.sort(byStart),
+    seconds: end,
   };
 }
 
-/**
- * 値の変化を順に重ねて、t のときの値を求める。変わり終わる前に次の変化が来たら、途中の値から移る。
- * 場面の始まりの変化は移り変わりを付けず、止まっていても 1 文目の姿が見えるようにする。
- */
-function settle<T extends number[]>(
-  changes: { start: number; value: T }[],
-  t: number,
-  { from, seconds, ease }: { from: T; seconds: number; ease: (p: number) => number },
-): T {
-  return changes.reduce((value, change, i) => {
-    if (change.start === 0) return change.value;
-    const until = Math.min(t, changes[i + 1]?.start ?? t);
-    return mix(value, change.value, ease(clamp((until - change.start) / seconds)));
-  }, from);
+export function stateAt(scene: CompiledScene, t: number): State {
+  const past = scene.events.filter(({ start }) => start <= t);
+  const { option, figure: key, since, board } = shownAt(scene, past, t);
+  const figure = scene.figures[key];
+  const diagram = figure.type === "diagram" ? figure : null;
+  const nodes = diagram?.nodes.map(({ id }) => id) ?? [];
+  const boards = [figure, ...board ? [scene.figures[board.figure]] : []];
+  const marked = boards.flatMap(itemsIn);
+
+  /** 動きから値の変化を取り出して重ねる。関係のない動きでは undefined を返す */
+  const follow = <T extends number[]>(
+    from: T,
+    ease: Ease,
+    change: (motion: Event["motion"], last: T) => T | undefined,
+  ) => {
+    let last = from;
+    const changes = past.flatMap(({ start, seconds, motion }) => {
+      const value = change(motion, last);
+      if (!value) return [];
+      last = value;
+      return [{ start, seconds, value }];
+    });
+    return settle(changes, t, from, since, ease);
+  };
+  const amounts = (
+    ids: string[],
+    change: (motion: Event["motion"], id: string, last: number) => number | undefined,
+    from = 0,
+  ) =>
+    Object.fromEntries(
+      ids.map((id) => {
+        const [amount] = follow([from], easeOut, (motion, [last]) => {
+          const value = change(motion, id, last);
+          return value === undefined ? undefined : [value];
+        });
+        return [id, amount] as const;
+      }).filter(([, amount]) => amount > 0),
+    );
+  /** names が返した名前だけを 1 にする */
+  const named = (ids: string[], names: (motion: Event["motion"]) => string[] | undefined) =>
+    amounts(ids, (motion, id) => {
+      const on = names(motion);
+      return on && Number(on.includes(id));
+    });
+  /** stop と start は、枠の中のノードも指す */
+  const touches = (names: string[], id: string) =>
+    !!diagram && names.some((name) => nodesIn(diagram, name).includes(id));
+  const status = (motion: Event["motion"], id: string) =>
+    "stop" in motion && touches(motion.stop, id)
+      ? "stopped"
+      : "start" in motion && touches(motion.start, id)
+      ? "running"
+      : "clear" in motion
+      ? "clear"
+      : undefined;
+
+  const spotlight = (motion: Event["motion"]) =>
+    "spotlight" in motion ? motion.spotlight : "show" in motion ? [] : undefined;
+  const hidden = amounts(
+    diagram?.nodes.filter((node) => node.hidden).map(({ id }) => id) ?? [],
+    (motion, id) => ({ running: 0, clear: 1, stopped: undefined })[status(motion, id) ?? "stopped"],
+    1,
+  );
+  const visible = nodes.filter((id) => (hidden[id] ?? 0) < 1);
+  const settled = (kind: "stopped" | "running") =>
+    amounts(visible, (motion, id) => {
+      const now = status(motion, id);
+      return now && Number(now === kind);
+    });
+  const spawned = amounts(
+    nodes,
+    (motion, id, last) =>
+      "spawn" in motion && motion.spawn.at === id
+        ? last + motion.spawn.count
+        : "remove" in motion && motion.remove.at === id
+        ? Math.max(0, last - (motion.remove.count ?? last))
+        : "clear" in motion
+        ? 0
+        : undefined,
+  );
+  const sinceClear = past.slice(past.findLastIndex(({ motion }) => "clear" in motion) + 1);
+  const progress = ({ start, seconds }: Event) => clamp((t - start) / seconds);
+
+  return {
+    line: Math.max(0, scene.lines.findLastIndex(({ start }) => start <= t)),
+    option,
+    figure: key,
+    board,
+    view: diagram
+      ? follow(
+        around(diagram, []),
+        move,
+        (motion) =>
+          "focus" in motion
+            ? around(diagram, motion.focus)
+            : "show" in motion
+            ? around(diagram, [])
+            : undefined,
+      )
+      : [0, 0, 0, 0],
+    veil: follow([0], easeOut, (motion) => {
+      const on = spotlight(motion);
+      return on && [Number(on.some((id) => nodes.includes(id)))];
+    })[0],
+    lit: named(nodes, spotlight),
+    highlights: named(
+      [...new Set(marked)],
+      (motion) => "highlight" in motion ? motion.highlight : "clear" in motion ? [] : undefined,
+    ),
+    tokens: past.flatMap((event) => {
+      const { motion } = event;
+      if (!diagram || !("flow" in motion) || t >= event.start + event.seconds) return [];
+      const route = motion.reverse ? motion.flow.toReversed() : motion.flow;
+      const passed = progress(event) * route.length;
+      const id = route[Math.floor(passed)];
+      if (!diagram.lines?.some((line) => line.id === id)) return [];
+      const p = passed % 1;
+      const at = along(linePoints(diagram, id), motion.reverse ? 1 - p : p);
+      return [{ at, key: motion.token === "key" }];
+    }),
+    stopped: settled("stopped"),
+    running: settled("running"),
+    hidden,
+    spawned: Object.fromEntries(
+      Object.entries(spawned).map(([id, count]) => {
+        const last = past.findLast(({ motion }) => "spawn" in motion && motion.spawn.at === id);
+        const icon = last && "spawn" in last.motion ? last.motion.spawn.icon : undefined;
+        return [id, { count, ...icon && { icon } }];
+      }),
+    ),
+    counts: Object.fromEntries(sinceClear.flatMap((event) => {
+      if (!("count" in event.motion) || !nodes.includes(event.motion.count.at)) return [];
+      const { at, to, unit = "" } = event.motion.count;
+      const digits = `${to}`.split(".")[1]?.length ?? 0;
+      return [[at, `${(to * progress(event)).toFixed(digits)}${unit}`]];
+    })),
+    notes: sinceClear.flatMap((event) => {
+      const { motion } = event;
+      const shown = event.start === 0 ? 1 : easeOut(progress(event));
+      if ("note" in motion) return [{ ...motion.note, stamp: false, shown }];
+      return "stamp" in motion ? [{ title: motion.stamp, stamp: true, shown }] : [];
+    }).slice(-MAX_NOTES),
+    pulses: Object.fromEntries(
+      past.flatMap((event) =>
+        "pulse" in event.motion && t < event.start + event.seconds
+          ? event.motion.pulse.map((id) => [id, 1 - progress(event) * PULSES % 1])
+          : []
+      ),
+    ),
+  };
 }
 
+/** t のときの案と図。since は、図がこの絵に替わった時刻 */
+function shownAt(scene: CompiledScene, past: Event[], t: number) {
+  const { figures } = scene;
+  let { option, figure: name } = scene;
+  let since = 0;
+  let board: { name: string; since: number; closed?: number } | null = null;
+  let figure = figureKey(figures, name, option);
+  for (const { start, motion } of past) {
+    if ("option" in motion) option = motion.option;
+    else if ("show" in motion) {
+      const over = isBoard(figures[figureKey(figures, motion.show, option)]) &&
+        !isBoard(figures[figure]);
+      if (over) {
+        // 続けて重ねるときは、出したまま中身だけを替える
+        const open: number = board && board.closed === undefined ? board.since : start;
+        board = { name: motion.show, since: open };
+      } else {
+        name = motion.show;
+        if (board && board.closed === undefined) board.closed = start;
+      }
+    } else continue;
+    const key = figureKey(figures, name, option);
+    if (key === figure) continue;
+    figure = key;
+    since = start;
+    if (board?.closed !== undefined) board = null;
+  }
+  const fade = (from: number) => easeOut(clamp((t - from) / FADE_SECONDS));
+  const shown = !board ? 0 : (board.since === 0 ? 1 : fade(board.since)) -
+    (board.closed === undefined ? 0 : fade(board.closed));
+  return {
+    option,
+    figure,
+    since,
+    board: board && (shown > 0 || board.closed === undefined)
+      ? { figure: figureKey(figures, board.name, option), shown }
+      : null,
+  };
+}
+
+type Ease = (p: number) => number;
+
+/**
+ * 値の変化を順に重ねて、t のときの値を求める。変わり終わる前に次の変化が来たら、途中の値から移る。
+ * since（場面の始まりか、図が替わった時刻）までの変化は移り変わりを付けない。止まっていても 1 文目の
+ * 姿が見え、別の図の範囲から動いて見えることもない。
+ */
+function settle<T extends number[]>(
+  changes: { start: number; seconds: number; value: T }[],
+  t: number,
+  from: T,
+  since: number,
+  ease: Ease,
+): T {
+  return changes.reduce((value, change, i) => {
+    if (change.start <= since) return change.value;
+    const until = Math.min(t, changes[i + 1]?.start ?? t);
+    return mix(value, change.value, ease(clamp((until - change.start) / change.seconds)));
+  }, from);
+}
 const clamp = (p: number) => Math.min(1, Math.max(0, p));
 
 const mix = <T extends number[]>(a: T, b: T, p: number) =>
