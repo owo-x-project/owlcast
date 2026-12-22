@@ -1,17 +1,19 @@
 import assert from "node:assert/strict";
-import { exportHtml } from "../src/export/html.ts";
-import type { Guide } from "../src/model/types.ts";
+import { assets } from "../src/assets.ts";
+import { exportHtml, UI_ICONS } from "../src/export/html.ts";
+import type { Diagram, Guide } from "../src/model/types.ts";
+import type { Page } from "../src/viewer/page.ts";
 import { lineKey, spokenLines } from "../src/voice/clips.ts";
 import { encodeWebm } from "../src/voice/webm.ts";
-import { loadFiles, orderSystem, script } from "./guides.ts";
+import { loadFiles, orderSystem, script, small } from "./guides.ts";
 
 const WEBM = encodeWebm(new Int16Array(24000));
 const clipsOf = (guide: Guide) =>
   new Map(spokenLines(guide).map((line) => [lineKey(guide, line), WEBM]));
 
 /** HTML と、その中の base64 をすべて文字に戻したもの */
-function contents(guide: Guide) {
-  const html = exportHtml([guide], clipsOf(guide));
+function contents(...guides: Guide[]) {
+  const html = exportHtml(guides, new Map(guides.flatMap((guide) => [...clipsOf(guide)])));
   const inside = [...html.matchAll(/data:([^;,"]+)[^,"]*;base64,([^"]*)/g)]
     .map(([, type, body]) => ({
       type,
@@ -108,4 +110,47 @@ Deno.test("マークには、名前と所だけが入り、未決事項の元の
   assert.ok(all.includes('"marks":[{"id":"timing","kind":"open-item","at":["map.b"]}]'));
   assert.ok(!all.includes("secret-place"));
   assert.ok(all.includes(`"server":"data:image/svg+xml;base64,${btoa("<svg/>")}"`));
+});
+
+// owldex-test: viewer.export-selection
+Deno.test("まとめても、同じ名前の項目、図、根拠、案が、解説ごとに分かれ、同じ文のクリップは 1 つだけ入る", () => {
+  const guideOf = (title: string) =>
+    loadFiles({
+      "demo/guide.yaml": small("guide.yaml").replace("小さい解説", title) +
+        `options:\n  - {id: small, name: ${title}の案}\n`,
+      "demo/figures/map.yaml": small("figures/map.yaml").replace(
+        "label: 受付",
+        `label: ${title}の受付`,
+      ),
+      "demo/evidence.yaml": `proof:\n  title: ${title}の根拠\n  source: official\n` +
+        "  supports: technology\n  checked: 2026-12-22\n  url: https://example.com/a\n",
+      "demo/scripts/item.yaml":
+        `${
+          small("scripts/item.yaml").replace("title: 項目", `title: ${title}の項目`)
+            .replace("figure: map", "figure: map\n    evidence: [proof]")
+        }` +
+        `      - metan: ${title}だけの文。\n`,
+    }).guide!;
+  const { html, inside } = contents(guideOf("甲"), guideOf("乙"));
+  const js = inside.find(({ type }) => type === "text/javascript")!.body;
+  const page: Page = JSON.parse(
+    js.slice("globalThis.page=".length, -assets.script.length - 1),
+  );
+  const seen = page.guides.map(({ title, options, items, figures, evidence }) => {
+    const map = figures.map as Diagram;
+    return [title, options![0].name, items.item.title, map.nodes[0].label, evidence.proof.title];
+  });
+  assert.deepEqual(
+    seen,
+    ["甲", "乙"].map((t) => [t, `${t}の案`, `${t}の項目`, `${t}の受付`, `${t}の根拠`]),
+  );
+  // 同じ文が 2 つと、それぞれの文が 1 つずつ
+  assert.equal(html.match(/<audio/g)!.length, 4);
+  const clips = page.guides.map(({ items }) => items.item.scenes[0].lines.map(({ clip }) => clip));
+  assert.deepEqual(clips, [[0, 1, 2], [0, 1, 3]]);
+});
+
+Deno.test("画面で使うアイコンは、すべて入る", () => {
+  const js = page.inside.find(({ type }) => type === "text/javascript")!.body;
+  for (const name of UI_ICONS) assert.ok(js.includes(`"${name}":[[`), name);
 });

@@ -30,7 +30,13 @@ pageTest(
     await page.until(`document.querySelector(".card")`);
     await page.click(`.card [aria-label="閉じる"]`);
     assert.equal(await text(page, ".card"), "");
-    assert.ok(await page.run(`document.activeElement.matches(".mark.reason")`));
+    // マウスで開いたときは、次のスペースが再生に効くよう、フォーカスを残さない
+    const focused = () => page.run(`document.activeElement.matches(".mark.reason")`);
+    assert.equal(await focused(), false);
+    await page.run(`document.querySelector(".mark.reason").focus()`);
+    await page.key("Enter");
+    await page.click(`.card [aria-label="閉じる"]`);
+    assert.equal(await focused(), true);
     // 場面を替えて図を作り直しても、開いた印は残る
     await show(page, STOP, 1);
     await show(page, LARGE, 6);
@@ -87,7 +93,7 @@ pageTest("まだ出していないノードは、押せず、Tab でも止まら
 pageTest("図をドラッグで動かし、ホイールで拡大と縮小ができる", html, async (page) => {
   await show(page, LARGE, 6);
   const before = await page.box(node("待ち行列"));
-  await page.drag([200, 60], [300, 110]);
+  await page.drag([500, 100], [600, 150]);
   const moved = await page.box(node("待ち行列"));
   near(moved[0] - before[0], 100);
   near(moved[1] - before[1], 50);
@@ -131,7 +137,7 @@ pageTest("動かした図は、次の寄りが始まると、台本の映し方�
   const target = await page.box(node("待ち行列"));
   await show(page, LARGE, 5);
   const before = await page.box(node("待ち行列"));
-  await page.drag([200, 60], [260, 160]);
+  await page.drag([500, 100], [560, 200]);
   await seek(page, 6);
   near((await page.box(node("待ち行列")))[0], before[0] + 60);
   await seek(page, 9);
@@ -139,7 +145,7 @@ pageTest("動かした図は、次の寄りが始まると、台本の映し方�
   after.forEach((side, i) => near(side, target[i]));
   // 寄りの途中で動かしたら、次の寄りまでそのままにする
   await show(page, LARGE, 6.8);
-  await page.drag([200, 60], [260, 160]);
+  await page.drag([500, 100], [560, 200]);
   await seek(page, 9);
   near((await page.box(node("待ち行列")))[0], target[0] + 60);
 });

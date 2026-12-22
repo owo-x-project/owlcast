@@ -18,7 +18,7 @@ const USAGE = `使い方（解説は、${GUIDES}/ の下のフォルダの名前
   owlcast shot <解説> -o <フォルダ> [<項目>/<場面> …]
       場面の見た目を画像にする。場面を書かなければ、前に作ったときから変わった場面だけを作る
   owlcast voice <解説> [--accept-voicevox-terms]   声を作る
-  owlcast export <解説> -o <ファイル>              1 つの HTML にする`;
+  owlcast export <解説> [<解説> …] -o <ファイル>   1 つの HTML にする。並べた解説は 1 つにまとめる`;
 
 /** 使う人に伝えて止まる。スタックトレースは出さない */
 class Stop extends Error {
@@ -93,17 +93,23 @@ async function voice(name: string, accepted: boolean) {
   console.log(`${made} 文の声を作りました`);
 }
 
-function exportGuide(name: string, file: string) {
-  const { guide, problems, clips, missing } = checked(name);
-  const messages = problems.length ? [list(problems)] : [];
-  if (missing.length) {
+function exportGuides(names: string[], file: string) {
+  const guides = names.map((name) => ({ name, ...checked(name) }));
+  // 共有のファイルの問題は、使う解説のすべてで見つかる
+  const problems = new Map(
+    guides.flatMap(({ problems }) => problems).map((problem) => [list([problem]), problem]),
+  );
+  const messages = problems.size ? [list([...problems.values()])] : [];
+  for (const { name, missing } of guides) {
+    if (!missing.length) continue;
     const lines = missing.map(({ text }) => `  ${text}`).join("\n");
     messages.push(
       `声のない文があります。先に owlcast voice ${name} を呼んでください。\n${lines}`,
     );
   }
   if (messages.length) throw new Stop(messages.join("\n"));
-  Deno.writeTextFileSync(file, exportHtml([guide], clips));
+  const clips = new Map(guides.flatMap(({ clips }) => [...clips]));
+  Deno.writeTextFileSync(file, exportHtml(guides.map(({ guide }) => guide), clips));
   console.log(`${file} に書きました`);
 }
 
@@ -131,8 +137,8 @@ try {
     check(name);
   } else if (command === "shot" && name && output) {
     await shot(name, output, rest);
-  } else if (command === "export" && name && !rest.length && output) {
-    exportGuide(name, output);
+  } else if (command === "export" && name && output) {
+    exportGuides([...new Set([name, ...rest])], output);
   } else {
     throw new Stop(USAGE, 2);
   }

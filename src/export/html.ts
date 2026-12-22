@@ -15,8 +15,10 @@ const CREDITS: Record<Speaker, string> = {
   zundamon: "VOICEVOX:ずんだもん",
 };
 
-const UI_ICONS = [
+export const UI_ICONS = [
   ...["play", "pause", "ban", "key-round", "box"],
+  // 目次と操作
+  ...["skip-back", "skip-forward", "circle", "circle-check"],
   // カード
   ...["x", "book-open", "circle-question-mark", "link", "lightbulb"],
   ...["triangle-exclamation-point", "circle-dashed", "target"],
@@ -65,10 +67,25 @@ ${assets.notices}
 <link rel="stylesheet" href="${dataUri("text/css;charset=utf-8", assets.style)}">
 </head>
 <body>
+<nav id="toc" aria-label="目次"></nav>
+<div id="top">
+<button id="premises">目的と前提</button>
+<div id="options" role="group" aria-label="案"></div>
+<button id="open-items"></button>
+</div>
 <main id="figure"><div id="notes"></div></main>
-<div id="bar"><p id="subtitle"></p></div>
+<div id="bar">
+<button id="all" aria-label="この場面のすべての文"></button>
+<div id="subtitle"></div>
+<span id="basis"></span>
+<button id="ask" aria-label="質問">?</button>
+<button id="proof">根拠</button>
+</div>
 <div id="controls">
+<button id="previous" aria-label="前の場面"></button>
 <button id="play"></button>
+<button id="next" aria-label="次の場面"></button>
+<div id="ticks" role="group" aria-label="場面"></div>
 <label id="speed">速さ<input id="rate" type="range" min="0.25" max="2" step="0.05" value="1"><output id="rate-text">1.00×</output></label>
 <div id="credits">${credits.map((speaker) => CREDITS[speaker]).join("<br>")}</div>
 </div>

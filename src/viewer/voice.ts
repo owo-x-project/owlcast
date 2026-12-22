@@ -38,7 +38,8 @@ export class Voice {
     if (flowing) clock.seek(line.start);
     this.#next++;
     this.#line = line;
-    const audio = this.#clips[line.clip];
+    const audio = this.#audio(line);
+    if (!audio) return;
     this.#heard = audio.currentTime = clock.now() - line.start;
     audio.playbackRate = clock.rate;
     audio.preservesPitch = true;
@@ -52,8 +53,12 @@ export class Voice {
     this.#next = null;
   }
 
+  /** 声のない文では undefined */
+  #audio = ({ clip }: SpokenLine): Audio | undefined => this.#clips[clip];
+
   #keep(clock: Clock, line: SpokenLine, at: number) {
-    const audio = this.#clips[line.clip];
+    const audio = this.#audio(line);
+    if (!audio) return;
     audio.playbackRate = clock.rate;
     // 声が進んでいなければ（止められた、まだ鳴り始めていない）、時計だけで進める
     const moved = audio.currentTime !== this.#heard;
@@ -64,7 +69,7 @@ export class Voice {
   }
 
   #silence() {
-    if (this.#line) this.#clips[this.#line.clip].pause();
+    if (this.#line) this.#audio(this.#line)?.pause();
     this.#line = null;
   }
 }

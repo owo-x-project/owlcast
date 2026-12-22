@@ -184,3 +184,12 @@ Deno.test("更新が 1 秒おきでも、短い文を飛ばさず、頭から順
     assert.ok(clips.every(({ paused }) => paused));
   }
 });
+
+Deno.test("声のない文も、落ちずに、同じ長さで進む", () => {
+  const { real, clock } = manual();
+  const voice = new Voice([]);
+  const lines = [{ clip: -1, start: 0, seconds: 1 }];
+  clock.play();
+  for (let i = 0; i < 3; i++, real.seconds += 0.5) voice.follow(clock, lines);
+  assert.equal(clock.now(), 1.5);
+});

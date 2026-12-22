@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { assets } from "../assets.ts";
 import { exportHtml, marksOf } from "../export/html.ts";
-import type { Guide, Line } from "../model/types.ts";
+import type { Guide, Line, Scene } from "../model/types.ts";
 import { listedItems, optionsOf } from "../timeline/events.ts";
 import { type CompiledScene, compileScene, stateAt } from "../timeline/timeline.ts";
 import type { Browser } from "./browser.ts";
@@ -109,7 +109,7 @@ function plan(guide: Guide, guideName: string, seconds: (line: Line) => number):
     const versions = optionsOf(guide).map((option) => {
       const compiled = compileScene(guide, scene, option, seconds);
       const times = compiled.lines.map(({ start, seconds }) => start + seconds);
-      return { option, times, hash: hashOf(guide, compiled, scene.lines, times) };
+      return { option, times, hash: hashOf(guide, compiled, scene, times) };
     });
     // どの案でも同じ姿なら、1 度だけ作る
     const same = versions.every(({ hash }) => hash === versions[0].hash);
@@ -122,18 +122,26 @@ function plan(guide: Guide, guideName: string, seconds: (line: Line) => number):
   });
 }
 
-function hashOf(guide: Guide, scene: CompiledScene, lines: Line[], times: number[]): string {
+function hashOf(
+  guide: Guide,
+  compiled: CompiledScene,
+  { lines, evidence }: Scene,
+  times: number[],
+): string {
   const looks = times.map((time) => {
-    const { option, ...state } = stateAt(scene, time);
+    const { option, ...state } = stateAt(compiled, time);
     const figures = [state.figure, ...state.board ? [state.board.figure] : []]
       .map((key) => guide.figures[key]);
     // 案の名前で見た目が変わるのは、案の列のある表だけ
     const columns = figures.some((f) => f.type === "table" && f.columns.some((c) => c.option));
     return { state, figures, option: columns && option };
   });
-  const texts = lines.map(({ speaker, text }) => [speaker, text]);
+  const texts = lines.map((
+    { speaker, text, terms, faq, basis },
+  ) => [speaker, text, terms, basis, !!faq, !!evidence?.length]);
+  const top = [guide.options, Object.keys(guide["open-items"]).length];
   const { script, style } = assets;
   return createHash("sha256")
-    .update(JSON.stringify([script, style, guide.images, marksOf(guide), texts, looks]))
+    .update(JSON.stringify([script, style, guide.images, marksOf(guide), top, texts, looks]))
     .digest("hex");
 }

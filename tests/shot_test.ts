@@ -104,6 +104,32 @@ Deno.test("姿の変わった場面だけを作り直し、なくなった文と
   Deno.removeSync(dir, { recursive: true });
 });
 
+Deno.test("字幕の横と上の段に出るものが変われば、画像を作り直す", async () => {
+  const dir = Deno.makeTempDirSync();
+  const { asked, open } = fakeBrowser();
+  const make = (guide: Guide) => makeShots(guide, "demo", seconds, dir, [], open);
+  await make(twoScenes());
+  const line = (guide: Guide) => guide.items.item.scenes[0].lines[0];
+  for (
+    const change of [
+      (guide: Guide) => line(guide).basis = "decision",
+      (guide: Guide) => line(guide).faq = "x",
+      (guide: Guide) => line(guide).terms = [{ phrase: "ど", term: "ど" }],
+      (guide: Guide) => guide.items.item.scenes[0].evidence = ["x"],
+      (guide: Guide) => guide.options = [{ id: "x", name: "案" }],
+      (guide: Guide) => guide["open-items"] = { x: { title: "x", when: "later" } },
+    ]
+  ) {
+    asked.length = 0;
+    const guide = twoScenes();
+    change(guide);
+    await make(guide);
+    assert.ok(asked.some(([scene]) => scene === 0), `${change}`);
+    await make(twoScenes());
+  }
+  Deno.removeSync(dir, { recursive: true });
+});
+
 Deno.test("選んだ場面は、変わっていなくても作る。ない場面なら、ある場面を挙げて止まる", async () => {
   const dir = Deno.makeTempDirSync();
   const { asked, open } = fakeBrowser();
@@ -361,7 +387,8 @@ Deno.test({
         if (found.length) throw new Error(found.join("、"));
       };
     }</script>`;
-    const rows = Array.from({ length: 7 }, (_, i) => `  - {id: r-${i}, label: 行, cells: [値]}\n`);
+    // メモのある場面で、検査を通るいちばん多い行
+    const rows = Array.from({ length: 5 }, (_, i) => `  - {id: r-${i}, label: 行, cells: [値]}\n`);
     const figures = [
       chart("line", [["前", 300000], ["後", 1000000]]),
       chart("bar", [["AuthenticationService", 1000000], ["受付", 20]]),

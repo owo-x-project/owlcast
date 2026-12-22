@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { cpSync, existsSync } from "node:fs";
 import { cacheDir } from "../src/voice/fetch.ts";
 import { makeClips } from "../src/voice/clips.ts";
-import { GUIDES, orderSystem } from "./guides.ts";
+import { GUIDES, orderRenewal, orderSystem } from "./guides.ts";
 
 /** 解説とキャッシュを一時の場所に置いて、コマンドを呼ぶ */
 async function withProject(
@@ -62,6 +62,50 @@ Deno.test("export は、声のない文があれば、すべて挙げて、HTML 
     const { code, text } = await owlcast("export", "order-system", "-o", "out.html");
     assert.equal(code, 1);
     assert.match(text, /注文のボタンを[^]*受付が注文を[^]*そのあと注文処理が/);
+    assert.ok(!existsSync(`${dir}/out.html`));
+  });
+});
+
+// owldex-test: viewer.export-selection
+Deno.test("export に解説を並べると、1 つの HTML にまとめる", async () => {
+  await withProject(async (owlcast, dir, cache) => {
+    for (const guide of [orderSystem(), orderRenewal()]) await makeClips(guide, cache, silent());
+    // 同じ解説を 2 度書いても、1 つだけ入れる
+    const { code, text } = await owlcast(
+      ...["export", "order-system", "order-renewal", "order-system", "-o", "out.html"],
+    );
+    assert.equal(code, 0, text);
+    assert.match(
+      Deno.readTextFileSync(`${dir}/out.html`),
+      /<title>注文システムの現状、注文システムを作り直す計画<\/title>/,
+    );
+  });
+});
+
+Deno.test("まとめるときに 1 つでも問題があれば、すべての解説の問題を 1 度ずつ出して、HTML を書かない", async () => {
+  await withProject(async (owlcast, dir, cache) => {
+    await makeClips(orderSystem(), cache, silent());
+    const change = (file: string, from: string, to: string) => {
+      const path = `${dir}/docs/guides/${file}`;
+      const old = Deno.readTextFileSync(path);
+      assert.ok(old.includes(from));
+      Deno.writeTextFileSync(path, old.replace(from, to));
+    };
+    const glossary = `${dir}/docs/guides/shared/glossary.yaml`;
+    Deno.writeTextFileSync(glossary, Deno.readTextFileSync(glossary) + "空の語: 1\n");
+    change("order-system/guide.yaml", "goal:", "gaol: x\ngoal:");
+    change("order-renewal/figures/plan-base.yaml", "type: diagram", "type: diagram\nextra: 1");
+    const { code, text } = await owlcast(
+      ...["export", "order-system", "order-renewal", "-o", "out.html"],
+    );
+    assert.equal(code, 1);
+    for (const file of ["order-system/guide.yaml", "order-renewal/figures/plan-base.yaml"]) {
+      assert.ok(text.includes(`docs/guides/${file}:`), text);
+    }
+    assert.equal(text.match(/shared\/glossary\.yaml:3/g)?.length, 1, text);
+    // 声のない解説も挙げる
+    assert.match(text, /owlcast voice order-renewal/);
+    assert.doesNotMatch(text, /owlcast voice order-system/);
     assert.ok(!existsSync(`${dir}/out.html`));
   });
 });

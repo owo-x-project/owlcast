@@ -16,6 +16,8 @@ export class Playback {
   readonly scenes: Place[];
   /** 今の場面の番号 */
   current = 0;
+  /** 場面を移るたびに増える */
+  visit = 0;
   compiled!: CompiledScene;
   lines!: (PageLine & { start: number })[];
   /** 見終わった項目。「<解説の番号>/<項目>」 */
@@ -53,8 +55,10 @@ export class Playback {
   open(index: number, time = 0) {
     this.#voice.stop();
     this.current = index;
+    this.visit++;
     this.#compile();
     this.clock.seek(time);
+    this.#voice.follow(this.clock, this.lines);
   }
 
   choose(option: string | null) {
@@ -101,13 +105,10 @@ export class Playback {
       this.clock.seek(end);
       this.pause();
       this.#dropOptions();
-    } else if (this.clock.now() >= end + SCENE_GAP) {
-      this.open(this.current + 1);
-      this.#voice.follow(this.clock, this.lines);
-    }
+    } else if (this.clock.now() >= end + SCENE_GAP) this.open(this.current + 1);
   }
 
-  /** 次に描くのを待つと、文の頭が欠ける */
+  /** 次に描くまで待つと、文の頭が欠ける */
   #start() {
     this.clock.play();
     this.#voice.follow(this.clock, this.lines);
