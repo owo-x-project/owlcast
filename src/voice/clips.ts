@@ -25,7 +25,7 @@ export function clipKey(text: string, speaker: Speaker, voice = VOICE): string {
   return createHash("sha256").update(JSON.stringify([text, styles[speaker], rest])).digest("hex");
 }
 
-/** 数字の片側だけにある半角の空白。VOICEVOX の声が、そこで 0.4 秒ほど止まる */
+/** 数字の片側だけにある半角の空白。VOICEVOX の声がそこで 0.4 秒ほど止まり、「1 件」を「イチ、ケン」と読む */
 const NUMBER_GAP = /(?<=\d) +(?=[^\d ])|(?<=[^\d ]) +(?=\d)/g;
 
 export const spokenText = (guide: Guide, line: Line) =>
