@@ -14,14 +14,15 @@ const AT_ONCE = 1e-9;
 
 /** 時刻 t の姿。reduced なら、動きを減らす設定の人に向けた姿にする。時刻と長さは変えない */
 export function lookAt(scene: CompiledScene, t: number, reduced: boolean): Look {
-  // 長さを 0 にすると進み具合が 0/0 になるので、始まりの直前に、ごく短い時間で終わらせる
-  const events = !reduced
-    ? scene.events
-    : scene.events.map((event) =>
-      moves(event) || "count" in event.motion
-        ? { ...event, start: event.start - AT_ONCE, seconds: AT_ONCE }
-        : event
-    );
+  // 長さを 0 にすると進み具合が 0/0 になるので、ごく短い時間で終わらせる。
+  // 寄りと数は、始まりの時刻でも終わっているよう、直前に始める。show は、図が替わる時刻なので動かさない
+  const events = !reduced ? scene.events : scene.events.map((event) => {
+    const { start, motion } = event;
+    if ("show" in motion) return { ...event, seconds: AT_ONCE };
+    return "focus" in motion || "count" in motion
+      ? { ...event, start: start - AT_ONCE, seconds: AT_ONCE }
+      : event;
+  });
   const past = events.filter((event) => moves(event) && event.start <= t);
   const last = past.at(-1);
   const passed = last ? Math.min(1, (t - last.start) / last.seconds) : 1;

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { optionsOf } from "../src/timeline/events.ts";
 import { lookAt } from "../src/timeline/look.ts";
 import { compileScene, stateAt } from "../src/timeline/timeline.ts";
-import { loadFiles, orderRenewal, orderSystem, script } from "./guides.ts";
+import { loadFiles, orderRenewal, orderSystem, script, small } from "./guides.ts";
 
 function scene(...lines: string[][]) {
   const { guide, problems } = loadFiles({ "demo/scripts/item.yaml": script(...lines) });
@@ -49,6 +49,26 @@ Deno.test("鍵の形の印は、最後の線の先に止めて出す", () => {
 Deno.test("光らせる輪は、消さずに出したままにする", () => {
   const compiled = scene(["pulse: [options]"]);
   for (const t of [0, 0.4, 0.9, 2.9]) assert.deepEqual(calm(compiled, t).pulses, { options: 1 });
+});
+
+Deno.test("動きを減らす設定でも、図か表が替わった時刻に、重ねた表と明るいノードが見える", () => {
+  const { guide } = loadFiles({
+    "demo/scripts/item.yaml": script(
+      ["show: other", "spotlight: [a]"],
+      ["show: map", "spotlight: [a]"],
+    ),
+    "demo/figures/other.yaml": small("figures/map.yaml"),
+  });
+  const swapped = compileScene(guide!, guide!.items.item.scenes[0], null, () => 5);
+  const compare = orderRenewal().items["two-plans"].scenes[2];
+  const over = compileScene(orderRenewal(), compare, "large", () => 5);
+  for (const [compiled, t] of [[swapped, 0], [swapped, 5.32], [over, 0]] as const) {
+    const [plain, reduced] = [lookAt(compiled, t, false), calm(compiled, t)];
+    for (const key of ["board", "lit", "veil", "view"] as const) {
+      assert.deepEqual(reduced[key], plain[key], `${t} 秒の ${key}`);
+    }
+  }
+  assert.equal(calm(over, 0).board?.shown, 1);
 });
 
 Deno.test("動きを減らす設定の有無で、文の始まりの時刻、話している文、場面の長さが変わらない", () => {
