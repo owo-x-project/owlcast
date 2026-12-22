@@ -1,0 +1,9 @@
+title: 注文システムの現状
+kind: onboarding
+audience: 来月から開発に加わるエンジニア
+goal: 注文が届いてから発送されるまでに、どこで何が動くかを説明できる
+withhold: 取引先の名前と、契約の金額
+as-of: 2026-12-22
+premises:
+  - 国内の注文だけを扱う
+main: [receive-order]

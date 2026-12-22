@@ -1,0 +1,21 @@
+type: diagram
+size: [1600, 640]
+node-width: 240
+frames:
+  - {id: site, box: [320, 40, 960, 560], label: 注文サイト}
+  - {id: backstage, box: [640, 80, 620, 500], label: 裏の処理, in: site}
+nodes:
+  - {id: user, at: [40, 300], icon: user, label: 利用者, note: 注文する人}
+  - {id: reception, at: [360, 300], icon: monitor, label: 受付, note: 注文を受け取る, in: site}
+  - {id: queue, at: [680, 300], icon: inbox, label: 待ち行列, note: 順番にためる, in: backstage}
+  - {id: worker, at: [1000, 300], icon: server, label: 注文処理, note: 1 件ずつ進める, in: backstage}
+  - {id: mail, at: [1000, 140], icon: mail, label: お知らせ, note: メールを送る, in: backstage}
+  - {id: orders, at: [1000, 460], icon: database, label: 注文データ, note: 注文の記録, in: backstage}
+  - {id: payment, at: [1320, 300], icon: credit-card, label: 決済会社, note: 支払いを確かめる}
+lines:
+  - {id: user-reception, from: user, to: reception}
+  - {id: reception-queue, from: reception, to: queue}
+  - {id: queue-worker, from: queue, to: worker}
+  - {id: worker-payment, from: worker, to: payment}
+  - {id: worker-mail, from: worker, to: mail}
+  - {id: worker-orders, from: worker, to: orders}

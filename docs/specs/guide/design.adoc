@@ -76,7 +76,7 @@ scenes:
       - metan: いいえ。いったん待ち行列にためて、順番に処理するの。
         motion:
           - flow: reception-queue
-          - note: {title: 止めずにためる}
+          - note: {title: 止めずにためる, text: 受付はすぐに返事をする}
         terms: [待ち行列]
         faq: queue-limit
       - metan: 1 日に受けられる数は、今の 3 倍くらいになる見込みよ。
@@ -172,7 +172,7 @@ lines:
 |最後の数を、`clear` まで
 
 |`note`
-|図の下に、題と短い行のメモを左から並べる
+|図の下に、題（`title`）と短い行（`text`、省ける）のメモを左から並べる
 |`clear` まで。`stamp` と合わせて 4 つを超えたら、古いものから消す
 
 |`stamp`

@@ -1,0 +1,22 @@
+title: 注文が届いたとき
+scenes:
+  - id: queue-first
+    figure: overview
+    lines:
+      - zundamon: 注文のボタンを押したら、裏で何が起きるのだ？
+        motion:
+          - focus: [user, reception]
+          - spotlight: [user]
+          - flow: user-reception
+      - metan: 受付が注文を受け取って、いったん待ち行列にためるの。
+        motion:
+          - focus: [reception, queue]
+          - spotlight: [reception, queue]
+          - flow: [user-reception, reception-queue]
+          - note: {title: 止めずにためる, text: 受付はすぐに返事をする}
+      - metan: そのあと注文処理が 1 件ずつ取り出して、決済会社の API で支払いを確かめるわ。
+        motion:
+          - focus: [queue, worker, payment]
+          - spotlight: [worker, payment]
+          - flow: [queue-worker, worker-payment]
+          - note: {title: 順番に処理する, text: 1 件ずつ取り出す}
