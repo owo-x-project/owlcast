@@ -8,7 +8,8 @@ import { encodeWebm } from "../src/voice/webm.ts";
 import { pageTest } from "./browser_page.ts";
 import { orderSystem } from "./guides.ts";
 
-const SECONDS = 1;
+/** 混んだマシンでは鳴り始めが 1 秒より遅れるので、それより長くする */
+const SECONDS = 3;
 const guide = orderSystem();
 const lines = spokenLines(guide);
 
@@ -34,8 +35,8 @@ pageTest(
     }
     assert.equal(await page.run("owlcast.clock.now()"), 0);
     await page.click("#play");
+    await page.until(`document.querySelector("audio").played.length`);
     // 1 つ目の文を過ぎるまで進める
     await page.until(`owlcast.clock.now() > ${SECONDS + 0.5}`);
-    assert.ok(await page.run(`document.querySelector("audio").played.length`), "声が鳴っていない");
   },
 );

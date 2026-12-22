@@ -3,6 +3,7 @@
 // owldex-test: check.motions
 // owldex-test: check.no-waiting
 import assert from "node:assert/strict";
+import process from "node:process";
 import { checkGuide, checkReadable } from "../src/check/check.ts";
 import { mismatch } from "../src/check/evidence.ts";
 import { estimateSeconds, PACES } from "../src/check/estimate.ts";
@@ -808,10 +809,12 @@ Deno.test("場面 100、文 600 の解説を 10 秒以内に検査する", () =>
     "demo/scripts/item.yaml": `${head}scenes:\n${scenes.join("")}`,
   };
   const { guide } = loadFiles(files);
-  const start = performance.now();
+  // 並べて流すほかのテストを待つ時間を含めないよう、使った CPU の時間で測る
+  const start = process.cpuUsage();
   // 声がまだないときは、いくつもの長さを試すので、いちばん時間がかかる
   assert.deepEqual(checkGuide(guide!, ...PACES.map((pace) => () => 3 * pace)), []);
-  const seconds = (performance.now() - start) / 1000;
+  const { user, system } = process.cpuUsage(start);
+  const seconds = (user + system) / 1e6;
   console.log(`検査に ${seconds.toFixed(2)} 秒`);
   assert.ok(seconds < 10, `${seconds} 秒`);
 });
