@@ -769,6 +769,7 @@ body {
   margin: 0;
 }
 #bar .term {
+  padding: 0;
   border-radius: 4px;
   text-decoration: underline dotted 2px;
   text-underline-offset: 6px;
