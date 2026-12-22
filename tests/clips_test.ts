@@ -74,6 +74,16 @@ Deno.test("あるクリップは作り直さず、ないものだけを作る", 
 
 // owldex-test: voice.two-speakers
 // owldex-test: voice.base-speed
+Deno.test("四国めたんとずんだもんのノーマルの声を、正本に決めた話速と無音で使う", () => {
+  assert.deepEqual(VOICE.styles, { metan: 2, zundamon: 3 });
+  assert.deepEqual(VOICE.query, {
+    speedScale: 1.5,
+    intonationScale: 1.1,
+    prePhonemeLength: 0.05,
+    postPhonemeLength: 0.08,
+  });
+});
+
 // owldex-test: voice.no-extra-install
 Deno.test({
   name: "VOICEVOX で 2 人の声を作る",

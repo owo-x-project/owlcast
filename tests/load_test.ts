@@ -124,6 +124,46 @@ Deno.test("中身のない目次、場面、文は問題になる", () => {
   only({ [SCRIPT]: (t) => t.replace("flow: user-reception", "flow: []") }, SCRIPT, 10, "1 つ以上");
 });
 
+// owldex-test: check.data
+Deno.test("同じ並びの中で重なった名前は、後の行の問題になる", () => {
+  only(
+    { [FIGURE]: (t) => t.replace("id: orders", "id: queue").replace("to: orders", "to: queue") },
+    FIGURE,
+    13,
+    "queue",
+  );
+  only(
+    { [FIGURE]: (t) => t.replace("id: worker-mail", "id: queue-worker") },
+    FIGURE,
+    20,
+    "重なって",
+  );
+  only(
+    { [GUIDE]: (t) => t.replace("[receive-order]", "[receive-order, receive-order]") },
+    GUIDE,
+    9,
+    "receive-order",
+  );
+  const twice = (t: string) => t + t.slice(t.indexOf("  - id: queue-first"));
+  only({ [SCRIPT]: twice }, SCRIPT, 23, "queue-first");
+});
+
+Deno.test("枠の入れ子が輪になっていれば、輪の中の枠がそれぞれ問題になる", () => {
+  const { problems } = loadChanged({
+    [FIGURE]: (t) => t.replace("label: 注文サイト}", "label: 注文サイト, in: backstage}"),
+  });
+  assert.deepEqual(problems.map((p) => p.line), [5, 6]);
+  assert.match(problems[0].message, /輪/);
+});
+
+Deno.test("文の途中の # から後ろが消える書き方は、問題になる", () => {
+  only({ [SCRIPT]: (t) => t.replace("metan: 受付が", "metan: 受付 #1 が") }, SCRIPT, 11, "#");
+  const { problems } = loadChanged({
+    [SCRIPT]: (t) => t.replace(/metan: (受付が.*)/, 'metan: "受付 #1 が、$1"'),
+  });
+  assert.deepEqual(problems, []);
+});
+
 Deno.test("問題が 3 つあれば 3 つ返る", () => {
   const { problems } = loadChanged({
     [GUIDE]: (t) => t.replace("audience:", "audeince:").replace("goal:", "goal: 1 #"),

@@ -137,3 +137,24 @@ Deno.test("文が替わると前の声を止め、間では何も鳴らさない
   voice.follow(clock, { clip: 1, start: 13.32, seconds: 1 });
   assert.ok(first.paused && !second.paused);
 });
+
+Deno.test("続けて再生していて次の文に気づくのが遅れても、文の始めから鳴らす", () => {
+  const { real, clock } = manual();
+  const [first, second] = [fakeAudio(), fakeAudio()];
+  const voice = new Voice([first, second]);
+  const next = { clip: 1, start: 13.32, seconds: 1 };
+  clock.seek(10);
+  clock.play();
+  voice.follow(clock, LINE);
+  real.seconds += 3.1; // 文と文の間
+  voice.follow(clock, LINE);
+  real.seconds += 0.4;
+  voice.follow(clock, next);
+  assert.equal(second.currentTime, 0);
+  assert.equal(clock.now(), 13.32);
+  // 移った後は、その時刻から鳴らす
+  voice.stop();
+  clock.seek(13.8);
+  voice.follow(clock, next);
+  assert.ok(Math.abs(second.currentTime - 0.48) < 1e-9);
+});

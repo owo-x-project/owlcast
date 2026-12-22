@@ -5,8 +5,9 @@
 // owldex-impl: check.all-problems
 import { existsSync } from "node:fs";
 import { assets } from "../assets.ts";
-import { isMap, isSeq, type Node } from "yaml";
+import { isMap, isSeq, type Node, type YAMLMap } from "yaml";
 import {
+  distinct,
   entries,
   filled,
   list,
@@ -20,6 +21,7 @@ import {
   type Parse,
   record,
   Source,
+  speech,
   text,
 } from "./parse.ts";
 import type { Figure, Guide, Line, Motion, Problem, Scene, Speaker } from "./types.ts";
@@ -31,11 +33,11 @@ const guideFile = (item: Parse<string>) =>
     audience: text,
     goal: text,
     "as-of": text,
-    main: filled(list(item)),
+    main: filled(distinct(list(item))),
   }, {
     withhold: text,
     premises: list(text),
-    options: list(object({ id: name, name: text })),
+    options: distinct(list(object({ id: name, name: text }))),
     "deep-dives": list(object({ group: text, items: list(item) })),
   });
 
@@ -43,25 +45,48 @@ const guideFile = (item: Parse<string>) =>
 const figure: Parse<Figure> = (node, source) => {
   const frame = oneOf("枠", ids(node, "frames"));
   const end = oneOf("ノード", ids(node, "nodes"));
+  rejectLoops(node, source);
   return object({
     type: oneOf("図の種類", ["diagram"]),
     size: list(number, 2),
-    nodes: list(object({
+    nodes: distinct(list(object({
       id: name,
       at: list(number, 2),
       icon: oneOf("アイコン", Object.keys(assets.icons)),
       label: text,
-    }, { note: text, in: frame })),
+    }, { note: text, in: frame }))),
   }, {
     "node-width": number,
-    frames: list(object({ id: name, box: list(number, 4), label: text }, { in: frame })),
-    lines: list(object({ id: name, from: end, to: end })),
+    frames: distinct(
+      list(object({ id: name, box: list(number, 4), label: text }, { in: frame })),
+    ),
+    lines: distinct(list(object({ id: name, from: end, to: end }))),
   })(node, source);
 };
 
-function ids(node: Node | null, key: string): string[] {
+function maps(node: Node | null, key: string): YAMLMap[] {
   const items = isMap(node) ? node.get(key) : undefined;
-  return isSeq(items) ? items.items.map((item) => String(isMap(item) && item.get("id"))) : [];
+  return isSeq(items) ? items.items.filter((item) => isMap(item)) : [];
+}
+
+const ids = (node: Node | null, key: string) => maps(node, key).map((item) => `${item.get("id")}`);
+
+/** 枠の in をたどって自分に戻ると、入れ子の深さが決まらない */
+function rejectLoops(node: Node | null, source: Source) {
+  const frames = maps(node, "frames");
+  const parent = (id: unknown) => frames.find((frame) => frame.get("id") === id)?.get("in");
+  for (const frame of frames) {
+    const id = frame.get("id");
+    const passed = new Set();
+    let outer = frame.get("in");
+    while (outer !== undefined && outer !== id && !passed.has(outer)) {
+      passed.add(outer);
+      outer = parent(outer);
+    }
+    if (outer !== undefined && outer === id) {
+      source.problem(frame, `枠の in が輪になっています：${id}`);
+    }
+  }
 }
 
 const motion = (figure: Figure | undefined): Parse<Motion> => (node, source) => {
@@ -82,7 +107,7 @@ const motion = (figure: Figure | undefined): Parse<Motion> => (node, source) => 
 const SPEAKERS = ["metan", "zundamon"];
 
 const line = (figure: Figure | undefined): Parse<Line> => (node, source) => {
-  const shape = { metan: text, zundamon: text, motion: list(motion(figure)) };
+  const shape = { metan: speech, zundamon: speech, motion: list(motion(figure)) };
   const keys = isMap(node) ? entries(node).map(([key]) => key) : [];
   const speakers = keys.filter((key) => SPEAKERS.includes(key));
   // 知らないキーがあれば、話す人の書き間違いと見て、そちらだけを問題にする
@@ -154,7 +179,7 @@ export function loadGuide(
   for (const item of yamlNames(`${dir}/scripts`)) {
     const script = read(
       `${dir}/scripts/${item}.yaml`,
-      object({ title: text, scenes: filled(list(scene(figures, figureNames))) }),
+      object({ title: text, scenes: filled(distinct(list(scene(figures, figureNames)))) }),
     );
     if (script) items[item] = script;
   }

@@ -14,6 +14,8 @@ export class Voice {
   #clips: ArrayLike<Audio>;
   #line: SpokenLine | null = null;
   #heard = 0;
+  /** 移動も停止もせずに、前の文から続けて進んでいるか */
+  #flowing = false;
 
   constructor(clips: ArrayLike<Audio>) {
     this.#clips = clips;
@@ -21,13 +23,23 @@ export class Voice {
 
   /** 描くたびに呼ぶ */
   follow(clock: Clock, line: SpokenLine) {
-    const at = clock.now() - line.start;
-    if (this.#line && (this.#line !== line || !clock.playing || at >= line.seconds)) this.stop();
-    if (!clock.playing || at >= line.seconds) return;
+    if (!clock.playing) return this.stop();
+    let at = clock.now() - line.start;
+    if (this.#line !== line || at >= line.seconds) this.#silence();
+    if (at >= line.seconds) {
+      this.#flowing = true;
+      return;
+    }
 
     const audio = this.#clips[line.clip];
     audio.playbackRate = clock.rate;
     if (!this.#line) {
+      if (this.#flowing) {
+        // 裏のタブでは気づくのが遅れる。文の頭を欠かさないよう、時計の方を文の始まりに戻す
+        clock.seek(line.start);
+        at = 0;
+      }
+      this.#flowing = true;
       this.#line = line;
       this.#heard = audio.currentTime = at;
       audio.preservesPitch = true;
@@ -43,8 +55,13 @@ export class Voice {
     }
   }
 
-  /** 時計を別の時刻に移す前にも呼ぶ */
+  /** 時計を別の時刻に移す前にも呼ぶ。次は、その時刻から鳴らす */
   stop() {
+    this.#silence();
+    this.#flowing = false;
+  }
+
+  #silence() {
     if (this.#line) this.#clips[this.#line.clip].pause();
     this.#line = null;
   }

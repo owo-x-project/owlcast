@@ -58,14 +58,16 @@ function draw() {
 
 function tick() {
   if (!clock.playing) return;
-  const { compiled, lines } = scenes[current];
-  voice.follow(clock, lines[stateAt(compiled, clock.now()).line]);
+  const end = scenes[current].compiled.seconds;
   if (current + 1 < scenes.length) {
-    if (clock.now() >= compiled.seconds + SCENE_GAP) openScene(current + 1, 0);
-  } else if (clock.now() >= compiled.seconds) {
-    clock.seek(compiled.seconds);
+    if (clock.now() >= end + SCENE_GAP) openScene(current + 1, 0);
+  } else if (clock.now() >= end) {
+    clock.seek(end);
     setPlaying(false);
   }
+  // 次の場面に移ったら、時刻が進む前に鳴らし始める
+  const { compiled, lines } = scenes[current];
+  voice.follow(clock, lines[stateAt(compiled, clock.now()).line]);
   draw();
 }
 

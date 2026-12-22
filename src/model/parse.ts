@@ -38,6 +38,12 @@ export const text: Parse<string> = (node, source) =>
     ? node.value
     : source.problem(node, "文字を書いてください（数や true を文字にするときは引用符で囲む）");
 
+/** 台本の文。引用符のない「 #」から後ろは YAML のコメントになり、黙って消えるので止める */
+export const speech: Parse<string> = (node, source) =>
+  isScalar(node) && node.comment
+    ? source.problem(node, "「 #」から後ろが消えます。文を引用符で囲んでください")
+    : text(node, source);
+
 export const number: Parse<number> = (node, source) =>
   isScalar(node) && typeof node.value === "number" && Number.isFinite(node.value)
     ? node.value
@@ -73,6 +79,19 @@ export const list = <T>(item: Parse<T>, length?: number): Parse<T[]> => (node, s
 export const filled = <T>(items: Parse<T[]>): Parse<T[]> => (node, source) => {
   const values = items(node, source);
   return values?.length === 0 ? source.problem(node, "1 つ以上書いてください") : values;
+};
+
+/** 並べた名前か、並べたものの id が重なっていないこと */
+export const distinct = <T>(items: Parse<T[]>): Parse<T[]> => (node, source) => {
+  const seen = new Set<unknown>();
+  for (const item of isSeq(node) ? node.items : []) {
+    const key = isMap(item) ? item.get("id") : isScalar(item) ? item.value : undefined;
+    if (key !== undefined && seen.has(key)) {
+      source.problem(item as Node, `名前が重なっています：${key}`);
+    }
+    seen.add(key);
+  }
+  return items(node, source);
 };
 
 /** 1 つだけのときは、並べずに書ける */
