@@ -43,3 +43,4 @@
 == 要件のとおりに作るもの
 
 * xref:requirements.adoc#check.all-problems[見つけた問題を一度にすべて、ファイルと行と一緒に出す]
+* xref:requirements.adoc#check.length[問題がなければ、本編と深掘りの長さを出す]
