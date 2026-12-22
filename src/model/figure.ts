@@ -1,6 +1,7 @@
 // owldex-impl: guide.free-layout
 import { isMap, isScalar, isSeq, type Node } from "yaml";
 import {
+  above,
   distinct,
   filled,
   flag,
@@ -53,7 +54,7 @@ const diagram = ({ icons, base: findBase }: Known): Parse<Diagram> => (node, sou
     ]);
   const end = oneOf("ノード", known("nodes"));
   const required = {
-    size: list(number, 2),
+    size: list(above, 2),
     nodes: distinct(list(object({ id: name, at: point, label: text }, {
       icon: oneOf("アイコン", icons),
       note: text,
@@ -65,7 +66,7 @@ const diagram = ({ icons, base: findBase }: Known): Parse<Diagram> => (node, sou
     ...required,
     // 見つかるかは、上で受け継ぐ図を探すときに確かめる
     extends: (node) => isScalar(node) ? `${node.value}` : "",
-    "node-width": number,
+    "node-width": above,
     lanes: distinct(list(label)),
     frames: distinct(list(object({ id: name, box: list(number, 4), label: text }, {
       in: oneOf("枠", known("frames")),

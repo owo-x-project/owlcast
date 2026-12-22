@@ -1,5 +1,12 @@
 import assert from "node:assert/strict";
-import { applyReadings, clipKey, makeClips, readClips, VOICE } from "../src/voice/clips.ts";
+import {
+  applyReadings,
+  clipKey,
+  makeClips,
+  readClips,
+  spokenText,
+  VOICE,
+} from "../src/voice/clips.ts";
 import { encodeWebm, webmSeconds } from "../src/voice/webm.ts";
 import { fetchVoicevox, voicevoxReady } from "../src/voice/fetch.ts";
 import { openSynthesizer } from "../src/voice/synthesizer.ts";
@@ -14,6 +21,17 @@ Deno.test("読み方は、長い語から当て、当てた後の文字には重
   );
   assert.equal(applyReadings("甲乙", { 甲: "乙", 乙: "丙" }), "乙丙");
   assert.equal(applyReadings("そのまま", {}), "そのまま");
+});
+
+// owldex-test: voice.natural-pause
+Deno.test("声にするときは、数字の前後の半角の空白を詰める。数字どうしと、英単語の間は残す", () => {
+  const guide = { ...orderSystem(), readings: { "EC 2": "イーシーツー", API: "エーピーアイ" } };
+  const spoken = (text: string) => spokenText(guide, { speaker: "metan", text, motion: [] });
+  assert.equal(spoken("注文を 1 件ずつ、10 秒で送る"), "注文を1件ずつ、10秒で送る");
+  assert.equal(spoken("API 3 つと Web 2 つ"), "エーピーアイ3つと Web2つ");
+  assert.equal(spoken("Google Cloud Storage に 1 2 と置く"), "Google Cloud Storage に1 2と置く");
+  // 読み方は、書いたとおりの文に当てる
+  assert.equal(spoken("EC 2 を 3 台"), "イーシーツー を3台");
 });
 
 // owldex-test: voice.incremental
