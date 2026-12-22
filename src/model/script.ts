@@ -2,6 +2,7 @@
 import { isMap, type Node } from "yaml";
 import { FLOW_SECONDS } from "../timeline/events.ts";
 import {
+  above,
   distinct,
   entries,
   filled,
@@ -36,7 +37,6 @@ export type Names = {
 /** pulse で光らせられる、画面の部品 */
 export const SCREEN_PARTS = ["options", "open-items", "premises"];
 
-const above = numberWhere("0 より大きい数", (n) => n > 0);
 const whole = numberWhere("1 以上の整数", (n) => Number.isInteger(n) && n > 0);
 
 // 図の中の名前（ノードや線など）は、その時に出ている図で決まるので、読み終えてから確かめる
