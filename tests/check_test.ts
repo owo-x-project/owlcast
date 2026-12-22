@@ -87,13 +87,16 @@ Deno.test({
       "在庫管理担当者変更申請画面。",
       "どうして受付と処理を分けたのだ？",
       "ぜんぶ 1 つにまとめたら、だめなのだ？",
+      "1 件ずつ送る。",
+      "Google Cloud Storage に置く。",
       "月に 10 万円の見込みで、まとめたときより 4 万円増えるわ。",
       "データベースとサーバーとネットワークをまとめて見られるダッシュボードよ。",
     ];
     for (const text of texts) {
       for (const speaker of ["metan", "zundamon"] as const) {
-        const ratio = estimateSeconds(guide, { speaker, text, motion: [] }) /
-          (synthesizer.speak(text, speaker).length / SAMPLE_RATE);
+        const line = { speaker, text, motion: [] };
+        const ratio = estimateSeconds(guide, line) /
+          (synthesizer.speak(spokenText(guide, line), speaker).length / SAMPLE_RATE);
         assert.ok(ratio >= 1 / PACES.at(-1)! && ratio <= 1, `${speaker} ${text} ${ratio}`);
       }
     }

@@ -19,13 +19,17 @@ export function applyReadings(text: string, readings: Record<string, string>): s
 }
 
 // owldex-impl: voice.incremental
-/** text は、読み方を当てた後の文 */
+/** text は、spokenText の返す文 */
 export function clipKey(text: string, speaker: Speaker, voice = VOICE): string {
   const { styles, ...rest } = voice;
   return createHash("sha256").update(JSON.stringify([text, styles[speaker], rest])).digest("hex");
 }
 
-export const spokenText = (guide: Guide, line: Line) => applyReadings(line.text, guide.readings);
+/** 数字の片側だけにある半角の空白。VOICEVOX の声が、そこで 0.4 秒ほど止まる */
+const NUMBER_GAP = /(?<=\d) +(?=[^\d ])|(?<=[^\d ]) +(?=\d)/g;
+
+export const spokenText = (guide: Guide, line: Line) =>
+  applyReadings(line.text, guide.readings).replace(NUMBER_GAP, "");
 
 export const lineKey = (guide: Guide, line: Line) => clipKey(spokenText(guide, line), line.speaker);
 
