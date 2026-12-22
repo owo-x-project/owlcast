@@ -9,6 +9,7 @@ Chrome 系のブラウザーは、Chrome DevTools Protocol（外から操作す�
 次は、Linux（NixOS）の Brave 149.1.91.168 を `--headless=new` で起動して確かめたこと。ほかのブラウザーと OS では試していない。
 
 * 起動して最初の `Page.captureScreenshot` は、画面の左上の一部が並んだ壊れた画像になることがある。12 回中 11 回起きた。1 枚撮って捨てると、その後は 24 回中 0 回だった
+* ページの姿を変えた直後に撮ると、大きい SVG の一部が描かれないまま写ることがある。8 つ同時に動かして 211 枚中 4 枚で起きた。`requestAnimationFrame` を 2 回待ってから撮ると、600 枚で 0 枚だった。1 枚あたり約 30 ミリ秒延びる
 * `--disable-component-update` を付けないと、ブラウザーの部品の更新を取りに行き、`org.chromium.Chromium.BraveComponentUpdater_` で始まるフォルダを一時フォルダに残すことがある
 * NixOS の `brave` は起動用のスクリプトで、起動したプロセスを止めても本体が残る。`Browser.close` を送ると、本体が終わる
 * `Input.dispatchMouseEvent` の `mouseWheel` が、ページを開いた回によっては、何度送っても届かないことがある。96 回中 43 回起きた。届かないページでも、`addEventListener("wheel", () => {}, { passive: true })` を後から足すと届いた。画面のあるブラウザーで起きるかは確かめていない

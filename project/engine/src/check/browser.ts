@@ -181,6 +181,8 @@ export async function openBrowser(
       async capture(scene, time, option) {
         const args = [scene, time, option ?? undefined].map((value) => JSON.stringify(value));
         await inPage(`owlcast.show(${args.join(",")})`);
+        // 描き終わる前に撮ると、大きい図の一部が描かれないまま写ることがある
+        await inPage(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
         const shot = await (first ? settled(capture) : capture());
         first = false;
         return shot;

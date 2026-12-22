@@ -71,7 +71,11 @@ rem ほかの owlcast が先に置いて起動していると、置き換えら�
 if "%result%"=="0" if not exist "%exe%" move /y "%part%\%file%" "%exe%" >nul 2>nul
 rd /s /q "%part%"
 if not "%result%"=="0" exit /b 1
-if exist "%exe%" exit /b 0
+if exist "%exe%" (
+  rem 前のバージョンを消す。動いている途中のものは消せずに残り、次に取得したときに消える
+  for /d %%d in ("%LOCALAPPDATA%\owlcast\bin\*") do if /i not "%%~nxd"=="%version%" del /q "%%d\%file%" >nul 2>nul
+  exit /b 0
+)
 >&2 echo owlcast を置けませんでした：
 >&2 echo   "%exe%"
 exit /b 1

@@ -107,4 +107,9 @@ chmod +x "$part/$file"
 # Windows では、ほかの owlcast が先に置いて起動していると、置き換えられない。中身は同じなので、それを使う
 mv -f "$part/$file" "$exe" 2>/dev/null || [ -x "$exe" ] || stop "owlcast を置けませんでした：$exe"
 rm -rf "$part"
+# 前のバージョンを消す。動いている途中のものは、消しても最後まで動く。取得中のものがあるので、フォルダは残す
+# shortcut: 2 つのバージョンを交互に使うと、毎回取得し直す。困る人が出たら、しばらく使っていないものだけを消す
+for old in "$cache/owlcast/bin"/*/"$file"; do
+  if [ "$old" != "$exe" ]; then rm -f "$old" 2>/dev/null || :; fi
+done
 exec "$exe" "$@"

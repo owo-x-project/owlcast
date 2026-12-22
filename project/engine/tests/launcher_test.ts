@@ -112,6 +112,27 @@ for (const launcher of LAUNCHERS) {
     }, exe);
   });
 
+  Deno.test(
+    name("新しいバージョンを置けたら、前の実行ファイルを消し、取得中のものは残す"),
+    async () => {
+      const exe = EXE();
+      const respond = (count: number) => new Response(exe, { status: count === 1 ? 500 : 200 });
+      await withLauncher(launcher, respond, async ({ run, cache }) => {
+        const old = join(cache, "v1.0.0");
+        Deno.mkdirSync(join(old, ".part-1"), { recursive: true });
+        Deno.writeTextFileSync(join(old, FILE), "前のもの");
+        Deno.writeTextFileSync(join(old, ".part-1", "取得中"), "");
+        // 取得できなければ、前のものも残す
+        assert.equal((await run()).code, 1);
+        assert.deepEqual(left(cache).sort(), [FILE, "取得中"]);
+        const { stderr, ...result } = await run();
+        assert.deepEqual(result, RAN, stderr);
+        assert.ok(!existsSync(join(old, FILE)));
+        assert.deepEqual(left(cache).sort(), [FILE, "取得中"]);
+      }, exe);
+    },
+  );
+
   Deno.test(name("同時に 2 つ起動しても、どちらも動く"), async () => {
     const exe = EXE();
     const both = Promise.withResolvers<void>();
