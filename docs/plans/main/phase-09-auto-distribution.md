@@ -1,4 +1,4 @@
-# 各 OS に届けるしくみを作る
+# 各 OS に届けるしくみを、実際に動かして仕上げる
 
 ## 開始時の指示
 
@@ -11,21 +11,23 @@ docs/plans/main/phase-09-auto-distribution.md を読み、superpowers の execut
 [配布とライセンスの要件](../../specs/distribution/requirements.adoc) を満たし、プラグインを入れるだけで使えるようにする。
 使う GitHub のリポジトリは、前のフェーズで決めたものとする。公開はしない。
 
+起動スクリプト、CI、リリースのワークフロー、ライセンスの一覧、`README.md` はできていて、Linux の手元で確かめてある。本物の macOS、Windows、Linux の arm64、GitHub Actions では、何も動かしていない。リリースの手順は [wiki](../../wiki/release.adoc) にある。
+
 ## 作業
 
-- [ ] CI：テスト、型の検査、ライセンスの検査を、Linux、macOS、Windows で流す。VOICEVOX を使うテストは、キャッシュした配布物で 3 つの OS とも流す
-- [ ] リリース：5 つの環境（Linux と macOS の x86_64 と arm64、Windows の x64）の実行ファイルを作り、チェックサムを起動スクリプトに書き、依存のライセンスの文面と一緒に GitHub Releases に置く
-- [ ] 空白や日本語を含む場所と Windows でもビルドとテストができるよう、`scripts/assets.ts` と `tests/main_test.ts` の `URL.pathname` を `fromFileUrl` に当たるものに替える
-- [ ] `shot` を macOS と Windows でも動かし、ブラウザーが見つかること、終わった後にブラウザーと一時フォルダが残らないことを確かめる。今は Linux の Brave だけで確かめてある
-- [ ] 2 つの `voice` が同時に VOICEVOX を取得しても、どちらも成功するようにする。テスト：先に置かれていたら、それを使う
-- [ ] 起動スクリプト `plugin/bin/owlcast`（sh）と `plugin/bin/owlcast.cmd`。テスト：対応しない OS と CPU、チェックサムの不一致、途中で切れた取得、空白と日本語を含むパス、取得済みのときに通信しないこと
-- [ ] private の間は、手元の認証を使った取得で確かめる。公開した後に使う URL は変えない
-- [ ] `README.md`：できること、対応する環境、入れ方、始め方、声のクレジットと規約、ライセンス。日本語で書き、例は架空の注文システムを使う
-- [ ] エクスポートした HTML を Chrome で開くテストを CI に足し、声が読み込めて時計が進むことを確かめる
+- [ ] リポジトリの名前が仮の値と違えば、`README.md` と `plugin/owlcast/bin/release.txt` を直す
+- [ ] プッシュして CI を動かし、Linux、macOS、Windows で通るまで直す。macOS では、既定の一時フォルダで `shot` が動くことも確かめる（ソースを読んだ限りでは動く見込み）
+- [ ] リリースのワークフローを動かし、5 つの環境で実行ファイルが起動するまで直す
+- [ ] 本物の Windows で `owlcast.cmd` を確かめる：初回の取得、2 回目、チェックサムの不一致、`gh` の認証を使う取得。手元では、Windows のプログラムを Linux で動かす Wine でしか試していない
+- [ ] private のリリースから、本物の `gh` の認証で取得できることを確かめる
+- [ ] GitHub の URL からマーケットプレイスを追加し、Deno も VOICEVOX もない環境で、プラグインを入れるだけで解説を作れることを確かめる
+- [ ] 新しいバージョンを取得したら、前の実行ファイル（約 100 MB）をキャッシュから消す。使っている途中のものは消さない
+
+private の間は、CI の macOS と Windows の時間が、Linux より高く数えられる。何度も流すときは、Linux で通してからにする。
 
 ## 受け持つ置き場
 
-`plugin/bin/`、`.github/`、`README.md`、`scripts/`。
+`plugin/owlcast/bin/`、`.github/`、`README.md`、`project/engine/scripts/` と、見つかった直し。
 
 ## 完了条件
 
