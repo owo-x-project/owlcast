@@ -239,18 +239,52 @@ Deno.test({
   },
 });
 
-Deno.test("使い方が違えば、使い方を示して止まる", async () => {
+Deno.test("使い方が違えば、何が違うかを日本語で伝え、使い方を示して止まる", async () => {
   await withProject(async (owlcast) => {
-    for (
-      const args of [[], ["export", "order-system"], ["voice"], ["check"], ["shot", "x"], [
-        "voice",
-        "x",
-        "--no",
-      ], ["y"]]
-    ) {
-      const { code, text } = await owlcast(...args);
+    const wrong: [string[], RegExp][] = [
+      [[], /コマンドを書いて/],
+      [["y"], /知らないコマンドです：y/],
+      [["check"], /解説の名前を書いて/],
+      [["voice"], /解説の名前を書いて/],
+      [["check", "a", "b"], /1 つだけ.*：b/],
+      [["check", "a", "-o", "b"], /check に -o は/],
+      [["export", "order-system"], /-o で/],
+      [["shot", "x"], /-o で/],
+      [["export", "a", "-o"], /-o で/],
+      [["export", "a", "-o", ""], /-o で/],
+      [["export", "a", "-o", "--no"], /-o で/],
+      [["voice", "x", "--no"], /知らないオプションです：--no/],
+      [["voice", "x", "--accept-voicevox-terms=1"], /--accept-voicevox-terms に値は/],
+    ];
+    const results = await Promise.all(wrong.map(([args]) => owlcast(...args)));
+    for (const [i, [args, pattern]] of wrong.entries()) {
+      const { code, text } = results[i];
       assert.equal(code, 2, args.join(" "));
+      assert.match(text.split("\n")[0], pattern, args.join(" "));
       assert.match(text, /使い方/);
     }
+  });
+});
+
+Deno.test("--help と -h は、使い方を出して成功する", async () => {
+  await withProject(async (owlcast) => {
+    for (const args of [["--help"], ["-h"], ["export", "-h"]]) {
+      const { code, text } = await owlcast(...args);
+      assert.equal(code, 0, args.join(" "));
+      assert.match(text, /^使い方/);
+    }
+  });
+});
+
+Deno.test("-o に書けない所を指すと、日本語で伝えて止まる", async () => {
+  await withProject(async (owlcast, dir, cache) => {
+    await makeClips(orderSystem(), cache, silent());
+    const missing = await owlcast("export", "order-system", "-o", "none/a.html");
+    assert.equal(missing.code, 1);
+    assert.match(missing.text, /書けません.*none\/a\.html/);
+    Deno.writeTextFileSync(`${dir}/file`, "");
+    const file = await owlcast("shot", "order-system", "-o", "file");
+    assert.equal(file.code, 1);
+    assert.match(file.text, /フォルダではありません：file/);
   });
 });
