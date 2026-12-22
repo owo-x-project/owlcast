@@ -238,8 +238,14 @@ async function otherParts(crates: Dep[]): Promise<Dep[]> {
       "LICENSE-MIT",
       "LICENSE-APACHE",
     ),
-    // @evan/opus の opus.wasm に入っている
-    from("libopus", "BSD-3-Clause", "xiph/opus", "v1.3.1", "COPYING"),
+    // @evan/opus は、opus.wasm に入れた libopus のバージョンを書いていない
+    from(
+      "libopus（@evan/opus に入っている。バージョンは不明）",
+      "BSD-3-Clause",
+      "xiph/opus",
+      "main",
+      "COPYING",
+    ),
     from(`rusty_v8@${v8}`, "MIT", "denoland/rusty_v8", `v${v8}`, "LICENSE"),
     ...await v8Parts(`v${v8}`),
   ]);

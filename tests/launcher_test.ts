@@ -209,14 +209,21 @@ async function assertUnsupported({ run, requests }: Setup, env: Record<string, s
   assert.equal(requests(), 0);
 }
 
-Deno.test("sh：対応しない OS、CPU、古い glibc では、対応する環境を示して止まる", async () => {
-  for (const [system, cpu] of [["FreeBSD", "x86_64"], ["Linux", "riscv64"], ["Linux", "x86_64"]]) {
-    await withLauncher("sh", () => new Response(), async (setup) => {
-      fake(setup.fakes, "uname", `[ "$1" = -s ] && echo ${system} || echo ${cpu}`, "");
-      fake(setup.fakes, "getconf", "echo glibc 2.31", "");
-      await assertUnsupported(setup, {});
-    });
-  }
+Deno.test({
+  name: "sh：対応しない OS、CPU、古い glibc では、対応する環境を示して止まる",
+  // Git Bash は、自分の uname を PATH の先頭に置くので、見せかけに替えられない
+  ignore: windows,
+  fn: async () => {
+    for (
+      const [system, cpu] of [["FreeBSD", "x86_64"], ["Linux", "riscv64"], ["Linux", "x86_64"]]
+    ) {
+      await withLauncher("sh", () => new Response(), async (setup) => {
+        fake(setup.fakes, "uname", `[ "$1" = -s ] && echo ${system} || echo ${cpu}`, "");
+        fake(setup.fakes, "getconf", "echo glibc 2.31", "");
+        await assertUnsupported(setup, {});
+      });
+    }
+  },
 });
 
 Deno.test({

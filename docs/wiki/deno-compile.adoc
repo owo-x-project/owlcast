@@ -40,5 +40,5 @@
 
 * Deno のソースの `Cargo.lock` には、crates.io の crate が約 1,040 ある。このうち約 110 には、配布物にライセンスの文面が入っていない
 * crate の `v8` は、V8 と中の部品（ICU、Abseil など）のライセンスのファイルを除いて配られている{empty}footnote:[https://github.com/denoland/rusty_v8/blob/v158.0.0/Cargo.toml[rusty_v8 の Cargo.toml の exclude]]。`rusty_v8` のサブモジュールのコミットをたどると、元のリポジトリから集められる
-* `Cargo.lock` にある `libdbus-sys` は、中に D-Bus（AFL-2.1 か GPL-2.0）のソースを持つ。`dbus-secret-service` だけが使い、Linux の実行ファイルに D-Bus の文字列はなかった
+* `Cargo.lock` にある `libdbus-sys` は、中に D-Bus（AFL-2.1 か GPL-2.0）のソースを持つ。`dbus-secret-service` だけが使い、5 つの実行ファイルのどれにも、D-Bus の関数や接続先の名前はなかった
 * `chromium.googlesource.com` は、`<リポジトリ>/+/<コミット>/<ファイル>?format=TEXT` で、ファイルを base64 にして返す。`?format=JSON` の一覧は、始めの 1 行が JSON ではない
