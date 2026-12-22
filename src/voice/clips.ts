@@ -25,11 +25,15 @@ export function clipKey(text: string, speaker: Speaker, voice = VOICE): string {
   return createHash("sha256").update(JSON.stringify([text, styles[speaker], rest])).digest("hex");
 }
 
-/** 数字の片側だけにある半角の空白。VOICEVOX の声がそこで 0.4 秒ほど止まり、「1 件」を「イチ、ケン」と読む */
-const NUMBER_GAP = /(?<=\d) +(?=[^\d ])|(?<=[^\d ]) +(?=\d)/g;
+/** 数字どうしと、英単語どうし。ほかの所の半角の空白では、声が止まり、「1 件」を「イチ、ケン」と読む */
+const KEEPS_GAP = [/^\p{Nd}{2}$/u, /^[[\p{ASCII}\p{Script=Latin}]--\p{Nd}]{2}$/v];
 
+/** 読み方は、空白を含む語にも当たるよう、空白を詰める前の文に当てる */
 export const spokenText = (guide: Guide, line: Line) =>
-  applyReadings(line.text, guide.readings).replace(NUMBER_GAP, "");
+  applyReadings(line.text, guide.readings).replace(
+    /(\S) +(?=(\S))/gu,
+    (gap, before, after) => KEEPS_GAP.some((kept) => kept.test(before + after)) ? gap : before,
+  );
 
 export const lineKey = (guide: Guide, line: Line) => clipKey(spokenText(guide, line), line.speaker);
 

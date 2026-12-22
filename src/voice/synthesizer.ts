@@ -56,8 +56,12 @@ const FILES = {
 
 const cString = (text: string) => new TextEncoder().encode(`${text}\0`);
 
-/** dir は fetchVoicevox が返した場所 */
-export function openSynthesizer(dir: string): Synthesizer {
+/**
+ * dir は fetchVoicevox が返した場所。
+ * threads は、合成に使うスレッドの数。0 なら VOICEVOX に任せ、すべてのコアを使う。
+ * 数を変えても長さは同じだが、波形がわずかに変わるので、配る声を作るときは変えない
+ */
+export function openSynthesizer(dir: string, threads = 0): Synthesizer {
   const [core, onnxruntime] = FILES[Deno.build.os as keyof typeof FILES];
   const library = Deno.dlopen(`${dir}/core-${VERSIONS.core}/lib/${core}`, SYMBOLS);
   const c = library.symbols;
@@ -88,14 +92,14 @@ export function openSynthesizer(dir: string): Synthesizer {
     (slot) =>
       c.voicevox_open_jtalk_rc_new(cString(`${dir}/dictionary-${VERSIONS.dictionary}`), slot),
   );
-  // 1 は CPU を使う。その次の 0 は、スレッドの数を任せる
+  // 1 は CPU を使う
   const synthesizer = out(
     "音声合成を用意",
     (slot) =>
       c.voicevox_synthesizer_new(
         runtime,
         dictionary,
-        new Uint8Array(Int32Array.of(1, 0).buffer),
+        new Uint8Array(Int32Array.of(1, threads).buffer),
         slot,
       ),
   );
