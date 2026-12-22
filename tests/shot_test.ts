@@ -8,6 +8,10 @@ import { makeShots } from "../src/check/shot.ts";
 import type { Guide } from "../src/model/types.ts";
 import { GUIDES, loadFiles, orderSystem, script, small } from "./guides.ts";
 
+// 同時に動くほかのブラウザーの一時ファイルを数えないよう、このテストだけの置き場を使う
+const temporary = Deno.makeTempDirSync({ prefix: "shot-test-" });
+for (const name of ["TMPDIR", "TMP", "TEMP"]) Deno.env.set(name, temporary);
+
 /** 場面 2 つの解説。change で台本を書き換える */
 function twoScenes(change = (text: string) => text, files: Record<string, string> = {}): Guide {
   const text = small("scripts/item.yaml");
@@ -231,7 +235,7 @@ Deno.test({
   fn: async () => {
     // 起動した直後は、画面の一部が並んだ壊れた画像になることがある
     const guide = orderSystem();
-    const html = exportHtml([guide], new Map(), undefined, () => 3);
+    const html = exportHtml([guide], new Map(), () => 3);
     for (let i = 0; i < 3; i++) {
       const browser = await openBrowser(findBrowser()!, html);
       const [first, again] = [await browser.capture(0, 3, null), await browser.capture(0, 3, null)];
@@ -344,7 +348,7 @@ Deno.test({
           t.slice(t.length),
         { "demo/figures/list.yaml": figure },
       );
-      const html = exportHtml([guide], new Map(), undefined, () => 3) + probe;
+      const html = exportHtml([guide], new Map(), () => 3) + probe;
       const browser = await openBrowser(findBrowser()!, html);
       try {
         for (const scene of [0, 1]) await browser.capture(scene, 6, null);

@@ -114,3 +114,8 @@ export function targetsOf(
   }
   return ["", [], () => true];
 }
+
+/** 目次にある項目。本編、深掘りの順 */
+export const listedItems = (guide: Pick<Guide, "main" | "deep-dives">): string[] => [
+  ...new Set([...guide.main, ...guide["deep-dives"]?.flatMap(({ items }) => items) ?? []]),
+];
