@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { checkGuide, checkReadable } from "./check/check.ts";
 import { estimateSeconds, PACES } from "./check/estimate.ts";
@@ -71,10 +72,11 @@ function lengthText(guide: Guide, lengths: ReturnType<typeof secondsOf>[]) {
   const text = (items: string[]) => {
     const scenes = items.flatMap((item) => guide.items[item].scenes);
     const texts = lengths.map((seconds) =>
+      // 間は場面と場面の間だけに入り、最後の場面の後には入らない
       clockText(scenes.reduce(
         (sum, scene) =>
-          sum + compileScene(guide, scene, optionsOf(guide)[0], seconds).seconds + SCENE_GAP,
-        0,
+          sum + SCENE_GAP + compileScene(guide, scene, optionsOf(guide)[0], seconds).seconds,
+        -SCENE_GAP,
       ))
     );
     return [...new Set([texts[0], texts[texts.length - 1]])].join("〜");
@@ -96,6 +98,9 @@ function check(name: string) {
 
 async function shot(name: string, dir: string, scenes: string[]) {
   const guide = load(name);
+  if (existsSync(dir) && !Deno.statSync(dir).isDirectory) {
+    throw new Stop(`画像の置き場がフォルダではありません：${dir}`);
+  }
   const browser = findBrowser();
   if (!browser) {
     throw new Stop(
@@ -137,39 +142,67 @@ function exportGuides(names: string[], file: string) {
   }
   if (messages.length) throw new Stop(messages.join("\n"));
   const clips = new Map(guides.flatMap(({ clips }) => [...clips]));
-  Deno.writeTextFileSync(file, exportHtml(guides.map(({ guide }) => guide), clips));
+  const html = exportHtml(guides.map(({ guide }) => guide), clips);
+  try {
+    Deno.writeTextFileSync(file, html);
+  } catch {
+    throw new Stop(
+      `HTML を書けません。フォルダがあるか、書いてよい所かを確かめてください：${file}`,
+    );
+  }
   console.log(`${file} に書きました`);
 }
 
-function parse(args: string[]) {
-  try {
-    return parseArgs({
-      args,
-      allowPositionals: true,
-      options: {
-        "accept-voicevox-terms": { type: "boolean", default: false },
-        output: { type: "string", short: "o" },
-      },
-    });
-  } catch (error) {
-    throw new Stop(`${(error as Error).message}\n${USAGE}`, 2);
+const OPTIONS = {
+  "accept-voicevox-terms": { type: "boolean" },
+  help: { type: "boolean", short: "h" },
+  output: { type: "string", short: "o" },
+} as const;
+const COMMANDS = ["check", "shot", "voice", "export"];
+
+type Parsed = ReturnType<typeof parse>;
+/** 使い方の誤りは英語で返るので、parseArgs には確かめさせず、mistake で調べる */
+const parse = (args: string[]) =>
+  parseArgs({ args, allowPositionals: true, strict: false, tokens: true, options: OPTIONS });
+
+/** 使い方の、違っている所。正しければ undefined */
+function mistake({ tokens, positionals: [command, name, ...rest] }: Parsed): string | undefined {
+  let output = false;
+  for (const token of tokens) {
+    if (token.kind !== "option") continue;
+    const { name, rawName, value, inlineValue } = token;
+    if (!Object.hasOwn(OPTIONS, name)) return `知らないオプションです：${rawName}`;
+    if (name !== "output") {
+      if (value !== undefined) return `${rawName} に値は付けられません`;
+    } else {
+      // -o の次が別のオプションなら、書き忘れている
+      if (!value || !inlineValue && value.startsWith("-")) return MISSING_OUTPUT;
+      output = true;
+    }
   }
+  if (!command) return "コマンドを書いてください";
+  if (!COMMANDS.includes(command)) return `知らないコマンドです：${command}`;
+  if (!name) return "解説の名前を書いてください";
+  if (command === "shot" || command === "export") return output ? undefined : MISSING_OUTPUT;
+  if (output) return `${command} に -o は書けません`;
+  if (rest.length) return `${command} に書ける解説は 1 つだけです：${rest.join("、")}`;
 }
+const MISSING_OUTPUT = "-o で、作ったものを置く所を書いてください";
 
 try {
-  const { values, positionals: [command, name, ...rest] } = parse(Deno.args);
-  const { output } = values;
-  if (command === "voice" && name && !rest.length && output === undefined) {
-    await voice(name, values["accept-voicevox-terms"]);
-  } else if (command === "check" && name && !rest.length && output === undefined) {
-    check(name);
-  } else if (command === "shot" && name && output) {
-    await shot(name, output, rest);
-  } else if (command === "export" && name && output) {
-    exportGuides([...new Set([name, ...rest])], output);
-  } else {
-    throw new Stop(USAGE, 2);
+  const parsed = parse(Deno.args);
+  const { values, positionals: [command, name, ...rest] } = parsed;
+  if (values.help) {
+    console.log(USAGE);
+    Deno.exit(0);
   }
+  const wrong = mistake(parsed);
+  if (wrong) throw new Stop(`${wrong}\n\n${USAGE}`, 2);
+  const output = `${values.output}`;
+  if (command === "voice") await voice(name, !!values["accept-voicevox-terms"]);
+  else if (command === "check") check(name);
+  else if (command === "shot") await shot(name, output, rest);
+  else exportGuides([...new Set([name, ...rest])], output);
 } catch (error) {
   console.error((error as Error).message);
   Deno.exit(error instanceof Stop ? error.code : 1);

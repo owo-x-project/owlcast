@@ -22,6 +22,8 @@ guide.evidence.code = {
   file: "src/reception.ts",
   lines: "10-42",
 };
+// どこからも指さない根拠は、ページに入らない
+guide.items["two-plans"].scenes[0].evidence!.push("code");
 /** 同じデータと見た目のページに、カードだけを出す */
 function stage() {
   const { script } = assets;

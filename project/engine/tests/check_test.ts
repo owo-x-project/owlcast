@@ -135,6 +135,15 @@ Deno.test("どこからも使われていない根拠、図、質問、名前を
     /evidence\.yaml:1: .*使われていない根拠.*spare/,
   );
   expectOne(check({ "demo/figures/spare.yaml": MAP }), /spare\.yaml:1: .*使われていない図.*spare/);
+  // どの案にも自分の図があれば、案の名前のない図は出ない
+  expectOne(
+    check({
+      "demo/guide.yaml": OPTIONS,
+      "demo/figures/map.small.yaml": MAP,
+      "demo/figures/map.large.yaml": MAP,
+    }),
+    /figures\/map\.yaml:1: .*使われていない図.*map/,
+  );
   expectOne(
     check({ "demo/faq.yaml": "spare:\n  question: 問い\n  answer: 答え\n" }),
     /faq\.yaml:1: .*使われていない質問.*spare/,
@@ -401,6 +410,29 @@ Deno.test("書いたのに図の姿が変わらない動きは問題になる", 
     /item\.yaml:8: .*pulse.*変わりません/,
   );
   assert.deepEqual(check(scene(["pulse: [premises]"])), []);
+  // 案や未決事項のない解説では、画面にその部品が出ない
+  for (const part of ["options", "open-items"]) {
+    expectOne(check(scene([`pulse: ${part}`])), /item\.yaml:8: .*pulse.*変わりません/);
+  }
+});
+
+Deno.test("線や表の行と同じ名前のノードを、取り違えずに、見えるかを決める", () => {
+  // 線 b は隠したノードにつながるが、ノード b は見えている
+  const lines = map((t) =>
+    t.replace("label: 知らせ}", "label: 知らせ, hidden: true}").replace("id: b-c", "id: b")
+  );
+  assert.deepEqual(check({ ...lines, ...scene(["spotlight: b"]) }), []);
+  expectOne(check({ ...lines, ...scene(["highlight: b"]) }), /item\.yaml:8: .*highlight/);
+  // 表の行 c は見えているが、ノード c は隠れている
+  const table = "type: table\ntitle: 表\ncolumns:\n  - {id: x, label: 列}\n" +
+    "rows:\n  - {id: c, label: 行, cells: [値]}\n";
+  const hidden = map((t) => t.replace("label: 知らせ}", "label: 知らせ, hidden: true}"));
+  const files = { ...hidden, "demo/figures/list.yaml": table };
+  expectOne(
+    check({ ...files, ...scene(["show: list", "spotlight: c"]) }),
+    /item\.yaml:9: .*spotlight/,
+  );
+  assert.deepEqual(check({ ...files, ...scene(["show: list", "highlight: c"]) }), []);
 });
 
 Deno.test("終わる前に、同じ相手の動きか、消す動きが始まると問題になる", () => {
@@ -434,8 +466,12 @@ Deno.test("画面の部品の輪は、図が替わっても続く。図のマー
     "demo/risks.yaml": "late:\n  title: 遅れ\n  text: 遅れる\n  at: [map.a]\n",
     ...scene([`pulse: ${id}`], ["show: other"]),
   });
+  const parts = {
+    "demo/guide.yaml": OPTIONS,
+    "demo/open-items.yaml": "item:\n  title: 時期\n  when: later\n  decide-by: 公開の後\n",
+  };
   for (const part of ["premises", "options", "open-items"]) {
-    assert.deepEqual(check(files(part), 1), [], part);
+    assert.deepEqual(check({ ...files(part), ...parts }, 1), [], part);
   }
   expectOne(check(files("late"), 1), /item\.yaml:8: pulse が途中で切れます/);
 });
@@ -655,6 +691,16 @@ Deno.test("画面に入りきらない表とグラフは問題になる", () => 
   expectOne(over(table(12)), /list\.yaml:1: .*入りきりません/);
   // 折り返す行は高くなる
   expectOne(over(table(6, "あ".repeat(40))), /list\.yaml:1: .*入りきりません/);
+  // 列が多すぎて、1 文字も入る幅がなくなっても見落とさない
+  const wide = (columns: number) => {
+    const repeat = (text: (i: number) => string) =>
+      Array.from({ length: columns }, (_, i) => text(i));
+    return `type: table\ntitle: 表\ncolumns:\n${
+      repeat((i) => `  - {id: c-${i}, label: 列}\n`).join("")
+    }rows:\n  - {id: r-0, label: 行, cells: [${repeat(() => "値").join(", ")}]}\n`;
+  };
+  assert.deepEqual(over(wide(3)), []);
+  expectOne(over(wide(14)), /list\.yaml:1: .*入りきりません/);
   assert.deepEqual(alone(table(6)), []);
   expectOne(alone(table(12)), /list\.yaml:1: .*入りきりません/);
   // メモを出す場面では、その分だけ低くなる

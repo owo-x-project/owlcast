@@ -5,7 +5,8 @@ import { assets } from "../assets.ts";
 import { exportHtml, marksOf } from "../export/html.ts";
 import type { Guide, Line, Scene } from "../model/types.ts";
 import { listedItems, optionsOf } from "../timeline/events.ts";
-import { type CompiledScene, compileScene, stateAt } from "../timeline/timeline.ts";
+import { type CompiledScene, compileScene, hasNotes, stateAt } from "../timeline/timeline.ts";
+import { spokenLines } from "../voice/clips.ts";
 import type { Browser } from "./browser.ts";
 
 /** 場面 1 つを、案 1 つで見たときの画像。name はファイルの名前の始め */
@@ -105,15 +106,23 @@ function plan(guide: Guide, guideName: string, seconds: (line: Line) => number):
   const scenes = listedItems(guide).flatMap((item) =>
     guide.items[item].scenes.map((scene) => ({ item, scene }))
   );
+  // どの場面の画像にも出るもの。クレジットは、使う声で決まる
+  const everywhere = JSON.stringify([
+    [assets.script, assets.style, guide.images, marksOf(guide), guide.options],
+    Object.keys(guide["open-items"]).length,
+    [...new Set(spokenLines(guide).map(({ speaker }) => speaker))].sort(),
+  ]);
   return scenes.flatMap(({ item, scene }, index) => {
     const versions = optionsOf(guide).map((option) => {
       const compiled = compileScene(guide, scene, option, seconds);
       const times = compiled.lines.map(({ start, seconds }) => start + seconds);
-      return { option, times, hash: hashOf(guide, compiled, scene, times) };
+      const { look, options } = lookOf(guide, compiled, scene, times);
+      const hash = createHash("sha256").update(everywhere + look + options).digest("hex");
+      return { option, times, look, hash };
     });
-    // どの案でも同じ姿なら、1 度だけ作る
-    const same = versions.every(({ hash }) => hash === versions[0].hash);
-    return versions.slice(0, same ? 1 : undefined).map((version) => ({
+    // どの案でも、選ばれている案の印のほかが同じ姿なら、1 度だけ作る
+    const same = versions.every(({ look }) => look === versions[0].look);
+    return versions.slice(0, same ? 1 : undefined).map(({ look: _, ...version }) => ({
       ...version,
       index,
       scene: `${item}/${scene.id}`,
@@ -122,26 +131,26 @@ function plan(guide: Guide, guideName: string, seconds: (line: Line) => number):
   });
 }
 
-function hashOf(
+/** 場面の見た目を決めるもの。options は、上の段で選ばれて見える案 */
+function lookOf(
   guide: Guide,
   compiled: CompiledScene,
   { lines, evidence }: Scene,
   times: number[],
-): string {
-  const looks = times.map((time) => {
-    const { option, ...state } = stateAt(compiled, time);
+): { look: string; options: string } {
+  const states = times.map((time) => stateAt(compiled, time));
+  const looks = states.map(({ option, ...state }) => {
     const figures = [state.figure, ...state.board ? [state.board.figure] : []]
       .map((key) => guide.figures[key]);
-    // 案の名前で見た目が変わるのは、案の列のある表だけ
+    // 図の中で、案の名前で見た目が変わるのは、案の列のある表だけ
     const columns = figures.some((f) => f.type === "table" && f.columns.some((c) => c.option));
     return { state, figures, option: columns && option };
   });
   const texts = lines.map((
     { speaker, text, terms, faq, basis },
   ) => [speaker, text, terms, basis, !!faq, !!evidence?.length]);
-  const top = [guide.options, Object.keys(guide["open-items"]).length];
-  const { script, style } = assets;
-  return createHash("sha256")
-    .update(JSON.stringify([script, style, guide.images, marksOf(guide), top, texts, looks]))
-    .digest("hex");
+  return {
+    look: JSON.stringify([hasNotes(compiled), texts, looks]),
+    options: JSON.stringify(states.map(({ option }) => option)),
+  };
 }

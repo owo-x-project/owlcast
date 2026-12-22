@@ -136,5 +136,5 @@ export const script = (names: Names): Parse<Item> =>
       id: name,
       figure: oneOf("図", names.figures),
       lines: filled(list(line(names))),
-    }, { evidence: list(oneOf("根拠", names.evidence)) })))),
+    }, { evidence: distinct(list(oneOf("根拠", names.evidence))) })))),
   });

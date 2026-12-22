@@ -98,12 +98,21 @@ function appears(scene: CompiledScene, { motion }: Event, state: State): boolean
   return !ids.length || ids.some((id) => shown.some((key) => has(scene.figures[key], id)));
 }
 
-/** 隠したままのノードと、それにつながる線は見えない */
-function isSeen({ figures }: CompiledScene, { figure, board, hidden }: State, id: string) {
-  if (board && itemsIn(figures[board.figure]).includes(id)) return true;
+/**
+ * 隠したままのノードと、それにつながる線は見えない。
+ * 線や表の行はノードと同じ名前にできるので、motion（なければマーク）が指す方だけを見る
+ */
+function isSeen(
+  { figures }: CompiledScene,
+  { figure, board, hidden }: State,
+  id: string,
+  motion?: Event["motion"],
+) {
+  const item = !!motion && ("highlight" in motion || "flow" in motion);
+  if (item && board && itemsIn(figures[board.figure]).includes(id)) return true;
   const shown = figures[figure];
   if (shown.type !== "diagram") return true;
-  const line = shown.lines?.find((line) => line.id === id);
+  const line = item ? shown.lines?.find((line) => line.id === id) : undefined;
   const nodes = line ? [line.from, line.to] : nodesIn(shown, id);
   return nodes.length > 0 && (line ? nodes.every(isOut) : nodes.some(isOut));
   function isOut(node: string) {
@@ -126,7 +135,7 @@ function changes(guide: Guide, scene: CompiledScene, event: Event): boolean {
     .map((other) => other.start + other.seconds);
   const seen = !ids.length || [start, end, ...later].some((t) => {
     const state = stateAt(scene, t);
-    return ids.some((id) => isSeen(scene, state, id));
+    return ids.some((id) => isSeen(scene, state, id, motion));
   });
   if (!seen) return false;
   const without = { ...scene, events: scene.events.filter((other) => other !== event) };
@@ -135,8 +144,10 @@ function changes(guide: Guide, scene: CompiledScene, event: Event): boolean {
     scene.events.some((other) => cuts(guide, scene, event, other));
 }
 
-/** マークは、出ている図の、出ているノードに付いているときだけ見える */
+/** マークは、出ている図の、出ているノードに付いているときだけ見える。画面の部品は、中身があるときだけ出る */
 function glows(guide: Guide, scene: CompiledScene, state: State, id: string): boolean {
+  if (id === "options") return !!guide.options?.length;
+  if (id === "open-items") return Object.keys(guide["open-items"]).length > 0;
   if (SCREEN_PARTS.includes(id)) return true;
   const shown = guide.figures[state.figure];
   const [base] = state.figure.split(".");
@@ -182,7 +193,7 @@ function cuts(guide: Guide, scene: CompiledScene, event: Event, next: Event): bo
     if ("note" in a || "stamp" in a) return false;
     if ("pulse" in a) return !a.pulse.some((id) => glows(guide, scene, state, id));
     // 案を替えても同じ名前があれば、続きから進む
-    if ("option" in b && "flow" in a) return !a.flow.every((id) => isSeen(scene, state, id));
+    if ("option" in b && "flow" in a) return !a.flow.every((id) => isSeen(scene, state, id, a));
     if ("option" in b && "count" in a) return !isSeen(scene, state, a.count.at);
     return true;
   }

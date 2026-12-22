@@ -95,6 +95,10 @@ export function compileScene<L extends Line>(
   };
 }
 
+/** メモかスタンプを出す場面では、消えている間も、図の下にその場所を空ける */
+export const hasNotes = ({ events }: CompiledScene) =>
+  events.some(({ motion }) => "note" in motion || "stamp" in motion);
+
 export function stateAt(scene: CompiledScene, t: number): State {
   const past = scene.events.filter(({ start }) => start <= t);
   const { option, figure: key, since, board } = shownAt(scene, past, t);

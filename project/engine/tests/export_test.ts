@@ -2,10 +2,12 @@ import assert from "node:assert/strict";
 import { assets } from "../src/assets.ts";
 import { exportHtml, UI_ICONS } from "../src/export/html.ts";
 import type { Diagram, Guide } from "../src/model/types.ts";
+import { optionsOf } from "../src/timeline/events.ts";
+import { compileScene, stateAt } from "../src/timeline/timeline.ts";
 import type { Page } from "../src/viewer/page.ts";
 import { lineKey, spokenLines } from "../src/voice/clips.ts";
 import { encodeWebm } from "../src/voice/webm.ts";
-import { loadFiles, orderSystem, script, small } from "./guides.ts";
+import { loadFiles, orderRenewal, orderSystem, script, small } from "./guides.ts";
 
 const WEBM = encodeWebm(new Int16Array(24000));
 const clipsOf = (guide: Guide) =>
@@ -22,6 +24,12 @@ function contents(...guides: Guide[]) {
   return { html, inside, all: [html, ...inside.map(({ body }) => body)].join("\n") };
 }
 const page = contents(orderSystem());
+
+/** ページに入れたデータ */
+function dataOf(...guides: Guide[]): Page {
+  const js = contents(...guides).inside.find(({ type }) => type === "text/javascript")!.body;
+  return JSON.parse(js.slice("globalThis.page=".length, -assets.script.length - 1));
+}
 
 // owldex-test: viewer.single-file
 Deno.test("素の <style> と <script> がなく、中身はすべて data URI で入る", () => {
@@ -112,6 +120,55 @@ Deno.test("マークには、名前と所だけが入り、未決事項の元の
   assert.ok(all.includes(`"server":"data:image/svg+xml;base64,${btoa("<svg/>")}"`));
 });
 
+// owldex-test: viewer.no-internal-notes
+Deno.test("ページで開けない用語、図、理由、リスクと、その根拠は、HTML に入らない", () => {
+  const proof = (name: string) =>
+    `${name}:\n  title: ${name} の根拠\n  source: record\n  supports: reason\n` +
+    "  checked: 2026-12-22\n  place: 議事録\n";
+  const map = small("figures/map.yaml");
+  const { guide, problems } = loadFiles({
+    "demo/guide.yaml": small("guide.yaml") +
+      "options:\n  - {id: small, name: まとめる}\n  - {id: large, name: 分ける}\n",
+    "demo/figures/base.yaml": map.replace("label: 受付", "label: 元の図だけの名前")
+      .replace("icon: user", "icon: hidden-icon"),
+    "demo/figures/map.yaml": "type: diagram\nextends: base\nnodes:\n" +
+      "  - {id: a, at: [80, 200], label: 受付, in: site}\n",
+    "demo/figures/map.large.yaml": "type: diagram\nextends: map\n",
+    "demo/figures/late.yaml": map,
+    "demo/motions.yaml": "swap:\n  - sequence: [{wait: 1}, {show: late}]\n",
+    "demo/scripts/item.yaml": script(["focus: a"], ["run: swap"]) + "        terms: [受付]\n",
+    "demo/evidence.yaml": proof("seen") + proof("unseen"),
+    "demo/reasons.yaml":
+      "seen:\n  title: 見える理由\n  criteria: 基準\n  evidence: [seen]\n  at: map.a\n" +
+      "unseen:\n  title: 開けない理由\n  criteria: 基準\n  evidence: [unseen]\n",
+    "demo/risks.yaml": "unseen:\n  title: 開けないリスク\n  text: 中身\n",
+    "shared/glossary.yaml": "受付: 注文を受ける所\n別の用語: ほかの解説だけの説明\n",
+    "shared/icons/hidden-icon.svg": "<svg/>",
+  });
+  assert.deepEqual(problems, []);
+  const [data] = dataOf(guide!).guides;
+  assert.deepEqual(
+    [data.glossary, data.figures, data.reasons, data.risks, data.evidence, data.images]
+      .map((items) => Object.keys(items).sort()),
+    [["受付"], ["late", "map", "map.large"], ["seen"], [], ["seen"], []],
+  );
+});
+
+Deno.test("ページに入れたデータだけで、どの場面も、どの案でも、すべての時刻の姿を求められる", () => {
+  for (const guide of [orderSystem(), orderRenewal()]) {
+    const [data] = dataOf(guide).guides;
+    for (const scene of Object.values(data.items).flatMap(({ scenes }) => scenes)) {
+      for (const option of optionsOf(data)) {
+        const compiled = compileScene(data, scene, option, ({ seconds }) => seconds);
+        const whole = compileScene(guide, scene, option, ({ seconds }) => seconds);
+        for (const { start } of [...compiled.lines, ...compiled.events]) {
+          assert.deepEqual(stateAt(compiled, start), stateAt(whole, start));
+        }
+      }
+    }
+  }
+});
+
 // owldex-test: viewer.export-selection
 Deno.test("まとめても、同じ名前の項目、図、根拠、案が、解説ごとに分かれ、同じ文のクリップは 1 つだけ入る", () => {
   const guideOf = (title: string) =>
@@ -131,11 +188,9 @@ Deno.test("まとめても、同じ名前の項目、図、根拠、案が、解
         }` +
         `      - metan: ${title}だけの文。\n`,
     }).guide!;
-  const { html, inside } = contents(guideOf("甲"), guideOf("乙"));
-  const js = inside.find(({ type }) => type === "text/javascript")!.body;
-  const page: Page = JSON.parse(
-    js.slice("globalThis.page=".length, -assets.script.length - 1),
-  );
+  const guides = [guideOf("甲"), guideOf("乙")];
+  const { html } = contents(...guides);
+  const page = dataOf(...guides);
   const seen = page.guides.map(({ title, options, items, figures, evidence }) => {
     const map = figures.map as Diagram;
     return [title, options![0].name, items.item.title, map.nodes[0].label, evidence.proof.title];

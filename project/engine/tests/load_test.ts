@@ -4,8 +4,9 @@
 // owldex-test: guide.as-of
 // owldex-test: check.all-problems
 import assert from "node:assert/strict";
+import { cpSync } from "node:fs";
 import { checkReadable } from "../src/check/check.ts";
-import { listGuides, loadGuide } from "../src/model/load.ts";
+import { loadGuide } from "../src/model/load.ts";
 import { GUIDES, loadChanged, loadFiles, orderSystem, script, small } from "./guides.ts";
 
 const SCRIPT = "order-system/scripts/receive-order.yaml";
@@ -133,6 +134,8 @@ Deno.test("同じ並びの中で重なった名前は、後の行の問題にな
     9,
     "receive-order",
   );
+  const items = "\ndeep-dives:\n  - {group: ほか, items: [receive-order, receive-order]}\n";
+  only({ [GUIDE]: (t) => t.trimEnd() + items }, GUIDE, 11, "receive-order");
   const twice = (t: string) => t + t.slice(t.indexOf("  - id: queue-first"));
   only({ [SCRIPT]: twice }, SCRIPT, 23, "queue-first");
 });
@@ -183,16 +186,29 @@ Deno.test("解説がないときは、問題として返す", () => {
   assert.equal(problems[0].file, `${GUIDES}/no-such-guide/guide.yaml`);
 });
 
-// owldex-test: guide.generic-location
-Deno.test("guide.yaml のないフォルダは、解説の一覧に出ない", () => {
+Deno.test("解説のフォルダの名前に、使えない文字があれば問題になる", () => {
   const dir = Deno.makeTempDirSync();
-  for (const name of ["b-guide", "a-guide", "empty", "notes"]) Deno.mkdirSync(`${dir}/${name}`);
-  Deno.writeTextFileSync(`${dir}/a-guide/guide.yaml`, "");
-  Deno.writeTextFileSync(`${dir}/b-guide/guide.yaml`, "");
-  Deno.writeTextFileSync(`${dir}/notes/README.md`, "");
-  Deno.writeTextFileSync(`${dir}/guide.yaml`, "");
-  assert.deepEqual(listGuides(dir), ["a-guide", "b-guide"]);
-  assert.deepEqual(listGuides(`${dir}/none`), []);
+  // 「.」があると、画像の名前が、ほかの解説の項目と見分けられない
+  for (const name of ["order.v2", "Order"]) {
+    cpSync(`${GUIDES}/order-system`, `${dir}/${name}`, { recursive: true });
+    cpSync(`${GUIDES}/shared`, `${dir}/shared`, { recursive: true });
+    const { guide, problems } = loadGuide(dir, name);
+    assert.equal(guide, null);
+    assert.deepEqual(problems.map(({ file, line }) => [file, line]), [[`${dir}/${name}`, 1]]);
+    assert.match(problems[0].message, new RegExp(`解説の名前.*${name}`));
+  }
+  Deno.removeSync(dir, { recursive: true });
+});
+
+// owldex-test: guide.generic-location
+Deno.test("guide.yaml のないフォルダは、解説として扱わず、触らない", () => {
+  const dir = Deno.makeTempDirSync();
+  Deno.mkdirSync(`${dir}/notes`);
+  Deno.writeTextFileSync(`${dir}/notes/README.md`, "別の文書");
+  const { guide, problems } = loadGuide(dir, "notes");
+  assert.equal(guide, null);
+  assert.deepEqual(problems.map(({ file }) => file), [`${dir}/notes/guide.yaml`]);
+  assert.deepEqual([...Deno.readDirSync(`${dir}/notes`)].map(({ name }) => name), ["README.md"]);
   Deno.removeSync(dir, { recursive: true });
 });
 
@@ -420,6 +436,11 @@ Deno.test("motions.yaml の書き間違いは、それを使う run の問題に
     "demo/motions.yaml": "x:\n  - run: z\n",
     "demo/scripts/item.yaml": script(["run: x"]),
   }, /motions\.yaml:2: .*見つかりません：z/);
+  // どのオブジェクトにもある名前でも、書いた動きと取り違えない
+  expectOne({
+    "demo/motions.yaml": "x:\n  - run: constructor\n",
+    "demo/scripts/item.yaml": script(["run: x"]),
+  }, /motions\.yaml:2: .*見つかりません：constructor/);
 });
 
 Deno.test("動きの名前は、その時に出ている図で確かめる", () => {
@@ -555,6 +576,7 @@ Deno.test("根拠、理由、質問、未決事項、用語の誤りは、その
   change("demo/evidence.yaml", "  commit: 3f2a9c1\n", "", /evidence\.yaml:8: .*commit/);
   change("demo/evidence.yaml", "source: code", "source: cod", /evidence\.yaml:9: .*cod/);
   change("demo/reasons.yaml", "[spec]", "[spce]", /reasons\.yaml:6: .*spce/);
+  change("demo/reasons.yaml", "[spec]", "[spec, spec]", /reasons\.yaml:6: .*重なって.*spec/);
   change("demo/reasons.yaml", "map.a", "map.x", /reasons\.yaml:7: .*map\.x/);
   change("demo/reasons.yaml", "map.a", "map.a.extra", /reasons\.yaml:7: .*map\.a\.extra/);
   change("demo/open-items.yaml", "[即時, 毎晩]", "[即時]", /open-items\.yaml:4: .*2 つ以上/);

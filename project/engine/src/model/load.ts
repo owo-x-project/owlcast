@@ -41,7 +41,7 @@ const guideFile = (item: Parse<string>) =>
     withhold: text,
     premises: list(text),
     options: distinct(list(object({ id: name, name: text }))),
-    "deep-dives": list(object({ group: text, items: list(item) })),
+    "deep-dives": list(object({ group: text, items: distinct(list(item)) })),
   });
 
 const IMAGES: Record<string, string> = {
@@ -68,14 +68,6 @@ const isYaml = (extension: string) => extension === "yaml";
 const imageType = (extension: string) => IMAGES[extension.toLowerCase()];
 
 // owldex-impl: guide.generic-location
-export function listGuides(guidesDir: string): string[] {
-  if (!existsSync(guidesDir)) return [];
-  return [...Deno.readDirSync(guidesDir)]
-    .map((entry) => entry.name)
-    .filter((name) => existsSync(`${guidesDir}/${name}/guide.yaml`))
-    .sort();
-}
-
 /** guide は、問題が 1 つもないときだけ返す。readable は、読めた所だけの解説で、検査に使う */
 export function loadGuide(
   guidesDir: string,
@@ -83,6 +75,9 @@ export function loadGuide(
 ): { guide: Guide | null; readable: Guide; problems: Problem[] } {
   const dir = `${guidesDir}/${guideName}`;
   const problems: Problem[] = [];
+  if (!NAME.test(guideName)) {
+    problems.push({ file: dir, line: 1, message: `解説の名前に${NAME_RULE}：${guideName}` });
+  }
   const read = <T>(file: string, parse: Parse<T>) => new Source(file, problems).read(parse);
   /** 置かなくてよいファイル。names は、指せる名前。読めないファイルでは undefined */
   const optional = <T>(file: string, parse: Parse<Record<string, T>>) => {
@@ -272,7 +267,9 @@ function versions(guide: Known, base: string): Figure[] | undefined {
 }
 
 /** 図のノードと、spawn で使うアイコン */
-export function usedIcons({ figures, items, motions }: Guide): Set<string> {
+export function usedIcons(
+  { figures, items, motions }: Pick<Guide, "figures" | "items" | "motions">,
+): Set<string> {
   const written = Object.values(items).flatMap(({ scenes }) =>
     scenes.flatMap(({ lines }) => lines.flatMap(({ motion }) => motion))
   );
@@ -289,7 +286,9 @@ function runProblems(motions: Guide["motions"], known: string[] | undefined): Pr
     const reaches = (name: string, passed: string[]): boolean =>
       name === start ||
       !passed.includes(name) &&
-        inside(motions[name] ?? []).some((m) => "run" in m && reaches(m.run, [...passed, name]));
+        inside(Object.hasOwn(motions, name) ? motions[name] : []).some((m) =>
+          "run" in m && reaches(m.run, [...passed, name])
+        );
     return inside(parts).flatMap((m) =>
       "run" in m && reaches(m.run, [])
         ? [problemAt(m, `run が輪になっています：${m.run}`)]

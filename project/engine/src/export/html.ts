@@ -1,10 +1,11 @@
 // owldex-impl: viewer.single-file
 // owldex-impl: viewer.no-internal-notes
+// owldex-impl: viewer.export-selection
 // owldex-impl: distribution.notices
 import { assets } from "../assets.ts";
 import { usedIcons } from "../model/load.ts";
 import type { Guide, Line, Speaker } from "../model/types.ts";
-import { listedItems } from "../timeline/events.ts";
+import { inside, listedItems, shownFigures } from "../timeline/events.ts";
 import type { Mark, Page, PageGuide, PageLine } from "../viewer/page.ts";
 import { lineKey, spokenLines } from "../voice/clips.ts";
 import { webmSeconds } from "../voice/webm.ts";
@@ -49,7 +50,7 @@ export function exportHtml(
     return { ...line, clip: used.indexOf(key), seconds: seconds(guide, line) };
   };
   const page: Page = { guides: guides.map((guide) => pageGuide(guide, pageLine)), icons: {} };
-  const names = [...UI_ICONS, ...guides.flatMap((guide) => [...usedIcons(guide)])];
+  const names = [...UI_ICONS, ...page.guides.flatMap((guide) => [...usedIcons(guide)])];
   for (const icon of names) if (assets.icons[icon]) page.icons[icon] = assets.icons[icon];
 
   const speakers = guides.flatMap(spokenLines).map(({ speaker }) => speaker);
@@ -113,18 +114,33 @@ function escape(text: string): string {
   return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 }
 
-/** ページに出すものだけを、1 つずつ選んで入れる */
+/** ページで開けるものだけを、1 つずつ選んで入れる */
 function pageGuide(guide: Guide, pageLine: (guide: Guide, line: Line) => PageLine): PageGuide {
-  const { title, goal, premises, options, main, figures, motions, images } = guide;
-  const { reasons, risks, faq, glossary } = guide;
-  const without = <T extends object, K extends keyof T>(items: Record<string, T>, ...keys: K[]) =>
-    Object.fromEntries(
-      Object.entries(items).map(([id, item]) => {
-        const rest = { ...item };
-        for (const key of keys) delete rest[key];
-        return [id, rest as Omit<T, K>];
-      }),
-    );
+  const { title, goal, premises, options, main, motions, faq } = guide;
+  const items = Object.fromEntries(
+    listedItems(guide).map((id) => {
+      const { title, scenes } = guide.items[id];
+      return [id, {
+        title,
+        scenes: scenes.map((scene) => ({
+          ...scene,
+          lines: scene.lines.map((line) => pageLine(guide, line)),
+        })),
+      }];
+    }),
+  );
+  const scenes = Object.values(items).flatMap(({ scenes }) => scenes);
+  const lines = scenes.flatMap(({ lines }) => lines);
+  const shown = inside([...lines.flatMap(({ motion }) => motion), ...Object.values(motions).flat()])
+    .flatMap((motion) => "show" in motion ? [motion.show] : []);
+  const figures = pick(
+    guide.figures,
+    shownFigures(guide, [...scenes.map(({ figure }) => figure), ...shown]),
+  );
+  const reasons = marked(guide.reasons);
+  const risks = marked(guide.risks);
+  const proofs = [scenes, ...[reasons, risks, faq].map((items) => Object.values(items))].flat()
+    .flatMap(({ evidence = [] }) => evidence);
   return {
     title,
     goal,
@@ -133,27 +149,35 @@ function pageGuide(guide: Guide, pageLine: (guide: Guide, line: Line) => PageLin
     options,
     main,
     "deep-dives": guide["deep-dives"],
-    items: Object.fromEntries(
-      listedItems(guide).map((id) => {
-        const { title, scenes } = guide.items[id];
-        return [id, {
-          title,
-          scenes: scenes.map((scene) => ({
-            ...scene,
-            lines: scene.lines.map((line) => pageLine(guide, line)),
-          })),
-        }];
-      }),
-    ),
+    items,
     figures,
     motions,
-    images,
+    images: pick(guide.images, usedIcons({ figures, items, motions })),
     marks: marksOf(guide),
-    evidence: without(guide.evidence, "source", "supports"),
+    evidence: without(pick(guide.evidence, proofs), "source", "supports"),
     reasons,
     risks,
     faq,
     "open-items": without(guide["open-items"], "source"),
-    glossary,
+    // 用語は、ほかの解説と共有しているので、この解説で使うものだけを入れる
+    glossary: pick(guide.glossary, lines.flatMap(({ terms = [] }) => terms.map((t) => t.term))),
   };
 }
+
+function pick<T>(items: Record<string, T>, names: Iterable<string>): Record<string, T> {
+  const wanted = new Set(names);
+  return Object.fromEntries(Object.entries(items).filter(([name]) => wanted.has(name)));
+}
+
+/** 理由とリスクは、図のマークからしか開けない */
+const marked = <T extends { at?: string[] }>(items: Record<string, T>) =>
+  pick(items, Object.keys(items).filter((id) => items[id].at?.length));
+
+const without = <T extends object, K extends keyof T>(items: Record<string, T>, ...keys: K[]) =>
+  Object.fromEntries(
+    Object.entries(items).map(([id, item]) => {
+      const rest = { ...item };
+      for (const key of keys) delete rest[key];
+      return [id, rest as Omit<T, K>];
+    }),
+  );

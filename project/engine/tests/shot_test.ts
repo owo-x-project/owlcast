@@ -130,6 +130,45 @@ Deno.test("字幕の横と上の段に出るものが変われば、画像を作
   Deno.removeSync(dir, { recursive: true });
 });
 
+Deno.test("ほかの時刻の動きやほかの場面を直しても、姿が変わるなら、画像を作り直す", async () => {
+  const options = (small: string) =>
+    `options:\n  - {id: small, name: ${small}}\n  - {id: large, name: 分ける}\n`;
+  const guideOf = (item: string) => ({
+    "demo/guide.yaml": small("guide.yaml") + options("まとめる"),
+    "demo/scripts/item.yaml": item,
+  });
+  const asking = small("scripts/item.yaml");
+  const second = asking.slice(asking.indexOf("  - id: one"), asking.indexOf("      - metan"))
+    .replace("id: one", "id: two");
+  const plain = script(["focus: a"]);
+  const cases: [string, string, string][] = [
+    // メモが消えた後も、メモの場所は空いている
+    [
+      "消えるメモ",
+      plain,
+      script(["focus: a", "sequence: [{note: {title: 題}}, {wait: 1}, {clear: true}]"]),
+    ],
+    // 図は同じでも、上の段で選ばれている案が違う
+    ["台詞の案", script(["option: small"]), script(["option: large"])],
+    // クレジットは、どの場面にも出る
+    ["話す人", plain, plain + second],
+  ];
+  for (const [what, before, after] of cases) {
+    const dir = Deno.makeTempDirSync();
+    const { asked, open } = fakeBrowser();
+    for (const item of [before, after]) {
+      const { guide, problems } = loadFiles(guideOf(item));
+      assert.deepEqual(problems, []);
+      asked.length = 0;
+      await makeShots(guide!, "demo", seconds, dir, [], open);
+    }
+    assert.ok(asked.some(([scene]) => scene === 0), what);
+    // どの案でも図が同じなら、案ごとには作らない
+    assert.ok(existsSync(`${dir}/demo.item.one.1.png`), what);
+    Deno.removeSync(dir, { recursive: true });
+  }
+});
+
 Deno.test("選んだ場面は、変わっていなくても作る。ない場面なら、ある場面を挙げて止まる", async () => {
   const dir = Deno.makeTempDirSync();
   const { asked, open } = fakeBrowser();
