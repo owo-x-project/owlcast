@@ -223,7 +223,7 @@ motion:
 |次の `focus` か `show` まで
 
 |`spotlight`
-|書いたノードを明るくし、ほかを暗くする。空なら戻す
+|書いたノードを明るくし、ほかの色を引く。空なら戻す
 |次の `spotlight` か `show` まで
 
 |`highlight`

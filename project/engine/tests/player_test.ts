@@ -63,6 +63,43 @@ async function tabTo(page: Page, name: string) {
   assert.fail(`Tab で「${name}」に届かない`);
 }
 
+// owldex-test: viewer.silent-voice
+pageTest("声が鳴らないと印が出て、押すとその文の頭から鳴らし直す", renewal, async (page) => {
+  const shown = () => page.run<boolean>(`!!document.querySelector("#unmute").offsetWidth`);
+  /** 次からの再生の結果。name がなければ鳴る */
+  const answer = (name?: string) =>
+    page.run(
+      `HTMLMediaElement.prototype.play = () => ${
+        name ? `Promise.reject(new DOMException("", "${name}"))` : "Promise.resolve()"
+      }`,
+    );
+  assert.equal(await shown(), false);
+  // 鳴り始める前に止めただけなら、出さない
+  await answer("AbortError");
+  await page.click("#play");
+  await page.run("advance(0.1)");
+  assert.equal(await shown(), false);
+  await page.click("#play");
+  await answer("NotAllowedError");
+  await page.click("#play");
+  await page.run("advance(1.3)"); // 2 文目の途中
+  assert.equal(await shown(), true);
+  const [line, before] = [await subtitle(page), await page.run<number>("owlcast.clock.now()")];
+  await page.run("advance(0.4)");
+  await answer();
+  await page.click("#unmute");
+  assert.equal(await subtitle(page), line);
+  assert.equal(await playing(page), true);
+  assert.ok(Math.abs(await page.run<number>("owlcast.clock.now()") - 1.32) < 0.01, `${before}`);
+  await page.run("advance(0.1)");
+  assert.equal(await shown(), false);
+  // 声の形が読めないときも出す
+  await answer("NotSupportedError");
+  await page.key("ArrowRight");
+  await page.run("advance(0.1)");
+  assert.equal(await shown(), true);
+});
+
 // owldex-test: viewer.subtitle
 pageTest(
   "声を止めるブラウザーでも、本編の字幕が最後まで順に進み、項目に見終わった印が付く",
@@ -169,11 +206,12 @@ pageTest(
   },
 );
 
-/** 背景の動き。[秒, 動かす値, くり返し, 始めと終わりが同じか] */
+/** 背景の動き。[秒, 動かす値, くり返し, 24 等分した時刻の位置] */
 const drifts = (page: Page) =>
-  page.run<[number, string[], boolean, boolean][]>(`document.getAnimations()
+  page.run<[number, string[], boolean, [number, number][]][]>(`document.getAnimations()
     .filter(({ effect }) => effect.target === document.body && effect.pseudoElement)
-    .map(({ effect }) => {
+    .map((animation) => {
+      const { effect } = animation;
       const frames = effect.getKeyframes().map(
         ({ offset, computedOffset, easing, composite, ...values }) => values);
       const { duration, iterations } = effect.getTiming();
@@ -181,20 +219,34 @@ const drifts = (page: Page) =>
         duration / 1000,
         [...new Set(frames.flatMap(Object.keys))],
         iterations === Infinity,
-        JSON.stringify(frames[0]) === JSON.stringify(frames.at(-1)),
+        Array.from({ length: 25 }, (_, i) => {
+          // 最後の 1 つは、くり返す直前
+          animation.currentTime = duration * Math.min(i / 24, 0.9999);
+          const style = getComputedStyle(document.body, effect.pseudoElement);
+          const { e, f } = new DOMMatrix(style.transform);
+          return [e, f];
+        }),
       ];
     })`);
 
 // owldex-test: viewer.living-background
-pageTest("背景は、位置だけをゆっくり動かし、継ぎ目なくくり返す", renewal, async (page) => {
-  const found = await drifts(page);
-  assert.ok(found.length);
-  for (const [seconds, moved, endless, seamless] of found) {
-    assert.ok(seconds >= 20 && seconds <= 40, `${seconds} 秒`);
-    assert.deepEqual(moved, ["transform"]);
-    assert.ok(endless && seamless);
-  }
-});
+pageTest(
+  "背景は、位置だけを止まらずにゆっくり動かし、継ぎ目なくくり返す",
+  renewal,
+  async (page) => {
+    const found = await drifts(page);
+    assert.ok(found.length);
+    for (const [seconds, moved, endless, places] of found) {
+      assert.ok(seconds >= 20 && seconds <= 40, `${seconds} 秒`);
+      assert.deepEqual(moved, ["transform"]);
+      assert.ok(endless);
+      const far = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+      assert.ok(far(places[0], places[24]) < 1, "始めと終わりがずれる");
+      const steps = places.slice(1).map((place, i) => far(places[i], place));
+      assert.ok(Math.min(...steps) > Math.max(...steps) / 2, `途中で止まる：${steps}`);
+    }
+  },
+);
 
 // owldex-test: viewer.living-background
 pageTest("動きを減らす設定と、画像にするときは、背景を止める", renewal, async (page) => {
@@ -218,6 +270,13 @@ pageTest("案を切り替えると、場面と時刻は変わらず、図がそ�
   assert.equal(await option(page), "まとめて置く");
   await page.click("#options button:last-child");
   assert.equal(await option(page), "分けて置く");
+  // 押した直後はカーソルが上にある。それでも、選んだ姿に見える
+  assert.equal(
+    await page.run(
+      `getComputedStyle(document.querySelector("#options [aria-pressed=true]")).backgroundColor`,
+    ),
+    "rgb(27, 37, 64)",
+  );
   assert.equal(await subtitle(page), before[0]);
   assert.notEqual(await labels(), before[1]);
   // 2 文目の台詞が「まとめて置く」を見せてから「分けて置く」に替える
@@ -299,6 +358,10 @@ pageTest(
   async (page) => {
     const lines = () => page.run<number>("document.querySelectorAll('#subtitle p').length");
     const [, , , bottom] = await page.box("#bar");
+    // 押せることを、印で示す
+    const sign = () =>
+      page.run<string>(`getComputedStyle(document.querySelector("#all .icon")).visibility`);
+    assert.equal(await sign(), "visible");
     await page.click([600, 620]);
     assert.equal(await lines(), 5);
     const box = await page.box("#bar");
@@ -312,6 +375,7 @@ pageTest(
     );
     await page.key(" ");
     assert.equal(await lines(), 1);
+    assert.equal(await sign(), "hidden");
     // 再生している間は、押しても出ない
     await page.click([600, 620]);
     assert.equal(await lines(), 1);
@@ -324,6 +388,16 @@ pageTest("動きの pulse で、上の段のボタンに輪が出る", renewal, 
     page.run<string>(`getComputedStyle(document.querySelector("${id}"), "::after").opacity`);
   assert.deepEqual([await ring("#options"), await ring("#premises")], ["1", "1"]);
   assert.equal(await ring("#open-items"), "0");
+  // 並んだ 2 つを同時に光らせても、輪は重ならず、図にも掛からない
+  const [ring1, ring2] = await page.run<{ right: number; left: number; bottom: number }[]>(
+    `["#premises", "#options"].map((id) => {
+      const box = document.querySelector(id).getBoundingClientRect();
+      const out = -parseFloat(getComputedStyle(document.querySelector(id), "::after").left);
+      return { left: box.left - out, right: box.right + out, bottom: box.bottom + out };
+    })`,
+  );
+  assert.ok(ring1.right < ring2.left, `${ring1.right} と ${ring2.left}`);
+  assert.ok(ring1.bottom <= (await page.box("#figure"))[1]);
 });
 
 // owldex-test: viewer.export-selection

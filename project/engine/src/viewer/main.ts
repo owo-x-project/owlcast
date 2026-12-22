@@ -137,6 +137,7 @@ function drawLine({ lines, evidence }: PageScene, index: number) {
   if (!changed(bar, [playback.visit, index, all])) return;
   bar.classList.toggle("all", all);
   button("all").ariaExpanded = `${all}`;
+  button("all").replaceChildren(iconElement(page.icons[all ? "chevron-down" : "chevron-up"], {}));
   const { faq, basis } = lines[index];
   find("subtitle").replaceChildren(
     ...(all ? lines : [lines[index]]).map((line) =>
@@ -287,6 +288,7 @@ function drawControls(state: Look) {
 
   button("previous").ariaDisabled = `${scenes[current - 1]?.guide !== place.guide}`;
   button("next").ariaDisabled = `${scenes[current + 1]?.guide !== place.guide}`;
+  button("unmute").hidden = !playback.silent;
   if (changed(play, clock.playing)) {
     play.replaceChildren(iconElement(page.icons[clock.playing ? "pause" : "play"], {}));
     play.ariaLabel = clock.playing ? "停止" : "再生";
@@ -317,6 +319,12 @@ button("previous").append(iconElement(page.icons["skip-back"], {}));
 button("previous").onclick = () => go(playback.current - 1);
 button("next").append(iconElement(page.icons["skip-forward"], {}));
 button("next").onclick = () => go(playback.current + 1);
+button("unmute").prepend(iconElement(page.icons["volume-x"], {}));
+button("unmute").onclick = () => {
+  cards.close();
+  playback.replayLine();
+  draw();
+};
 button("premises").onclick = () => cards.open({ kind: "premises" });
 button("open-items").onclick = () => cards.open({ kind: "open-items" });
 button("all").onclick = () => {

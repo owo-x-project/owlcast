@@ -9,6 +9,8 @@
   --sub: #56617a;
   --rule: #d9dfea;
   --rule-strong: #6f7c97;
+  --away-fill: #e9edf5;
+  --away-rule: #a9b3c6;
   --now: #2a4b9b;
   --now-tint: #e3eaf8;
   --now-ink: #1d3a80;
@@ -60,36 +62,21 @@ body::before {
   background:
     radial-gradient(closest-side, var(--drift-blue), transparent) 20% 30% / 45% 60% no-repeat,
     radial-gradient(closest-side, var(--drift-blue), transparent) 85% 75% / 45% 60% no-repeat;
-  animation: drift-a 24s ease-in-out infinite;
+  animation: drift 24s linear infinite;
 }
 body::after {
   background:
     radial-gradient(closest-side, var(--drift-violet), transparent) 75% 25% / 45% 60% no-repeat,
     radial-gradient(closest-side, var(--drift-violet), transparent) 25% 80% / 40% 55% no-repeat;
-  animation: drift-b 36s ease-in-out infinite;
+  animation: drift 36s linear infinite reverse;
 }
-@keyframes drift-a {
-  0%,
-  100% {
-    transform: none;
+/* 向きを変えずに、円を描いて動かす。どこでも同じ速さで、止まって見える時がない */
+@keyframes drift {
+  from {
+    transform: rotate(0deg) translate(9%) rotate(0deg);
   }
-  33% {
-    transform: translate(14%, 8%);
-  }
-  66% {
-    transform: translate(4%, -12%);
-  }
-}
-@keyframes drift-b {
-  0%,
-  100% {
-    transform: none;
-  }
-  33% {
-    transform: translate(-12%, 10%);
-  }
-  66% {
-    transform: translate(8%, 12%);
+  to {
+    transform: rotate(360deg) translate(9%) rotate(-360deg);
   }
 }
 /* 画像は、いつ撮っても同じ姿にする */
@@ -114,7 +101,10 @@ body::after {
   overflow: hidden;
 }
 
-/* カード */
+/* カード。開くとフォーカスを移すが、枠全体に輪は付けない */
+.card:focus {
+  outline: none;
+}
 .card {
   position: absolute;
   z-index: 1;
@@ -313,9 +303,18 @@ body::after {
   width: 100%;
   height: 100%;
 }
+/* 話している所があるときは、ほかの色を引く。--away は、引く濃さ（0 から 1） */
+#map {
+  --back: calc(var(--away, 0) * 100%);
+  --back-rule: color-mix(in srgb, var(--away-rule) var(--back), var(--rule-strong));
+}
+.node:is(.lit, .stopped) {
+  --away: 0;
+  --back: 0%;
+}
 .frame rect {
   fill: var(--sunk);
-  stroke: var(--rule-strong);
+  stroke: var(--back-rule);
   stroke-width: 2;
 }
 .frame.nested rect {
@@ -331,7 +330,7 @@ body::after {
 }
 .line {
   fill: none;
-  stroke: var(--rule-strong);
+  stroke: var(--back-rule);
   stroke-width: 2.5;
   stroke-linejoin: round;
 }
@@ -340,11 +339,11 @@ body::after {
   stroke-width: 4;
 }
 .line-label {
-  fill: var(--ink);
+  fill: color-mix(in srgb, var(--reason) var(--back), var(--ink));
   font-size: 16px;
 }
 #arrow path {
-  fill: var(--rule-strong);
+  fill: var(--back-rule);
 }
 #arrow-on path {
   fill: var(--now);
@@ -366,8 +365,8 @@ body::after {
   text-anchor: middle;
 }
 .node > rect {
-  fill: var(--panel);
-  stroke: var(--rule-strong);
+  fill: color-mix(in srgb, var(--away-fill) var(--back), var(--panel));
+  stroke: var(--back-rule);
   stroke-width: 1.5;
 }
 .node.lit > rect {
@@ -391,22 +390,22 @@ body::after {
 .node.box text {
   text-anchor: middle;
 }
+.node :is(.icon, image) {
+  opacity: calc(1 - 0.5 * var(--away, 0));
+}
 .node .icon {
   width: 40px;
   height: 40px;
   stroke-width: 1.75;
 }
 .node .name {
-  fill: var(--ink);
+  fill: color-mix(in srgb, var(--sub) var(--back), var(--ink));
   font-size: 20px;
   font-weight: 700;
 }
 .node .node-note {
   fill: var(--sub);
   font-size: 16px;
-}
-.veil {
-  fill: rgb(27 37 64 / 0.36);
 }
 .token circle {
   fill: var(--now);
@@ -510,8 +509,10 @@ body::after {
   padding: 40px max(40px, calc(50% - 440px));
   border: 0;
 }
+/* メモの分と間の 16 を空ける。中身の高さは、検査が見込む 320 のまま */
 .board.alone.noted {
-  bottom: 80px;
+  bottom: 96px;
+  padding-block: 32px;
 }
 .board h2 {
   margin: 0 0 16px;
@@ -602,6 +603,13 @@ body::after {
 .line-chart text {
   fill: var(--sub);
   font-size: 15px;
+}
+/* ほかの系列の線が通っても読めるよう、縁取る */
+.line-chart .value {
+  stroke: var(--panel);
+  stroke-width: 5;
+  stroke-linejoin: round;
+  paint-order: stroke;
 }
 .line-chart .grid {
   stroke: var(--rule);
@@ -747,8 +755,11 @@ body::after {
 #toc .guides button {
   font-weight: 700;
 }
+/* 押した直後はカーソルが上にあるので、ホバーでも、選んだ姿のままにする */
 #toc .guides [aria-pressed="true"],
-#options [aria-pressed="true"] {
+#toc .guides [aria-pressed="true"]:hover,
+#options [aria-pressed="true"],
+#options [aria-pressed="true"]:hover {
   background: var(--ink);
   color: var(--panel);
 }
@@ -765,6 +776,14 @@ body::after {
 #top > button {
   padding: 0 16px;
   background: var(--panel);
+}
+/* ホバーの地は背景の色に近いので、縁も付ける */
+#top > button:hover,
+#rate:hover {
+  box-shadow: inset 0 0 0 1.5px var(--now);
+}
+#options {
+  margin-left: 8px;
 }
 #options {
   display: flex;
@@ -783,13 +802,13 @@ body::after {
 #open-items {
   margin-left: auto !important;
 }
-/* 動きの pulse で光らせる輪 */
+/* 動きの pulse で光らせる輪。並んだ輪が重ならないよう、図のマークより近くに出す */
 #top > *::after {
   content: "";
   position: absolute;
-  inset: -11px;
+  inset: -7px;
   border: 5px solid var(--now);
-  border-radius: 19px;
+  border-radius: 15px;
   opacity: var(--pulse, 0);
   pointer-events: none;
 }
@@ -847,6 +866,22 @@ body::after {
 }
 #bar #all:disabled {
   cursor: auto;
+}
+/* 押すと上に伸びることを、上の縁の印で示す */
+#all .icon {
+  position: absolute;
+  top: -3px;
+  left: calc(50% - 10px);
+  color: var(--bar-sub);
+}
+#all:disabled .icon {
+  visibility: hidden;
+}
+#all:enabled:hover .icon {
+  color: var(--panel);
+}
+#bar:has(#all:enabled:hover) {
+  background: color-mix(in srgb, var(--panel) 8%, var(--bar));
 }
 /* すべての文は、帯を上に伸ばして、図に重ねて出す */
 #bar.all {
@@ -927,6 +962,27 @@ body::after {
 }
 #controls #play:hover {
   background: var(--ink);
+}
+/* 声が鳴らなかったときだけ出す */
+#controls #unmute {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  width: auto;
+  padding: 0 12px;
+  border: 1.5px solid var(--stop);
+  background: var(--stop-tint);
+  color: var(--stop);
+  font-weight: 700;
+}
+#controls #unmute:hover {
+  background: var(--panel);
+}
+#controls #unmute .icon {
+  fill: none;
+}
+#controls #unmute[hidden] {
+  display: none;
 }
 #ticks {
   display: flex;
