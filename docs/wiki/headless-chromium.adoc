@@ -12,4 +12,4 @@ Chrome 系のブラウザーは、Chrome DevTools Protocol（外から操作す�
 * `--disable-component-update` を付けないと、ブラウザーの部品の更新を取りに行き、`org.chromium.Chromium.BraveComponentUpdater_` で始まるフォルダを一時フォルダに残すことがある
 * NixOS の `brave` は起動用のスクリプトで、起動したプロセスを止めても本体が残る。`Browser.close` を送ると、本体が終わる
 * 接続先は、`--remote-debugging-port=0` を付けて起動すると、標準エラーに `DevTools listening on ws://…` の形で出る
-* Linux では、一時フォルダ（`TMPDIR`）のパスが長いと、`Socket path too long` で起動に失敗する。65 文字のフォルダで起きた
+* Linux では、一時フォルダ（`TMPDIR`）のパスが長いと、`Socket path too long` で起動に失敗する。60 文字のフォルダでは起動し、65 文字では失敗した。中に作るソケットのパスが 108 文字の上限を超えるため
