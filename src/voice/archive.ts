@@ -1,3 +1,5 @@
+import { inflateRawSync } from "node:zlib";
+
 type File = { name: string; body: Uint8Array<ArrayBuffer> };
 
 /** tar.gz の中のふつうのファイルを順に返す。フォルダとリンクは飛ばす。 */
@@ -36,5 +38,26 @@ export async function* untar(gzip: ReadableStream<Uint8Array<ArrayBuffer>>): Asy
     }
   } finally {
     await reader.cancel().catch(() => {});
+  }
+}
+
+/** zip の中のファイルを順に返す。フォルダは飛ばす。 */
+export function* unzip(zip: Uint8Array): Generator<{ name: string; body: Uint8Array }> {
+  const view = new DataView(zip.buffer, zip.byteOffset, zip.length);
+  let end = zip.length - 22;
+  while (end >= 0 && view.getUint32(end, true) !== 0x06054b50) end--;
+  if (end < 0) throw new Error("zip として読めません");
+  let at = view.getUint32(end + 16, true);
+  for (let left = view.getUint16(end + 10, true); left > 0; left--) {
+    const packed = view.getUint32(at + 20, true);
+    const nameLength = view.getUint16(at + 28, true);
+    const name = new TextDecoder().decode(zip.subarray(at + 46, at + 46 + nameLength));
+    const head = view.getUint32(at + 42, true);
+    const start = head + 30 + view.getUint16(head + 26, true) + view.getUint16(head + 28, true);
+    const body = zip.subarray(start, start + packed);
+    if (!name.endsWith("/")) {
+      yield { name, body: view.getUint16(at + 10, true) === 8 ? inflateRawSync(body) : body };
+    }
+    at += 46 + nameLength + view.getUint16(at + 30, true) + view.getUint16(at + 32, true);
   }
 }

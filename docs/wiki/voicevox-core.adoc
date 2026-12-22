@@ -58,6 +58,9 @@ Docker で動かす VOICEVOX ENGINE（配布物は約 1.9 GB）を使わずに�
 * 24 kHz の声を、`@evan/opus`（MIT、中の libopus は BSD）で Opus にし、`webm-muxer`（MIT）で WebM に入れられる。11.4 秒で 49 KB だった
 ** `@evan/opus` は `@evan/opus/wasm/index.mjs` を読み込む。設定は `channels: 1`、`sample_rate: 24000`、`application: 'voip'`、`bitrate = 32000` で、480 サンプル（20 ミリ秒）ずつ渡す
 ** `webm-muxer` には `A_OPUS`、1 チャンネル、48000 Hz と指定し、`decoderConfig.description` に 19 バイトの OpusHead を渡す。試した値は 16 進で `4f707573486561640101380180bb0000000000`
+** `webm-muxer` 5.1.4 は、最後のコマの始まりの時刻を全体の長さとして書く。無音のコマを 1 つ足すと、声が長さの中に収まる
+** `webm-muxer` は、1 つのファイルに約 8 KB の空きを残す。短いクリップほど割高になる
+** エンコーダーは始めの 312 サンプル（48 kHz で数えて 6.5 ミリ秒）を遅らせ、再生のときに同じ長さが捨てられる。その分を後ろに足さないと、終わりが切れる
 * 作った WebM は、Brave で 2 倍速の再生とデコードができた。Safari と Firefox では試していない
 
 == 音声の圧縮とライセンス

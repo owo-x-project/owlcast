@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { untar } from "../src/voice/archive.ts";
+import { untar, unzip } from "../src/voice/archive.ts";
 
 Deno.test("tar.gz から、フォルダの中のファイルを順に取り出す", async () => {
   const dir = await Deno.makeTempDir();
@@ -26,4 +26,13 @@ Deno.test("tar.gz から、フォルダの中のファイルを順に取り出�
     "top/z.txt": "最後",
   });
   await Deno.remove(dir, { recursive: true });
+});
+
+Deno.test("zip から、圧縮したファイルと、していないファイルを取り出す", () => {
+  // Python の zipfile で作ったもの
+  const zip = Uint8Array.fromBase64(
+    "UEsDBBQAAAAAAAAAIQAAAAAAAAAAAAAAAAAEAAAAdG9wL1BLAwQUAAAACAAAACEAJaVosAsAAABYAgAADQAAAHRvcC9saWIvYS50eHR73Nj0eBSNImojAFBLAwQUAAAAAAAAACEAC/lDVgYAAAAGAAAACQAAAHRvcC9iLnR4dHN0b3JlZFBLAQIUAxQAAAAAAAAAIQAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAACAAQAAAAB0b3AvUEsBAhQDFAAAAAgAAAAhACWlaLALAAAAWAIAAA0AAAAAAAAAAAAAAIABIgAAAHRvcC9saWIvYS50eHRQSwECFAMUAAAAAAAAACEAC/lDVgYAAAAGAAAACQAAAAAAAAAAAAAAgAFYAAAAdG9wL2IudHh0UEsFBgAAAAADAAMApAAAAIUAAAAAAA==",
+  );
+  const files = [...unzip(zip)].map(({ name, body }) => [name, new TextDecoder().decode(body)]);
+  assert.deepEqual(files, [["top/lib/a.txt", "あ".repeat(200)], ["top/b.txt", "stored"]]);
 });
