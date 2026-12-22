@@ -8,6 +8,10 @@ import { makeShots } from "../src/check/shot.ts";
 import type { Guide } from "../src/model/types.ts";
 import { GUIDES, loadFiles, orderSystem, script, small } from "./guides.ts";
 
+// 同時に動くほかのブラウザーの一時ファイルを数えないよう、このテストだけの置き場を使う
+const temporary = Deno.makeTempDirSync({ prefix: "shot-test-" });
+for (const name of ["TMPDIR", "TMP", "TEMP"]) Deno.env.set(name, temporary);
+
 /** 場面 2 つの解説。change で台本を書き換える */
 function twoScenes(change = (text: string) => text, files: Record<string, string> = {}): Guide {
   const text = small("scripts/item.yaml");
