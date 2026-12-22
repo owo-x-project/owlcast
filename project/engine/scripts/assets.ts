@@ -5,7 +5,7 @@ const lucide = (file: string) => read(import.meta.resolve(`lucide-static/${file}
 
 const { success, stdout, stderr } = await new Deno.Command(Deno.execPath(), {
   args: ["bundle", "--quiet", "--platform=browser", "--format=iife", "--minify"]
-    .concat(new URL("../src/viewer/main.ts", import.meta.url).pathname),
+    .concat(`${import.meta.dirname}/../src/viewer/main.ts`),
 }).output();
 if (!success) throw new Error(new TextDecoder().decode(stderr));
 

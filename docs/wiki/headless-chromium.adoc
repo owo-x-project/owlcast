@@ -13,3 +13,5 @@ Chrome 系のブラウザーは、Chrome DevTools Protocol（外から操作す�
 * NixOS の `brave` は起動用のスクリプトで、起動したプロセスを止めても本体が残る。`Browser.close` を送ると、本体が終わる
 * `Input.dispatchMouseEvent` の `mouseWheel` が、ページを開いた回によっては、何度送っても届かないことがある。96 回中 43 回起きた。届かないページでも、`addEventListener("wheel", () => {}, { passive: true })` を後から足すと届いた。画面のあるブラウザーで起きるかは確かめていない
 * 接続先は、`--remote-debugging-port=0` を付けて起動すると、標準エラーに `DevTools listening on ws://…` の形で出る
+* Linux では、一時フォルダ（`TMPDIR`）のパスが長いと、`Socket path too long` で起動に失敗し、`org.chromium.Chromium.` で始まるフォルダを残す。中に作るソケット（`org.chromium.Chromium.XXXXXX/SingletonSocket`）のパスが、107 バイトを超えるため。Chromium 159 で、62 バイトのフォルダでは起動し、63 バイトでは失敗した。起動するときに `TMPDIR=/tmp` を渡すと避けられる
+* macOS の Chromium は、97 から、このソケットのパスに 253 バイトまで使える{empty}footnote:[https://github.com/chromium/chromium/blob/main/chrome/browser/process_singleton_posix.cc[process_singleton_posix.cc]]。既定の一時フォルダ（`/var/folders/…/T/`。約 50 バイト）でも足りる。ソースを読んだだけで、macOS で動かして確かめてはいない
