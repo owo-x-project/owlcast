@@ -66,6 +66,14 @@ export const optionsOf = (guide: Pick<Guide, "options">): (string | null)[] =>
 export const figureKey = (figures: Guide["figures"], name: string, option: string | null) =>
   option !== null && Object.hasOwn(figures, `${name}.${option}`) ? `${name}.${option}` : name;
 
+/** 図の名前（案の名前を除いたもの）から、どれかの案で出す図の、ファイルの名前 */
+export const shownFigures = (guide: Pick<Guide, "figures" | "options">, names: string[]) =>
+  new Set(
+    names.flatMap((name) =>
+      optionsOf(guide).map((option) => figureKey(guide.figures, name, option))
+    ),
+  );
+
 /** 比較表とグラフは、箱と線の図の右に重ねて出せる */
 export const isBoard = (figure: Figure | undefined) => !!figure && figure.type !== "diagram";
 

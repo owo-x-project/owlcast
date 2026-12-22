@@ -272,7 +272,9 @@ function versions(guide: Known, base: string): Figure[] | undefined {
 }
 
 /** 図のノードと、spawn で使うアイコン */
-export function usedIcons({ figures, items, motions }: Guide): Set<string> {
+export function usedIcons(
+  { figures, items, motions }: Pick<Guide, "figures" | "items" | "motions">,
+): Set<string> {
   const written = Object.values(items).flatMap(({ scenes }) =>
     scenes.flatMap(({ lines }) => lines.flatMap(({ motion }) => motion))
   );
