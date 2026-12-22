@@ -1,9 +1,9 @@
 type: diagram
 extends: plan-base
-size: [1680, 600]
+size: [1680, 620]
 frames:
-  - {id: site, box: [320, 40, 960, 520], label: 注文サイト}
-  - {id: backstage, box: [660, 80, 600, 460], label: 裏の処理, in: site}
+  - {id: site, box: [320, 40, 960, 540], label: 注文サイト}
+  - {id: backstage, box: [660, 80, 600, 480], label: 裏の処理, in: site}
 nodes:
   - {id: queue, at: [680, 280], icon: inbox, label: 待ち行列, note: 順番にためる, in: backstage}
   - {id: worker, at: [1000, 280], icon: server, label: 注文処理, note: 1 件ずつ進める, in: backstage}
