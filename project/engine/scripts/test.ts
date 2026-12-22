@@ -1,6 +1,7 @@
-// テストのファイルを、CPU の数だけ並べて流す。環境変数を書き換えるテストがあるので、ファイルごとにプロセスを分ける。
+// tests/ の直下のテストを、CPU の数だけ並べて流す。環境変数を書き換えるテストがあるので、ファイルごとにプロセスを分ける。
 const files = [...Deno.readDirSync("tests")].map(({ name }) => name)
   .filter((name) => name.endsWith("_test.ts")).sort();
+if (!files.length) throw new Error("テストがありません");
 let failed = 0;
 async function run() {
   for (let name = files.shift(); name; name = files.shift()) {

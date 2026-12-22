@@ -7,9 +7,9 @@
 
 環境に入っているものは、イメージごとの一覧{empty}footnote:[https://github.com/actions/runner-images[actions/runner-images]]に載っている。
 
-* `ubuntu-latest`、`ubuntu-22.04`、`windows-latest`、`macos-latest`（arm64）、`macos-15-intel` には、Chrome がある
+* `ubuntu-latest`、`ubuntu-22.04`、`windows-latest`、`macos-latest`（arm64）、`macos-15`（arm64）、`macos-15-intel` には、Chrome がある
 * `ubuntu-22.04-arm`、`ubuntu-24.04-arm` には、Chrome がない
 * `windows-latest` の Chrome は、`prefers-reduced-motion: reduce`（動きを減らす設定）でページを開く。2026-12-22 に、動きのテストが失敗して分かった
 * CPU は、private のリポジトリでは Linux と Windows が 2 コアで、公開すると 4 コアになる{empty}footnote:[https://docs.github.com/en/actions/reference/runners/github-hosted-runners[GitHub-hosted runners]]
-* `macos-latest` は、混んでいるとマシンが割り当てられない。15 分待つと、手順を 1 つも動かさないまま `cancelled` になる。`gh run rerun <番号> --failed` で、そのジョブだけをやり直せる
+* `macos-latest`（実体は `macos-26`）は、混んでいるとマシンが割り当てられない。2026-12-23 は、同じ時刻に `macos-15` と `macos-15-intel` ならすぐに取れた。15 分待つと、手順を 1 つも動かさないまま `cancelled` になる。`gh run rerun <番号> --failed` で、そのジョブだけをやり直せる
 * Linux と macOS の arm64、Intel の macOS の環境は、private のリポジトリでも使える{empty}footnote:[https://docs.github.com/en/actions/reference/runners/github-hosted-runners[GitHub-hosted runners]]
