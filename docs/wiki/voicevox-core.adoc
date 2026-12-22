@@ -52,6 +52,7 @@ Docker で動かす VOICEVOX ENGINE（配布物は約 1.9 GB）を使わずに�
 * 試したのは Linux x64 だけ。macOS と Windows では試していない
 * Deno 2.9.9 の `Deno.dlopen` から呼び出せる。構造体の値渡しは `{ struct: [...] }` で書ける
 * 初期化の設定は `{ struct: ['i32', 'u16'] }` で渡す。試したのは、1 つ目が 1（CPU を使う）、2 つ目が 0（スレッドの数を任せる）
+* CORE 0.17.1 では、`voicevox_json_free` と `voicevox_wav_free` が非推奨になっている。`voicevox_string_free` と `voicevox_bytes_free` を使う
 * 合成した結果は WAV で返る。先頭の 44 バイトを除くと、24 kHz、16 ビット、モノラルの音声になる
 * `deno compile` で単体の実行ファイルにしても呼び出せる。Linux x64 で約 114 MB、gzip で約 42 MB になる。付けた引数は `--no-check --allow-ffi --allow-read --allow-write --node-modules-dir=manual`
 * CPU が 32 スレッドのマシンで、準備に約 1.3 秒、10 秒分の声の合成に約 3 秒かかった
