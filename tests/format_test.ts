@@ -294,6 +294,42 @@ Deno.test("図の変わらない文を続けられる数は、検査と同じ", 
   }
 });
 
+Deno.test("画面に入る表の行と棒の数は、検査と同じ", () => {
+  const table = (length: number) =>
+    "type: table\ntitle: 表\ncolumns: [{id: a, label: 案}, {id: b, label: 案}]\nrows:\n" +
+    Array.from({ length }, (_, i) => `  - {id: r${i}, label: 行, cells: [はい, いいえ]}\n`).join(
+      "",
+    );
+  const bars = (length: number) =>
+    "type: chart\ntitle: 棒\nform: bar\nunit: 件\nitems:\n" +
+    Array.from({ length }, (_, i) => `  - {id: r${i}, label: 棒, values: [1]}\n`).join("");
+  const line: Record<string, string> = {
+    単独: "{metan: 受けるわ。, motion: [{show: board}]}",
+    "単独で、メモも出す場面": "{metan: 受けるわ。, motion: [{show: board}, {note: {title: メモ}}]}",
+    箱と線の図に重ねる: "{metan: 受けるわ。, motion: [{show: board}]}",
+  };
+  const rows = tableUnder(FORMAT, "表とグラフの大きさ");
+  assert.deepEqual(rows.map(([how]) => how), Object.keys(line));
+  for (const [how, ...most] of rows) {
+    for (const [i, make] of [table, bars].entries()) {
+      const count = (length: number) =>
+        problemsOf([
+          ...withLines([line[how]]).map(({ file, yaml }) => ({
+            file,
+            yaml: file.endsWith("extra.yaml") && how.startsWith("単独")
+              ? yaml.replace("figure: overview", "figure: board").replace(
+                "{show: board}",
+                "{highlight: r0}",
+              )
+              : yaml,
+          })),
+          { file: `${root}/figures/board.yaml`, yaml: make(length) },
+        ], EXAMPLE).filter(({ message }) => message.startsWith("画面に入りきりません")).length;
+      assert.deepEqual([count(Number(most[i])), count(Number(most[i]) + 1)], [0, 1], how);
+    }
+  }
+});
+
 // ---- 図の置き方
 
 Deno.test("図の良い例は、見本の図と同じ", () => {
