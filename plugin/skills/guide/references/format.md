@@ -560,7 +560,7 @@ overseas:
 API: エーピーアイ
 ```
 
-`icons/` の画像は、`.svg`、`.png`、`.jpg`、`.webp` を使う（`.jpeg` は読まれない）。拡張子を除いた名前を `icon` に書く。同梱の Lucide と同じ名前なら、こちらを使う。
+`icons/` の画像は、`.svg`、`.png`、`.jpg`（`.jpeg`）、`.webp` を使う。拡張子を除いた名前を `icon` に書く。同梱の Lucide と同じ名前なら、こちらを使う。
 
 ## `check` が見つけること
 

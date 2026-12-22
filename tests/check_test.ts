@@ -349,6 +349,12 @@ Deno.test("図の姿が同じまま 3 文続くと、3 文目の問題になる"
   assert.deepEqual(check(scene(["sequence: [{wait: 7}, {focus: [a]}]"], [], [])), []);
 });
 
+// owldex-test: guide.compare-options
+Deno.test("どの案でも同じ「3 文続けて」は、案の名前を付けずに 1 度だけ出す", () => {
+  const files = { "demo/guide.yaml": OPTIONS, ...scene(["focus: [a]"], [], []) };
+  expectOne(check(files), /item\.yaml:10: .*3 文続けて話しています$/);
+});
+
 Deno.test("メモだけが替わって図が変わらないと、4 文目の問題になる", () => {
   const note = (n: number) => [`note: {title: 題 ${n}}`];
   assert.deepEqual(check(scene(["focus: [a]"], note(1), note(2))), []);
@@ -395,6 +401,18 @@ Deno.test("図が替わると、途中の印も消えるので問題になる", 
     check({ ...other, ...scene(["flow: [a-b, b-c]"], ["show: other"]) }, 1),
     /item\.yaml:8: .*flow/,
   );
+});
+
+Deno.test("画面の部品の輪は、図が替わっても続く。図のマークの輪は、途中で切れる", () => {
+  const files = (id: string) => ({
+    "demo/figures/other.yaml": MAP,
+    "demo/risks.yaml": "late:\n  title: 遅れ\n  text: 遅れる\n  at: [map.a]\n",
+    ...scene([`pulse: ${id}`], ["show: other"]),
+  });
+  for (const part of ["premises", "options", "open-items"]) {
+    assert.deepEqual(check(files(part), 1), [], part);
+  }
+  expectOne(check(files("late"), 1), /item\.yaml:8: pulse が途中で切れます/);
 });
 
 // owldex-test: guide.compare-options
