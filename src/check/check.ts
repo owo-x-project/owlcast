@@ -3,9 +3,9 @@
 // owldex-impl: check.fast
 import { problemAt } from "../model/parse.ts";
 import type { Guide, Line, Motion, Problem } from "../model/types.ts";
-import { inside } from "../timeline/events.ts";
+import { inside, listedItems } from "../timeline/events.ts";
 import { textWidth } from "../timeline/geometry.ts";
-import { listedItems, spokenText } from "../voice/clips.ts";
+import { spokenText } from "../voice/clips.ts";
 import { boardProblems } from "./board.ts";
 import { mismatch } from "./evidence.ts";
 import { figureProblems } from "./figure.ts";
