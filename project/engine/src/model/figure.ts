@@ -28,7 +28,7 @@ type Known = {
 
 const MAX_SERIES = 3;
 /** 赤は、止まった姿に使う */
-export const FRAME_COLORS = ["black", "gray", "teal", "purple", "blue", "green", "orange"];
+const FRAME_COLORS = ["black", "gray", "teal", "purple", "blue", "green", "orange"];
 
 export const figure = (known: Known): Parse<Figure> => (node, source) => {
   const type = isMap(node) ? node.get("type") : undefined;

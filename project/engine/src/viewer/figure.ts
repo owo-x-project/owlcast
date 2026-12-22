@@ -21,7 +21,7 @@ const PAD = 16;
 const NOTE_ROW = 72; // メモの高さ 64 と、間の 8
 const MAX_ZOOM = 1.4;
 const SPOKEN_MARGIN = 20; // 札の縁に付く、マーク、数、増えた部品が入る幅
-export const BOARD_WIDTH = 0.45;
+const BOARD_WIDTH = 0.45;
 /** カードの幅 440 と、右の 16 */
 export const CARD_SPACE = 456;
 
