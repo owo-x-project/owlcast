@@ -344,6 +344,13 @@ Deno.test("ノードに収まる文字の数は、検査と同じ", () => {
   }
 });
 
+Deno.test("DESIGN.md のアイコンの名前は、すべて同梱のアイコンにある", () => {
+  const names = tableUnder(Deno.readTextFileSync("DESIGN.md"), "アイコン")
+    .flatMap(([, icons]) => codes(icons));
+  assert.ok(names.length > 15);
+  assert.deepEqual(names.filter((name) => !Object.hasOwn(assets.icons, name)), []);
+});
+
 Deno.test("アイコンの表の名前は、すべて同梱のアイコンにある", () => {
   const names = tableUnder(FIGURES, "アイコンの選び方").flatMap(([, icons]) => codes(icons));
   assert.ok(names.length > 20);
