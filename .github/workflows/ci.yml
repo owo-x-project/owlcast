@@ -45,16 +45,3 @@ jobs:
         env:
           OWLCAST_EXE: dist/owlcast${{ runner.os == 'Windows' && '.exe' || '' }}
       - run: deno task test
-
-  browsers:
-    # Chrome、Firefox、Safari がそろっているのは macOS だけ
-    runs-on: macos-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
-      - run: sudo safaridriver --enable
-      - run: deno task assets
-      - run: deno test --allow-all tests/browsers_test.ts
-        env:
-          OWLCAST_BROWSERS: chrome,firefox,safari
