@@ -10,6 +10,7 @@ import { boardProblems } from "./board.ts";
 import { mismatch } from "./evidence.ts";
 import { figureProblems } from "./figure.ts";
 import { motionProblems } from "./motion.ts";
+import { lateNames } from "./names.ts";
 
 // 幅 1280 の画面での大きさ。文字の数は全角で数える
 /** 字幕の 1 行は 35 文字。文節で折り返す分の余裕を引く */
@@ -43,6 +44,7 @@ export function checkReadable(guide: Guide, ...lengths: Seconds[]): Problem[] {
     ...inside(motions).flatMap(noteProblems),
     ...Object.values(guide.figures).flatMap((f) => f.type === "diagram" ? figureProblems(f) : []),
     ...boardProblems(guide, scenes, lengths[0]),
+    ...lateNames(guide, scenes, lengths),
     ...lengths.flatMap((seconds) => motionProblems(guide, scenes, seconds)),
   ];
   // 受け継いだ図、案、文の長さを替えても同じ問題は、秒の数が違っても 1 度だけ出す

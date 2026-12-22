@@ -6,12 +6,10 @@ import assert from "node:assert/strict";
 import { checkGuide, checkReadable } from "../src/check/check.ts";
 import { mismatch } from "../src/check/evidence.ts";
 import { estimateSeconds, PACES } from "../src/check/estimate.ts";
-import type { Line } from "../src/model/types.ts";
+import type { Guide, Line } from "../src/model/types.ts";
 import { inside } from "../src/timeline/events.ts";
 import { spokenLines, spokenText } from "../src/voice/clips.ts";
-import { fetchVoicevox, voicevoxReady } from "../src/voice/fetch.ts";
-import { openSynthesizer } from "../src/voice/synthesizer.ts";
-import { SAMPLE_RATE } from "../src/voice/webm.ts";
+import { voicevoxReady } from "../src/voice/fetch.ts";
 import { loadFiles, orderRenewal, orderSystem, script, small } from "./guides.ts";
 
 const MAP = small("figures/map.yaml");
@@ -36,6 +34,26 @@ const map = (change: (text: string) => string) => {
   return { "demo/figures/map.yaml": changed };
 };
 const scene = (...lines: string[][]) => ({ "demo/scripts/item.yaml": script(...lines) });
+
+const WORKERS = 4;
+/** 実際に声を作って、長さを測る。手分けした方が、1 つですべてのコアを使うより速い */
+async function spokenSeconds(guide: Guide, lines: Line[]): Promise<number[]> {
+  const parts = await Promise.all(Array.from({ length: WORKERS }, (_, number) => {
+    const { promise, resolve, reject } = Promise.withResolvers<number[]>();
+    const worker = new Worker(import.meta.resolve("./synthesizer_worker.ts"), { type: "module" });
+    worker.onmessage = ({ data }) => resolve(data);
+    worker.onerror = (event) => {
+      event.preventDefault();
+      reject(new Error(event.message));
+    };
+    worker.postMessage(
+      lines.filter((_, i) => i % WORKERS === number)
+        .map((line) => [spokenText(guide, line), line.speaker]),
+    );
+    return promise.finally(() => worker.terminate());
+  }));
+  return lines.map((_, i) => parts[i % WORKERS][Math.floor(i / WORKERS)]);
+}
 
 Deno.test("正しい解説では、問題が 0 件になる", () => {
   assert.deepEqual(check({}), []);
@@ -66,11 +84,9 @@ Deno.test({
   ignore: !voicevoxReady(),
   fn: async () => {
     const guide = orderRenewal();
-    const synthesizer = openSynthesizer(await fetchVoicevox(false));
-    const seconds = (line: Line) =>
-      synthesizer.speak(spokenText(guide, line), line.speaker).length / SAMPLE_RATE;
-    const known = new Map(spokenLines(guide).map((line) => [line, seconds(line)]));
-    synthesizer.close();
+    const lines = spokenLines(guide);
+    const seconds = await spokenSeconds(guide, lines);
+    const known = new Map(lines.map((line, i) => [line, seconds[i]]));
     assert.deepEqual(checkGuide(guide, (line) => known.get(line)!), []);
   },
 });
@@ -80,7 +96,6 @@ Deno.test({
   ignore: !voicevoxReady(),
   fn: async () => {
     const guide = orderSystem();
-    const synthesizer = openSynthesizer(await fetchVoicevox(false));
     const texts = [
       "はい。",
       "全然違うわ。",
@@ -89,18 +104,19 @@ Deno.test({
       "ぜんぶ 1 つにまとめたら、だめなのだ？",
       "1 件ずつ送る。",
       "Google Cloud Storage に置く。",
+      "注文 API を呼ぶ。",
       "月に 10 万円の見込みで、まとめたときより 4 万円増えるわ。",
       "データベースとサーバーとネットワークをまとめて見られるダッシュボードよ。",
     ];
-    for (const text of texts) {
-      for (const speaker of ["metan", "zundamon"] as const) {
-        const line = { speaker, text, motion: [] };
-        const ratio = estimateSeconds(guide, line) /
-          (synthesizer.speak(spokenText(guide, line), speaker).length / SAMPLE_RATE);
-        assert.ok(ratio >= 1 / PACES.at(-1)! && ratio <= 1, `${speaker} ${text} ${ratio}`);
-      }
+    const lines = texts.flatMap((text) =>
+      (["metan", "zundamon"] as const).map((speaker): Line => ({ speaker, text, motion: [] }))
+    );
+    const seconds = await spokenSeconds(guide, lines);
+    for (const [i, line] of lines.entries()) {
+      const ratio = estimateSeconds(guide, line) / seconds[i];
+      const message = `${line.speaker} ${line.text} ${ratio}`;
+      assert.ok(ratio >= 1 / PACES.at(-1)! && ratio <= 1, message);
     }
-    synthesizer.close();
   },
 });
 
@@ -553,6 +569,35 @@ Deno.test("名前を付けた動きは、どこで使っても変わらないと
   );
   const cut = check({ ...named, ...scene(["run: x"], ["run: x", "spotlight: [a]"]) }, 0.5);
   expectOne(cut, /motions\.yaml:3: flow が途中で切れます.*場面：one/);
+});
+
+Deno.test("声の長さによって、動きが指す名前の一部だけが見つからないときも、問題になる", () => {
+  // 2 文目は、1 文が 3 秒なら図が替わる前に、6 秒なら替わった後に始まる
+  const files = (focus: string) => ({
+    "demo/figures/other.yaml": MAP.replaceAll("id: c,", "id: z,").replace("to: c", "to: z"),
+    ...scene(["sequence: [{wait: 5}, {show: other}]"], [`focus: ${focus}`]),
+  });
+  const found = (focus: string, ...lengths: number[]) => {
+    const { guide, problems, local } = loadFiles(files(focus));
+    assert.deepEqual(problems, []);
+    return checkGuide(guide!, ...lengths.map((length) => () => length)).map(local)
+      .map((p) => `${p.file}:${p.line}: ${p.message}`);
+  };
+  assert.deepEqual(found("[a, c]", 3), []);
+  // 声があって長さが決まっていれば、その長さで見つからない名前になる
+  expectOne(found("[a, c]", 6), /item\.yaml:11: 今の図にノードが見つかりません：c$/);
+  expectOne(
+    found("[a, c]", 3, 6),
+    /item\.yaml:11: 声の長さによっては、今の図にノードが見つかりません：c$/,
+  );
+  // 1 つも見つからないときも、「図の姿が変わりません」とは重ねて言わない
+  expectOne(found("[c]", 3, 6), /item\.yaml:11: 声の長さによっては、.*：c$/);
+});
+
+Deno.test("読み込みで見つからない名前は、検査で重ねて問題にしない", () => {
+  const { readable, problems, local } = loadFiles(scene(["focus: [q]"]));
+  assert.deepEqual(problems.map(({ line }) => line), [8]);
+  assert.deepEqual(checkReadable(readable, () => 3).map(local), []);
 });
 
 // ---- 表とグラフ
