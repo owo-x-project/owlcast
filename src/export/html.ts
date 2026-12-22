@@ -15,6 +15,7 @@ const CREDITS: Record<Speaker, string> = {
   zundamon: "VOICEVOX:ずんだもん",
 };
 
+const RATES = ["0.25", "0.5", "0.75", "1.0", "1.25", "1.5", "1.75", "2.0"];
 export const UI_ICONS = [
   ...["play", "pause", "ban", "key-round", "box"],
   // 目次と操作
@@ -86,7 +87,12 @@ ${assets.notices}
 <button id="play"></button>
 <button id="next" aria-label="次の場面"></button>
 <div id="ticks" role="group" aria-label="場面"></div>
-<label id="speed">速さ<input id="rate" type="range" min="0.25" max="2" step="0.05" value="1"><output id="rate-text">1.00×</output></label>
+<label id="speed">速さ<select id="rate" autocomplete="off">${
+    RATES.map((rate) =>
+      `<option value="${rate}"${rate === "1.0" ? " selected" : ""}>${rate}×</option>`
+    )
+      .join("")
+  }</select></label>
 <div id="credits">${credits.map((speaker) => CREDITS[speaker]).join("<br>")}</div>
 </div>
 ${audio.join("\n")}

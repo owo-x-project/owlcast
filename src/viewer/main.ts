@@ -20,7 +20,7 @@ const figure = find("figure");
 const notes = find("notes");
 const bar = find("bar");
 const play = button("play");
-const rate = find<HTMLInputElement>("rate");
+const rate = find<HTMLSelectElement>("rate");
 const BASIS: Record<string, string> = { decision: "決め事", estimate: "見込み" };
 
 const clock = new Clock(() => performance.now() / 1000);
@@ -323,12 +323,9 @@ button("all").onclick = () => {
   all = !all;
   draw();
 };
-rate.oninput = () => {
-  clock.rate = rate.valueAsNumber;
-  find("rate-text").textContent = `${clock.rate.toFixed(2)}×`;
+rate.onchange = () => {
+  clock.rate = Number(rate.value);
 };
-// マウスで動かした後の矢印が、速さでなく場面に効くようにする
-rate.onpointerup = () => rate.blur();
 
 const on = (event: Event, selector: string) =>
   event.target instanceof Element && !!event.target.closest(selector);
@@ -341,10 +338,10 @@ addEventListener("keydown", (event) => {
   if (event.key === " ") {
     // ボタンの上では、そのボタンを押すキーとして働く
     if (on(event, "button, [role=button], a")) return;
-    event.preventDefault(); // 画面を送らない
+    event.preventDefault(); // 画面を送らず、速さの一覧も開かない
     if (!event.repeat) toggle();
   } else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-    if (on(event, "input")) return; // 速さのつまみを動かすキー
+    event.preventDefault(); // 速さの上でも、速さは変えない
     go(playback.current + (event.key === "ArrowLeft" ? -1 : 1));
   } else if (event.key === "Escape" && !cards.close()) {
     all = false;

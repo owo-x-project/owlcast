@@ -1,12 +1,14 @@
 /* 値は DESIGN.md に従う */
 :root {
   --ground: #f1f4f9;
+  --drift-blue: #bcd0f5;
+  --drift-violet: #c9c9f3;
   --panel: #fff;
   --sunk: #f5f7fb;
   --ink: #1b2540;
   --sub: #56617a;
   --rule: #d9dfea;
-  --rule-strong: #8792a8;
+  --rule-strong: #6f7c97;
   --now: #2a4b9b;
   --now-tint: #e3eaf8;
   --now-ink: #1d3a80;
@@ -45,6 +47,56 @@ body {
   outline: 3px solid var(--now);
   outline-offset: 2px;
 }
+/* owldex-impl: viewer.living-background */
+/* 背景。重なる 2 枚を、別の長さでゆっくり動かす */
+body::before,
+body::after {
+  content: "";
+  position: fixed;
+  z-index: -1;
+  inset: -40%;
+}
+body::before {
+  background:
+    radial-gradient(closest-side, var(--drift-blue), transparent) 20% 30% / 45% 60% no-repeat,
+    radial-gradient(closest-side, var(--drift-blue), transparent) 85% 75% / 45% 60% no-repeat;
+  animation: drift-a 24s ease-in-out infinite;
+}
+body::after {
+  background:
+    radial-gradient(closest-side, var(--drift-violet), transparent) 75% 25% / 45% 60% no-repeat,
+    radial-gradient(closest-side, var(--drift-violet), transparent) 25% 80% / 40% 55% no-repeat;
+  animation: drift-b 36s ease-in-out infinite;
+}
+@keyframes drift-a {
+  0%,
+  100% {
+    transform: none;
+  }
+  33% {
+    transform: translate(14%, 8%);
+  }
+  66% {
+    transform: translate(4%, -12%);
+  }
+}
+@keyframes drift-b {
+  0%,
+  100% {
+    transform: none;
+  }
+  33% {
+    transform: translate(-12%, 10%);
+  }
+  66% {
+    transform: translate(8%, 12%);
+  }
+}
+/* 画像は、いつ撮っても同じ姿にする */
+.shot::before,
+.shot::after {
+  animation: none;
+}
 .icon {
   width: 20px;
   height: 20px;
@@ -57,7 +109,7 @@ body {
 
 #figure {
   position: relative;
-  background: var(--panel);
+  background: rgb(255 255 255 / 0.4);
   border-radius: 12px;
   overflow: hidden;
 }
@@ -246,6 +298,10 @@ body {
   fill: var(--now-ink);
 }
 @media (prefers-reduced-motion: reduce) {
+  body::before,
+  body::after {
+    animation: none;
+  }
   .card,
   .board,
   .note {
@@ -284,7 +340,7 @@ body {
   stroke-width: 4;
 }
 .line-label {
-  fill: var(--sub);
+  fill: var(--ink);
   font-size: 16px;
 }
 #arrow path {
@@ -889,7 +945,8 @@ body {
   display: block;
   height: 8px;
   border-radius: 4px;
-  background: linear-gradient(var(--now) 0 0) 0 / calc(var(--done) * 100%) no-repeat var(--rule);
+  background: linear-gradient(var(--now) 0 0) 0 / calc(var(--done) * 100%) no-repeat var(--panel);
+  box-shadow: inset 0 0 0 1px var(--rule-strong);
 }
 #speed {
   display: flex;
@@ -898,19 +955,24 @@ body {
   font-weight: 700;
 }
 #rate {
-  width: 112px;
   height: 36px;
   margin: 0;
-  accent-color: var(--now);
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--panel);
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: inherit;
   cursor: pointer;
 }
-#rate-text {
-  width: 44px;
-  text-align: right;
+#rate:hover {
+  background: var(--now-tint);
+  color: var(--now-ink);
 }
 #credits {
   margin-left: 8px;
-  color: var(--sub);
+  color: var(--reason);
   font-size: 12px;
   line-height: 16px;
 }

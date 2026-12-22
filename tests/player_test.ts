@@ -131,17 +131,76 @@ pageTest("マウスで押した後のスペースは、再生と停止になる"
   assert.equal(await current(page), before);
 });
 
-pageTest("速さのつまみの上では、矢印は速さだけを変え、場面を移さない", renewal, async (page) => {
-  await page.run("document.querySelector('#rate').focus()");
-  await page.key("ArrowRight");
-  assert.equal(await page.run("document.querySelector('#rate-text').textContent"), "1.05×");
-  assert.equal(await page.run("owlcast.clock.rate"), 1.05);
-  assert.match(await current(page), /2 つの案の違い/);
-  // マウスで動かした後の矢印は、場面を移す
-  await page.click("#rate");
-  const rate = await page.run("owlcast.clock.rate");
-  await page.key("ArrowLeft");
-  assert.equal(await page.run("owlcast.clock.rate"), rate);
+// owldex-test: viewer.speed
+pageTest(
+  "速さは 8 つから選び、選んだ後のスペースと左右の矢印は再生と場面に効く",
+  renewal,
+  async (page) => {
+    const rate = () => page.run<number>("owlcast.clock.rate");
+    const shown = () =>
+      page.run<string>("document.querySelector('#rate').selectedOptions[0].textContent");
+    assert.deepEqual(
+      await page.run("[...document.querySelector('#rate').options].map((o) => o.textContent)"),
+      ["0.25×", "0.5×", "0.75×", "1.0×", "1.25×", "1.5×", "1.75×", "2.0×"],
+    );
+    assert.deepEqual([await rate(), await shown()], [1, "1.0×"]);
+
+    await page.run("document.querySelector('#rate').focus()");
+    await page.key("ArrowDown");
+    assert.deepEqual([await rate(), await shown()], [1.25, "1.25×"]);
+    await page.key(" ");
+    assert.equal(await playing(page), true);
+    await page.key(" ");
+    assert.equal(await playing(page), false);
+    const before = await current(page);
+    const scene = () =>
+      page.run<number>(
+        "[...document.querySelectorAll('#ticks button')].findIndex((t) => t.ariaCurrent === 'step')",
+      );
+    const from = await scene();
+    await page.key("ArrowRight");
+    assert.notDeepEqual([await current(page), await scene()], [before, from]);
+    assert.equal(await rate(), 1.25);
+  },
+);
+
+/** 背景の動き。[秒, 動かす値, くり返し, 始めと終わりが同じか] */
+const drifts = (page: Page) =>
+  page.run<[number, string[], boolean, boolean][]>(`document.getAnimations()
+    .filter(({ effect }) => effect.target === document.body && effect.pseudoElement)
+    .map(({ effect }) => {
+      const frames = effect.getKeyframes().map(
+        ({ offset, computedOffset, easing, composite, ...values }) => values);
+      const { duration, iterations } = effect.getTiming();
+      return [
+        duration / 1000,
+        [...new Set(frames.flatMap(Object.keys))],
+        iterations === Infinity,
+        JSON.stringify(frames[0]) === JSON.stringify(frames.at(-1)),
+      ];
+    })`);
+
+// owldex-test: viewer.living-background
+pageTest("背景は、位置だけをゆっくり動かし、継ぎ目なくくり返す", renewal, async (page) => {
+  const found = await drifts(page);
+  assert.ok(found.length);
+  for (const [seconds, moved, endless, seamless] of found) {
+    assert.ok(seconds >= 20 && seconds <= 40, `${seconds} 秒`);
+    assert.deepEqual(moved, ["transform"]);
+    assert.ok(endless && seamless);
+  }
+});
+
+// owldex-test: viewer.living-background
+pageTest("動きを減らす設定と、画像にするときは、背景を止める", renewal, async (page) => {
+  await page.call("Emulation.setEmulatedMedia", {
+    features: [{ name: "prefers-reduced-motion", value: "reduce" }],
+  });
+  assert.deepEqual(await drifts(page), []);
+  await page.call("Emulation.setEmulatedMedia", { features: [] });
+  assert.ok((await drifts(page)).length);
+  await page.run("owlcast.show(0, 0, null)");
+  assert.deepEqual(await drifts(page), []);
 });
 
 // owldex-test: viewer.options

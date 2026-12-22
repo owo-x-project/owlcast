@@ -26,7 +26,7 @@
 本編の最後の場面か、深掘りの項目の最後の場面を終えると止まる。
 もう一度再生すると、本編の始めか、その項目の始めから流す。
 
-満たす要件: xref:requirements.adoc#viewer.main-and-deep-dives[本編は通しで流れ、深掘りは目次から選んで見られる]、xref:requirements.adoc#viewer.speed[再生速度を 0.25〜2.0 倍の間で、0.05 倍刻みで変えられる]、xref:requirements.adoc#viewer.current-spot[話している所が、いつも図の上で分かる]
+満たす要件: xref:requirements.adoc#viewer.main-and-deep-dives[本編は通しで流れ、深掘りは目次から選んで見られる]、xref:requirements.adoc#viewer.speed[再生速度を 0.25〜2.0 倍の、0.25 倍刻みの 8 つから選べる]、xref:requirements.adoc#viewer.current-spot[話している所が、いつも図の上で分かる]
 
 [#chosen-option]
 == 見る人が選んだ案を解説ごとに覚え、場面の始めに当て直す
@@ -56,6 +56,7 @@
 * 比較表、グラフ、カードを重ねている間は、残った幅に合わせて図を映し直し、話している所を隠さない
 * まとめてエクスポートしたときは、目次の上の段に解説の名前を並べ、選んだ解説の目次を下に出す
 * キーは、スペースで再生と停止、左右の矢印で場面の移動、Esc でカードを閉じる操作とする。フォーカスのあるボタンでのスペースは、そのボタンを押す操作とする
+* 速さにフォーカスがあるときは、上下の矢印で選ぶ。スペースと左右の矢印は、速さを選んだ直後でも再生と場面の移動に効くよう、ほかの所と同じ操作のままにする
 * カードを開いたまま再生や場面の移動を選ぶと、カードを閉じてから行う
 
 満たす要件: xref:requirements.adoc#viewer.self-evident[操作の説明の文を書かなくても使い方が分かる]、xref:requirements.adoc#viewer.annotations[用語、質問、根拠、理由、リスク、未決事項を、見ている場面から離れずに開ける]
@@ -77,6 +78,7 @@
 
 * xref:requirements.adoc#viewer.subtitle[字幕には話している 1 文だけを出し、話す人は色だけで示す]
 * xref:requirements.adoc#viewer.reduced-motion[パソコンで動きを減らす設定にしている人には、図を動かさずに同じことを伝える]
+* xref:requirements.adoc#viewer.living-background[背景の色がゆっくり動き、止めている間も画面がさみしくならない]
 * xref:requirements.adoc#viewer.open-items[決まっていないことの一覧を出し、図の場所へ移れる]
 * xref:requirements.adoc#viewer.premises[目的と前提をいつでも開ける]
 * xref:requirements.adoc#viewer.boards[比較表とグラフを、図と並べて見られる]
