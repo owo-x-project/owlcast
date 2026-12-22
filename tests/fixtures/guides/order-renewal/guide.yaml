@@ -1,0 +1,16 @@
+title: 注文システムを作り直す計画
+kind: planning
+audience: 作り直す案を選ぶ人
+goal: 2 つの案の違いを知り、どちらにするかを決められる
+withhold: 取引先の名前と、契約の金額
+as-of: 2026-12-22
+premises:
+  - 国内の注文だけを扱う
+  - 費用は、月に 1 万件の注文があるときの見込み
+options:
+  - {id: small, name: まとめて置く}
+  - {id: large, name: 分けて置く}
+main: [two-plans, release]
+deep-dives:
+  - group: 止まるとき
+    items: [outage]

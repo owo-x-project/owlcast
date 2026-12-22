@@ -1,0 +1,7 @@
+split-worker:
+  title: 注文処理を受付から分ける
+  criteria: 受付が混んでも、注文を取りこぼさないこと
+  rejected:
+    - {name: 受付の台数だけを増やす, why: 決済会社の返事を待つ時間は短くならない}
+  evidence: [queue-order]
+  at: [plan.worker]

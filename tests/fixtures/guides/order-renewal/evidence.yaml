@@ -1,0 +1,24 @@
+order-count:
+  title: 混む時間の注文の数
+  source: observation
+  supports: current
+  checked: 2026-12-22
+  place: 社内の計測の記録
+cost-sheet:
+  title: 費用の計算の前提
+  source: calculation
+  supports: estimate
+  checked: 2026-12-22
+  place: 見積もりの表
+renewal-request:
+  title: 作り直しの要件
+  source: agreement
+  supports: requirement
+  checked: 2026-12-22
+  place: 要件の資料
+queue-order:
+  title: 待ち行列の順序の保証
+  source: official
+  supports: technology
+  checked: 2026-12-22
+  url: https://example.com/queue

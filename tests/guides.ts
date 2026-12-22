@@ -22,11 +22,14 @@ export function loadChanged(changes: Record<string, (old: string) => string>) {
   }
 }
 
-export function orderSystem(): Guide {
-  const { guide, problems } = loadGuide(GUIDES, "order-system");
+function fixture(name: string): Guide {
+  const { guide, problems } = loadGuide(GUIDES, name);
   if (!guide) throw new Error(JSON.stringify(problems));
   return guide;
 }
+export const orderSystem = () => fixture("order-system");
+/** 案を見比べる計画。図の種類と動きの部品を、すべて使う */
+export const orderRenewal = () => fixture("order-renewal");
 
 /** 問題のない、いちばん小さい解説。files で、足すか置き換える（解説の置き場は demo/、共有は shared/）。 */
 const SMALL: Record<string, string> = {

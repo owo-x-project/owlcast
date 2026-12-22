@@ -79,7 +79,8 @@ export async function openBrowser(file: string, html: string): Promise<Browser> 
   const quit = async () => {
     // ファイルが起動用のスクリプトだと、それを止めても本体が残る。つながっていれば、本体に閉じさせる
     const closed = send?.("Browser.close").then(() => Promise.all([process.status, stderr]));
-    await Promise.race([closed, delay(closed ? CLOSE_SECONDS * 1000 : 0)]).catch(() => {});
+    const limit = delay(closed ? CLOSE_SECONDS * 1000 : 0, null, { ref: false });
+    await Promise.race([closed, limit]).catch(() => {});
     try {
       process.kill();
     } catch { /* もう終わっている */ }

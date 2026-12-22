@@ -1,0 +1,8 @@
+double-order:
+  title: 同じ注文を 2 回処理することがある
+  text: 処理の途中で止まると、同じ注文がもう一度渡される
+  at: [plan.worker]
+reception-down:
+  title: 受付が止まると、注文を受けられない
+  text: 受付は 1 台だけなので、代わりに受けるものがない
+  at: [plan.reception]

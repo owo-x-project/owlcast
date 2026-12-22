@@ -6,10 +6,13 @@ import assert from "node:assert/strict";
 import { checkGuide, checkReadable } from "../src/check/check.ts";
 import { mismatch } from "../src/check/evidence.ts";
 import { estimateSeconds } from "../src/check/estimate.ts";
+import type { Line } from "../src/model/types.ts";
+import { inside } from "../src/timeline/events.ts";
+import { spokenLines, spokenText } from "../src/voice/clips.ts";
 import { fetchVoicevox, voicevoxReady } from "../src/voice/fetch.ts";
 import { openSynthesizer } from "../src/voice/synthesizer.ts";
 import { SAMPLE_RATE } from "../src/voice/webm.ts";
-import { loadFiles, orderSystem, script, small } from "./guides.ts";
+import { loadFiles, orderRenewal, orderSystem, script, small } from "./guides.ts";
 
 const MAP = small("figures/map.yaml");
 const GUIDE = small("guide.yaml");
@@ -36,8 +39,39 @@ const scene = (...lines: string[][]) => ({ "demo/scripts/item.yaml": script(...l
 
 Deno.test("正しい解説では、問題が 0 件になる", () => {
   assert.deepEqual(check({}), []);
-  const guide = orderSystem();
-  assert.deepEqual(checkGuide(guide, (line) => estimateSeconds(guide, line)), []);
+  for (const guide of [orderSystem(), orderRenewal()]) {
+    assert.deepEqual(checkGuide(guide, (line) => estimateSeconds(guide, line)), []);
+  }
+});
+
+Deno.test("見本の解説は、図の種類と動きの部品を、すべて使う", () => {
+  const guide = orderRenewal();
+  const kinds = Object.values(guide.figures).map((f) => f.type === "chart" ? f.form : f.type);
+  assert.deepEqual([...new Set(kinds)].sort(), ["bar", "diagram", "line", "stacked", "table"]);
+  const scenes = Object.values(guide.items).flatMap(({ scenes }) => scenes);
+  const motions = inside([
+    ...scenes.flatMap(({ lines }) => lines.flatMap(({ motion }) => motion)),
+    ...Object.values(guide.motions).flat(),
+  ]);
+  const used = new Set(motions.map((motion) => Object.keys(motion)[0]));
+  // 正本の表に載っている部品と、まとめるもの
+  const parts = ("focus spotlight highlight flow stop start spawn remove count note stamp option " +
+    "show pulse wait clear run sequence together").split(" ");
+  assert.deepEqual([...used].sort(), parts.sort());
+});
+
+Deno.test({
+  name: "声を作る前に 0 件だった解説は、声を作った後の長さでも 0 件になる",
+  ignore: !voicevoxReady(),
+  fn: async () => {
+    const guide = orderRenewal();
+    const synthesizer = openSynthesizer(await fetchVoicevox(false));
+    const seconds = (line: Line) =>
+      synthesizer.speak(spokenText(guide, line), line.speaker).length / SAMPLE_RATE;
+    const known = new Map(spokenLines(guide).map((line) => [line, seconds(line)]));
+    synthesizer.close();
+    assert.deepEqual(checkGuide(guide, (line) => known.get(line)!), []);
+  },
 });
 
 Deno.test({

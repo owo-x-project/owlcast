@@ -1,0 +1,17 @@
+type: diagram
+size: [1320, 480]
+node-width: 200
+lanes:
+  - {id: developer, label: 作る人}
+  - {id: checker, label: 確かめる人}
+  - {id: operator, label: 動かす人}
+nodes:
+  - {id: build, at: [200, 40], label: 作る, in: developer}
+  - {id: test, at: [480, 200], label: 試す, in: checker}
+  - {id: switch, at: [760, 360], label: 1 割だけ替える, in: operator}
+  - {id: finish, at: [1040, 360], label: すべて替える, in: operator}
+lines:
+  - {id: build-test, from: build, to: test, via: [[440, 80], [440, 240]]}
+  - {id: test-build, from: test, to: build, via: [[580, 300], [300, 300]], label: 直す}
+  - {id: test-switch, from: test, to: switch, via: [[720, 240], [720, 400]]}
+  - {id: switch-finish, from: switch, to: finish}

@@ -32,6 +32,9 @@ function fakeBrowser() {
     });
   return { asked, open };
 }
+/** deepEqual は、違うときの表示に何分もかかる */
+const same = (a: Uint8Array, b: Uint8Array) =>
+  a.length === b.length && a.every((v, i) => v === b[i]);
 const files = (dir: string) => [...Deno.readDirSync(dir)].map(({ name }) => name).sort();
 
 Deno.test("すべての場面を、文を話し終える時刻で画像にし、変わっていなければブラウザーも開かない", async () => {
@@ -155,8 +158,31 @@ Deno.test({
     assert.deepEqual([...a.slice(1, 4)], [..."PNG"].map((c) => c.charCodeAt(0)));
     // 幅は IHDR の初めの 4 バイト
     assert.equal(new DataView(a.buffer).getUint32(16), 1280);
-    assert.notDeepEqual(a, b, "文が替わっても同じ画像になっている");
+    assert.ok(!same(a, b), "文が替わっても同じ画像になっている");
     assert.deepEqual(temporary(), before);
     Deno.removeSync(dir, { recursive: true });
+  },
+});
+
+// owldex-test: viewer.boards
+Deno.test({
+  name: "図に重ねた表は、次の場面に残らない",
+  ignore: !findBrowser(),
+  fn: async () => {
+    const table = "type: table\ntitle: 違い\ncolumns:\n  - {id: x, label: 前}\n" +
+      "rows:\n  - {id: r, label: 速さ, cells: [遅い]}\n";
+    const guide = twoScenes(
+      (t) => t.replace("- focus:", "- show: diff\n          - focus:"),
+      { "demo/figures/diff.yaml": table },
+    );
+    const [dir, plain] = [Deno.makeTempDirSync(), Deno.makeTempDirSync()];
+    const open = (html: string) => openBrowser(findBrowser()!, html);
+    await Promise.all([
+      makeShots(guide, seconds, dir, [], open),
+      makeShots(twoScenes(), seconds, plain, [], open),
+    ]);
+    const second = (from: string) => Deno.readFileSync(`${from}/item.two.1.png`);
+    assert.ok(same(second(dir), second(plain)), "前の場面の表が残っている");
+    for (const made of [dir, plain]) Deno.removeSync(made, { recursive: true });
   },
 });

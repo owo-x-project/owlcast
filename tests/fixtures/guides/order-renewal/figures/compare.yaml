@@ -1,0 +1,9 @@
+type: table
+title: 2 つの案の違い
+columns:
+  - {id: small, label: まとめて置く, option: small}
+  - {id: large, label: 分けて置く, option: large}
+rows:
+  - {id: busy, label: 混んだとき, cells: [受付も遅くなる, 受付は遅くならない]}
+  - {id: outage, label: 処理が止まったとき, cells: [注文を受けられない, 注文をためておける]}
+  - {id: people, label: 覚えること, cells: [少ない, 待ち行列の見方が増える]}

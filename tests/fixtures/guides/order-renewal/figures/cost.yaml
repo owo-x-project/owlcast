@@ -1,0 +1,11 @@
+type: chart
+title: 1 か月の費用の見込み
+form: stacked
+unit: 万円
+series:
+  - {id: server, label: サーバー}
+  - {id: database, label: データベース}
+  - {id: other, label: ほか}
+items:
+  - {id: small, label: まとめて置く, values: [3, 2, 1]}
+  - {id: large, label: 分けて置く, values: [5, 3, 2]}

@@ -1,0 +1,11 @@
+type: diagram
+extends: plan-base
+nodes:
+  - {id: reception, at: [360, 280], icon: monitor, label: 受付と処理, note: 1 台ですべて行う, in: site}
+  - {id: orders, at: [680, 280], icon: database, label: 注文データ, note: 注文の記録, in: site}
+  - {id: standby, at: [680, 120], icon: database, label: 予備, note: 記録の写し, in: site, hidden: true}
+  - {id: payment, at: [1080, 440], icon: credit-card, label: 決済会社, note: 支払いを確かめる}
+lines:
+  - {id: reception-orders, from: reception, to: orders}
+  - {id: reception-payment, from: reception, to: payment, via: [[480, 480]], label: 支払いの確認}
+  - {id: orders-standby, from: orders, to: standby}

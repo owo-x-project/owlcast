@@ -1,0 +1,12 @@
+type: chart
+title: 混む時間に、返事を待つ長さ
+form: line
+unit: 秒
+series:
+  - {id: small, label: まとめて置く}
+  - {id: large, label: 分けて置く}
+items:
+  - {id: morning, label: 10 時, values: [1, 1]}
+  - {id: noon, label: 12 時, values: [9, 2]}
+  - {id: afternoon, label: 15 時, values: [3, 1]}
+  - {id: evening, label: 20 時, values: [12, 2]}

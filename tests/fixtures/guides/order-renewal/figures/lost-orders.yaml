@@ -1,0 +1,7 @@
+type: chart
+title: 1 時間止まったときに失う注文
+form: bar
+unit: 件
+items:
+  - {id: small, label: まとめて置く, values: [14]}
+  - {id: large, label: 分けて置く, values: [0]}

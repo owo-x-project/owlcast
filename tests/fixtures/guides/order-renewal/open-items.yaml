@@ -1,0 +1,10 @@
+standby-place:
+  title: 予備を同じ建物に置くか、離すか
+  when: blocking
+  candidates: [同じ建物, 離れた建物]
+  affects: 費用、止まったときの戻し方
+  at: [plan.standby]
+overseas:
+  title: 海外からの注文への対応
+  when: later
+  decide-by: 国内版の公開後

@@ -1,0 +1,26 @@
+title: 切り替えの進め方
+scenes:
+  - id: steps
+    figure: release-steps
+    lines:
+      - zundamon: 新しい方には、いつ替わるのだ？
+        motion:
+          - spotlight: [build]
+      - metan: 作ったものを試して、だめなら直すのを繰り返すの。
+        motion:
+          - spotlight: [build, test]
+          - flow: [build-test, test-build]
+        basis: decision
+      - metan: 試し終えたら、まず注文の 1 割だけを新しい方へ流すわ。
+        motion:
+          - spotlight: [test, switch]
+          - flow: test-switch
+          - stop: finish
+        basis: decision
+      - metan: 1 週間おかしな所がなければ、すべて替えるのよ。
+        motion:
+          - spotlight: [switch, finish]
+          - sequence:
+              - flow: switch-finish
+              - start: finish
+        basis: decision

@@ -1,0 +1,18 @@
+type: diagram
+extends: plan-base
+size: [1680, 600]
+frames:
+  - {id: site, box: [320, 40, 960, 520], label: 注文サイト}
+  - {id: backstage, box: [660, 80, 600, 460], label: 裏の処理, in: site}
+nodes:
+  - {id: queue, at: [680, 280], icon: inbox, label: 待ち行列, note: 順番にためる, in: backstage}
+  - {id: worker, at: [1000, 280], icon: server, label: 注文処理, note: 1 件ずつ進める, in: backstage}
+  - {id: orders, at: [1000, 440], icon: database, label: 注文データ, note: 注文の記録, in: backstage}
+  - {id: standby, at: [680, 440], icon: database, label: 予備, note: 記録の写し, in: backstage, hidden: true}
+  - {id: payment, at: [1400, 280], icon: credit-card, label: 決済会社, note: 支払いを確かめる}
+lines:
+  - {id: reception-queue, from: reception, to: queue}
+  - {id: queue-worker, from: queue, to: worker}
+  - {id: worker-orders, from: worker, to: orders}
+  - {id: worker-payment, from: worker, to: payment}
+  - {id: orders-standby, from: orders, to: standby}

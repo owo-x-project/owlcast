@@ -1,0 +1,10 @@
+type: diagram
+size: [1360, 600]
+node-width: 240
+nodes:
+  - {id: user, at: [40, 280], icon: user, label: 利用者, note: 注文する人}
+  - {id: reception, at: [360, 280], icon: monitor, label: 受付, note: 注文を受け取る, in: site}
+frames:
+  - {id: site, box: [320, 40, 640, 520], label: 注文サイト}
+lines:
+  - {id: user-reception, from: user, to: reception}

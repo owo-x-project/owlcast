@@ -39,20 +39,20 @@ let scenes = openScenes();
 let current = 0;
 let view: FigureView | BoardView | null = null;
 let board: BoardView | null = null;
-/** 今描いてある図と、重ねた表の名前 */
-let drawn: { figure?: string; board?: string } = {};
+/** 今描いてある図と、重ねた表の名前。場面を替えたら null にして、どちらも作り直す */
+let drawn: { figure: string; board?: string } | null = null;
 
 function openScene(index: number, time: number) {
   voice.stop();
   current = index;
   clock.seek(time);
-  drawn = {};
+  drawn = null;
 }
 
 /** 出す図が替わったときだけ、作り直す */
 function build(state: State) {
   const { guide } = scenes[current];
-  if (drawn.figure !== state.figure) {
+  if (drawn?.figure !== state.figure) {
     view?.element.remove();
     const shown = guide.figures[state.figure];
     if (shown.type === "diagram") {
@@ -67,7 +67,7 @@ function build(state: State) {
     }
     figure.prepend(view.element);
   }
-  if (drawn.board !== state.board?.figure) {
+  if (!drawn || drawn.board !== state.board?.figure) {
     board?.element.remove();
     const over = state.board && guide.figures[state.board.figure];
     board = over && over.type !== "diagram" ? new BoardView(over, false) : null;

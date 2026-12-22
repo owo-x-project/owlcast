@@ -1,0 +1,4 @@
+recover:
+  - start: site
+  - flow: [user-reception, reception-orders]
+  - spotlight: [reception, orders]
