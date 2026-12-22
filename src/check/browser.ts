@@ -61,8 +61,11 @@ export type Browser = {
   close(): Promise<void>;
 };
 
-/** ヘッドレスのブラウザーを 1 つ起動し、エクスポートと同じページを開く */
-export async function openBrowser(file: string, html: string): Promise<Browser> {
+/** ヘッドレスのブラウザーを 1 つ起動し、エクスポートと同じページを開く。call は、ページへの命令を送る */
+export async function openBrowser(
+  file: string,
+  html: string,
+): Promise<Browser & { call(method: string, params?: object): Promise<Reply> }> {
   // ユーザーの使っているブラウザーの設定に触らないよう、設定の置き場も一時のものにする
   const dir = await Deno.makeTempDir({ prefix: "owlcast-shot-" });
   await Deno.writeTextFile(`${dir}/page.html`, html);
@@ -112,8 +115,16 @@ export async function openBrowser(file: string, html: string): Promise<Browser> 
     );
     connecting = listening.promise.finally(() => clearTimeout(timer)).then(connect);
     const call = await connecting;
-    const { targetInfos } = await call("Target.getTargets");
-    const page = targetInfos.find((target: { type: string }) => target.type === "page");
+    // つながった直後は、まだページがないことがある
+    const findPage = async () => {
+      const { targetInfos } = await call("Target.getTargets");
+      return targetInfos.find((target: { type: string }) => target.type === "page");
+    };
+    let page = await findPage();
+    for (const end = Date.now() + START_SECONDS * 1000; !page && Date.now() < end;) {
+      await delay(50);
+      page = await findPage();
+    }
     const { sessionId } = await call("Target.attachToTarget", {
       targetId: page.targetId,
       flatten: true,
@@ -151,6 +162,7 @@ export async function openBrowser(file: string, html: string): Promise<Browser> 
         return capture();
       },
       close: quit,
+      call: (method, params) => call(method, params, sessionId),
     };
   } catch (error) {
     await quit();

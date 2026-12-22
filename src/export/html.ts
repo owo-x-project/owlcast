@@ -15,7 +15,12 @@ const CREDITS: Record<Speaker, string> = {
   zundamon: "VOICEVOX:ずんだもん",
 };
 
-const UI_ICONS = ["play", "pause", "ban", "key-round", "box"];
+const UI_ICONS = [
+  ...["play", "pause", "ban", "key-round", "box"],
+  // カード
+  ...["x", "book-open", "circle-question-mark", "link", "lightbulb"],
+  ...["triangle-exclamation-point", "circle-dashed", "target"],
+];
 
 /** 図に付けるマーク。ページに出さない中身は入れない */
 export const marksOf = (guide: Guide): Mark[] =>

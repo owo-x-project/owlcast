@@ -10,6 +10,7 @@ import {
   type Point,
   textWidth,
 } from "../timeline/geometry.ts";
+import type { Look } from "../timeline/look.ts";
 import type { State } from "../timeline/timeline.ts";
 import type { Mark } from "./page.ts";
 
@@ -17,6 +18,25 @@ const PAD = 16;
 const NOTE_ROW = 72; // メモの高さ 64 と、間の 8
 const MAX_ZOOM = 1.4;
 export const BOARD_WIDTH = 0.45;
+/** カードの幅 440 と、右の 16 */
+export const CARD_SPACE = 456;
+
+/** 図を押したときの動きと、押せるものの見せ方 */
+export type FigureInput = {
+  /** マークの読み上げに使う名前 */
+  title(mark: Mark): string;
+  openMark(mark: Mark): void;
+  /** 開いたことがあるか */
+  opened(mark: Mark): boolean;
+  /** ノードを押したときの動き。なければ null で、押せないようにする */
+  nodeAction(id: string): (() => void) | null;
+  /** 止まっている間も、動かした図を描き直す */
+  draw(): void;
+};
+
+/** 名前から値を引く。constructor のように、すべてのオブジェクトにある名前でも取り違えない */
+export const own = <T>(values: Record<string, T>, id: string): T | undefined =>
+  Object.hasOwn(values, id) ? values[id] : undefined;
 
 export function svg(
   tag: string,
@@ -61,7 +81,26 @@ function markElement({ kind }: Mark, x: number, y: number) {
   );
 }
 
-type Layer = "base" | "running" | "lit" | "stopped" | "over" | "marks";
+type Layer = "base" | "running" | "lit" | "stopped" | "hit" | "over" | "marks";
+
+/** 押せるようにする。Enter とスペースでも押せる */
+function pressable(element: SVGElement, label: string, press: () => void) {
+  for (const [key, value] of [["role", "button"], ["tabindex", "0"], ["aria-label", label]]) {
+    element.setAttribute(key, value);
+  }
+  element.addEventListener("click", press);
+  element.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    event.preventDefault();
+    // スペースが、再生と停止の操作にもならないようにする
+    event.stopPropagation();
+    if (!event.repeat) press();
+  });
+  return element;
+}
+
+const DRAG_START = 5; // これより短い動きは、押しただけとみなす
+const [MIN_OWN_ZOOM, MAX_OWN_ZOOM] = [0.5, 4];
 
 /** 図 1 枚を描く。姿が変わっても作り直さず、show で変わる所だけを動かす。 */
 export class FigureView {
@@ -73,8 +112,14 @@ export class FigureView {
   /** ノードの名前から、姿ごとの札 */
   #cards = new Map<string, Record<Layer, SVGElement>>();
   #lines = new Map<string, { base: SVGElement; on: SVGElement }>();
-  #rings: { id: string; ring: Element }[] = [];
+  #marked: { mark: Mark; element: Element; ring: Element }[] = [];
   #tokens = svg("g");
+  #input: FigureInput;
+  /** 見る人がドラッグとホイールで動かした分。台本の映し方に重ねる */
+  #own = { zoom: 1, x: 0, y: 0 };
+  /** 次の寄りが始まり、台本の映し方に戻しているか */
+  #returning = false;
+  #moved: Look["moved"] = { count: 0, passed: 1 };
 
   /** marks は、この図のノードに付くもの。at はノードの名前にしておく */
   constructor(
@@ -82,9 +127,11 @@ export class FigureView {
     icons: Record<string, Icon | string>,
     marks: Mark[],
     titleText: string,
+    input: FigureInput,
   ) {
     this.#figure = figure;
     this.#icons = icons;
+    this.#input = input;
     const layer = (name: Layer) =>
       svg("g", {}, ...[...this.#cards.values()].map((cards) => cards[name]));
     for (const node of figure.nodes) {
@@ -93,7 +140,8 @@ export class FigureView {
         running: this.#card(node, "node running"),
         lit: this.#card(node, "node lit"),
         stopped: this.#card(node, "node stopped"),
-        over: svg("g"),
+        hit: this.#hit(node),
+        over: svg("g", { class: "over" }),
         marks: this.#marks(node, marks),
       });
     }
@@ -126,6 +174,8 @@ export class FigureView {
         layer("lit"),
         layer("stopped"),
       ),
+      // 暗くする面に隠れず、マークより下で押せるようにする
+      layer("hit"),
       layer("over"),
       layer("marks"),
       this.#tokens,
@@ -137,6 +187,79 @@ export class FigureView {
       arrow("arrow-on", 18),
       this.#camera,
     );
+    this.#listen();
+  }
+
+  #hit(node: DiagramNode) {
+    const press = this.#input.nodeAction(node.id);
+    if (!press) return svg("g");
+    const [x, y, width, height] = nodeBox(this.#figure, node.id);
+    const area = svg("rect", { class: "hit", x, y, width, height, rx: 8 });
+    return pressable(area, `${node.label}を話している場面へ`, press);
+  }
+
+  /** ドラッグで動かし、ホイールで拡大と縮小をする */
+  #listen() {
+    const map = this.element;
+    let from: { x: number; y: number } | null = null;
+    let dragging = false;
+    map.addEventListener("pointerdown", ({ button, clientX, clientY }) => {
+      if (button !== 0) return;
+      dragging = false;
+      from = { x: clientX, y: clientY };
+    });
+    map.addEventListener("pointermove", ({ clientX, clientY, buttons, pointerId }) => {
+      if (!(buttons & 1)) from = null; // 図の外で離していた
+      if (!from) return;
+      const [dx, dy] = [clientX - from.x, clientY - from.y];
+      if (!dragging) {
+        if (Math.hypot(dx, dy) < DRAG_START) return;
+        dragging = true;
+        // 押したときに捕まえると、マークとノードのクリックが届かなくなる
+        map.setPointerCapture(pointerId);
+        map.classList.add("dragging");
+      }
+      from = { x: clientX, y: clientY };
+      const { zoom, x, y } = this.#ownNow();
+      this.#moveTo({ zoom, x: x + dx, y: y + dy });
+    });
+    const drop = () => {
+      from = null;
+      map.classList.remove("dragging");
+    };
+    map.addEventListener("pointerup", drop);
+    map.addEventListener("pointercancel", drop);
+    // ドラッグで離した所を、押したことにしない。キーボードなどからのクリックは detail が 0
+    map.addEventListener("click", (event) => {
+      if (dragging && event.detail) event.stopPropagation();
+    }, { capture: true });
+    map.addEventListener("wheel", (event) => {
+      event.preventDefault();
+      const { zoom, x, y } = this.#ownNow();
+      const lines = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1;
+      const wanted = zoom * Math.exp(-event.deltaY * lines * 0.0015);
+      const next = Math.min(MAX_OWN_ZOOM, Math.max(MIN_OWN_ZOOM, wanted));
+      // 指している所を動かさない
+      const { left, top } = map.getBoundingClientRect();
+      const [px, py] = [event.clientX - left, event.clientY - top];
+      const ratio = next / zoom;
+      this.#moveTo({ zoom: next, x: px - (px - x) * ratio, y: py - (py - y) * ratio });
+    }, { passive: false });
+  }
+
+  #moveTo(own: { zoom: number; x: number; y: number }) {
+    this.#own = own;
+    this.#returning = false;
+    this.#input.draw();
+  }
+
+  /** 今、台本の映し方に重ねている分 */
+  #ownNow() {
+    if (!this.#returning) return this.#own;
+    // 図の寄りの cubic-bezier(.22, 1, .36, 1) と、ほぼ同じ変わり方
+    const left = (1 - this.#moved.passed) ** 5;
+    const { zoom, x, y } = this.#own;
+    return { zoom: zoom ** left, x: x * left, y: y * left };
   }
 
   #card(node: DiagramNode, className: string) {
@@ -167,43 +290,62 @@ export class FigureView {
       ...own.map((mark) => {
         const element = markElement(mark, right - MARKS[mark.kind].width, y - 14);
         right -= MARKS[mark.kind].width + 4;
-        this.#rings.push({ id: mark.id, ring: element.querySelector(".ring")! });
-        return element;
+        this.#marked.push({ mark, element, ring: element.querySelector(".ring")! });
+        return pressable(element, this.#input.title(mark), () => this.#input.openMark(mark));
       }),
     );
   }
 
-  /** width と height は図を置く所の大きさ。board は、右に重ねたものの現れ具合 */
-  show(state: State, width: number, height: number, hasNotes: boolean) {
+  /** width と height は図を置く所の大きさ、card は右に重ねたカードの幅 */
+  show(state: Look, width: number, height: number, hasNotes: boolean, card: number) {
     const [x, y, w, h] = state.view;
     const board = state.board?.shown ?? 0;
-    const notes = hasNotes ? 8 + NOTE_ROW * (1 + board) : 0; // 表があるときは 2 段まで積む
-    const free = [width * (1 - BOARD_WIDTH * board) - PAD * 2, height - PAD * 2 - notes];
+    // 表かカードがあるときは、メモを 2 段まで積む
+    const notes = hasNotes ? 8 + NOTE_ROW * (1 + Math.max(board, card / CARD_SPACE)) : 0;
+    const over = Math.max(width * BOARD_WIDTH * board, card);
+    const free = [width - over - PAD * 2, height - PAD * 2 - notes];
     const zoom = Math.max(0, Math.min(free[0] / w, free[1] / h, MAX_ZOOM));
     const left = PAD + (free[0] - w * zoom) / 2 - x * zoom;
     const top = PAD + (free[1] - h * zoom) / 2 - y * zoom;
-    this.#camera.setAttribute("transform", `translate(${left} ${top}) scale(${zoom})`);
+    if (state.moved.count !== this.#moved.count) {
+      this.#own = this.#ownNow();
+      this.#returning = true;
+    }
+    this.#moved = state.moved;
+    const seenBy = this.#ownNow();
+    const [ownLeft, ownTop] = [seenBy.x + left * seenBy.zoom, seenBy.y + top * seenBy.zoom];
+    this.#camera.setAttribute(
+      "transform",
+      `translate(${ownLeft} ${ownTop}) scale(${zoom * seenBy.zoom})`,
+    );
 
     const opacity = (element: Element, amount: number) =>
       element.setAttribute("opacity", `${amount}`);
-    const seen = (id: string) => 1 - (state.hidden[id] ?? 0);
+    const seen = (id: string) => 1 - (own(state.hidden, id) ?? 0);
     opacity(this.#veil, state.veil);
     for (const [id, cards] of this.#cards) {
       opacity(cards.base, seen(id));
-      opacity(cards.running, state.running[id] ?? 0);
-      opacity(cards.lit, (state.lit[id] ?? 0) * seen(id));
-      opacity(cards.stopped, state.stopped[id] ?? 0);
+      opacity(cards.running, own(state.running, id) ?? 0);
+      opacity(cards.lit, (own(state.lit, id) ?? 0) * seen(id));
+      opacity(cards.stopped, own(state.stopped, id) ?? 0);
       opacity(cards.over, seen(id));
       opacity(cards.marks, seen(id));
+      // 見えないものは、押せず、Tab でも止まらないようにする
+      for (const part of [cards.hit, cards.marks]) {
+        part.setAttribute("visibility", seen(id) > 0 ? "visible" : "hidden");
+      }
       cards.over.replaceChildren(...this.#badges(state, id), ...this.#spawned(state, id));
     }
     for (const { id, from, to } of this.#figure.lines ?? []) {
       const { base, on } = this.#lines.get(id)!;
       const shown = Math.min(seen(from), seen(to));
       opacity(base, shown);
-      opacity(on, (state.highlights[id] ?? 0) * shown);
+      opacity(on, (own(state.highlights, id) ?? 0) * shown);
     }
-    for (const { id, ring } of this.#rings) opacity(ring, state.pulses[id] ?? 0);
+    for (const { mark, element, ring } of this.#marked) {
+      opacity(ring, own(state.pulses, mark.id) ?? 0);
+      element.classList.toggle("opened", this.#input.opened(mark));
+    }
     this.#tokens.replaceChildren(...state.tokens.map(({ at: [cx, cy], key }) =>
       svg(
         "g",
@@ -230,21 +372,23 @@ export class FigureView {
       left += width + 4;
       return element;
     };
-    const { stopped, running, counts } = state;
+    const stopped = own(state.stopped, id);
+    const running = own(state.running, id);
+    const count = own(state.counts, id);
     return [
-      ...id in stopped ? [badge("stopped", "停止", stopped[id], 56)] : [],
+      ...stopped ? [badge("stopped", "停止", stopped, 56)] : [],
       // 入れ替わる途中では、後から出る方だけを見せる
-      ...id in running && !(id in stopped) ? [badge("running", "稼働", running[id], 56)] : [],
-      ...id in counts ? [badge("count", counts[id], 1, textWidth(counts[id]) * 18 + 16)] : [],
+      ...running && !stopped ? [badge("running", "稼働", running, 56)] : [],
+      ...count ? [badge("count", count, 1, textWidth(count) * 18 + 16)] : [],
     ];
   }
 
   /** 下の縁の左に並べる。入りきらない分は、最後に数で出す */
   #spawned(state: State, id: string) {
-    if (!state.spawned[id]) return [];
+    const spawned = own(state.spawned, id);
+    if (!spawned) return [];
     const [x, y, w, h] = nodeBox(this.#figure, id);
-    const { count, icon = this.#figure.nodes.find((n) => n.id === id)!.icon ?? "box" } =
-      state.spawned[id];
+    const { count, icon = this.#figure.nodes.find((n) => n.id === id)!.icon ?? "box" } = spawned;
     const room = Math.floor((w - 16 + 4) / 28);
     const total = Math.ceil(count);
     const drawn = total > room ? room - 1 : total;
