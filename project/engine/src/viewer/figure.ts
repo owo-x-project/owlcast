@@ -2,6 +2,7 @@
 import type { Icon } from "../assets.ts";
 import type { Diagram, DiagramNode } from "../model/types.ts";
 import {
+  type Box,
   LANE_HEIGHT,
   LANE_LABEL_WIDTH,
   lineLabelBox,
@@ -17,6 +18,7 @@ import type { Mark } from "./page.ts";
 const PAD = 16;
 const NOTE_ROW = 72; // メモの高さ 64 と、間の 8
 const MAX_ZOOM = 1.4;
+const SPOKEN_MARGIN = 20; // 札の縁に付く、マーク、数、増えた部品が入る幅
 export const BOARD_WIDTH = 0.45;
 /** カードの幅 440 と、右の 16 */
 export const CARD_SPACE = 456;
@@ -28,6 +30,8 @@ export type FigureInput = {
   openMark(mark: Mark): void;
   /** 開いたことがあるか */
   opened(mark: Mark): boolean;
+  /** 重ねたカードに、中身を出しているか */
+  showing(mark: Mark): boolean;
   /** ノードを押したときの動き。なければ null で、押せないようにする */
   nodeAction(id: string): (() => void) | null;
   /** 止まっている間も、動かした図を描き直す */
@@ -108,7 +112,6 @@ export class FigureView {
   #figure: Diagram;
   #icons: Record<string, Icon | string>;
   #camera: SVGElement;
-  #veil = svg("rect", { class: "veil", x: -9999, y: -9999, width: 29999, height: 29999 });
   /** ノードの名前から、姿ごとの札 */
   #cards = new Map<string, Record<Layer, SVGElement>>();
   #lines = new Map<string, { base: SVGElement; on: SVGElement }>();
@@ -165,8 +168,7 @@ export class FigureView {
       ...[...this.#lines.values()].map(({ base }) => base),
       layer("base"),
       layer("running"),
-      this.#veil,
-      // 暗くした面の上に重ねて出すもの
+      // 色を引いた札と線に重ねて出すもの
       svg(
         "g",
         { "aria-hidden": "true" },
@@ -174,7 +176,7 @@ export class FigureView {
         layer("lit"),
         layer("stopped"),
       ),
-      // 暗くする面に隠れず、マークより下で押せるようにする
+      // マークより下で押せるようにする
       layer("hit"),
       layer("over"),
       layer("marks"),
@@ -298,15 +300,18 @@ export class FigureView {
 
   /** width と height は図を置く所の大きさ、card は右に重ねたカードの幅 */
   show(state: Look, width: number, height: number, hasNotes: boolean, card: number) {
-    const [x, y, w, h] = state.view;
     const board = state.board?.shown ?? 0;
-    // 表かカードがあるときは、メモを 2 段まで積む
-    const notes = hasNotes ? 8 + NOTE_ROW * (1 + Math.max(board, card / CARD_SPACE)) : 0;
-    const over = Math.max(width * BOARD_WIDTH * board, card);
-    const free = [width - over - PAD * 2, height - PAD * 2 - notes];
-    const zoom = Math.max(0, Math.min(free[0] / w, free[1] / h, MAX_ZOOM));
-    const left = PAD + (free[0] - w * zoom) / 2 - x * zoom;
-    const top = PAD + (free[1] - h * zoom) / 2 - y * zoom;
+    /** right だけ右を空けたときに、図を映せる幅と高さ。表かカードがあるときは、メモを 2 段まで積む */
+    const room = (right: number, stacked: number): Point => [
+      Math.max(0, width - right - PAD * 2),
+      Math.max(0, height - PAD * 2 - (hasNotes ? 8 + NOTE_ROW * (1 + stacked) : 0)),
+    ];
+    const plain = fit(state.view, room(width * BOARD_WIDTH * board, board));
+    const beside = room(Math.max(width * BOARD_WIDTH * board, CARD_SPACE), 1);
+    const spoken = card && this.#spoken(state);
+    const moved = spoken ? keep(spoken, plain, beside) : fit(state.view, beside);
+    // カードが開く途中と閉じる途中は、間の映し方にする
+    const [zoom, left, top] = plain.map((n, i) => n + (moved[i] - n) * card / CARD_SPACE);
     if (state.moved.count !== this.#moved.count) {
       this.#own = this.#ownNow();
       this.#returning = true;
@@ -322,7 +327,7 @@ export class FigureView {
     const opacity = (element: Element, amount: number) =>
       element.setAttribute("opacity", `${amount}`);
     const seen = (id: string) => 1 - (own(state.hidden, id) ?? 0);
-    opacity(this.#veil, state.veil);
+    this.element.style.setProperty("--away", `${state.veil}`);
     for (const [id, cards] of this.#cards) {
       opacity(cards.base, seen(id));
       opacity(cards.running, own(state.running, id) ?? 0);
@@ -356,6 +361,27 @@ export class FigureView {
           : [],
       )
     ));
+  }
+
+  /** 話している所と、カードを開いたマークの札を囲む範囲。どちらもなければ null */
+  #spoken(state: Look): Box | null {
+    const nodes = this.#figure.nodes.map(({ id }) => id).filter((id) =>
+      own(state.lit, id) ||
+      this.#marked.some(({ mark }) => mark.at.includes(id) && this.#input.showing(mark))
+    );
+    const lines = (this.#figure.lines ?? []).filter(({ id }) => own(state.highlights, id));
+    const points = [
+      ...nodes.flatMap((id): Point[] => {
+        const [x, y, w, h] = nodeBox(this.#figure, id);
+        return [[x, y], [x + w, y + h]];
+      }),
+      ...lines.flatMap(({ id }) => linePoints(this.#figure, id)),
+      ...state.tokens.map(({ at }) => at),
+    ];
+    if (!points.length) return null;
+    const [xs, ys] = [points.map(([x]) => x), points.map(([, y]) => y)];
+    const [x, y] = [Math.min(...xs) - SPOKEN_MARGIN, Math.min(...ys) - SPOKEN_MARGIN];
+    return [x, y, Math.max(...xs) + SPOKEN_MARGIN - x, Math.max(...ys) + SPOKEN_MARGIN - y];
   }
 
   /** 上の縁の左に、状態、数の順で並べる */
@@ -407,6 +433,29 @@ export class FigureView {
     const text = svg("text", { x: restX, y: restY + 18 }, `+${total - drawn}`);
     return [...parts, svg("g", { class: "spawned" }, text)];
   }
+}
+
+/** 図の映し方。[拡大率, 左, 上] */
+type Placing = [number, number, number];
+
+/** 範囲の全体を、映せる幅と高さの真ん中に置く */
+function fit([x, y, w, h]: Box, [width, height]: Point): Placing {
+  const zoom = Math.min(width / w, height / h, MAX_ZOOM);
+  return [
+    zoom,
+    PAD + (width - w * zoom) / 2 - x * zoom,
+    PAD + (height - h * zoom) / 2 - y * zoom,
+  ];
+}
+
+/** 範囲が映せる所に入るまで、大きさを変えずにずらす。入らないときだけ縮める */
+function keep([x, y, w, h]: Box, [before, left, top]: Placing, [width, height]: Point): Placing {
+  const zoom = Math.min(before, width / w, height / h);
+  const slide = (from: number, start: number, size: number, room: number) => {
+    const wanted = from + (start + size / 2) * before - size * zoom / 2;
+    return Math.max(PAD, Math.min(wanted, PAD + room - size * zoom)) - start * zoom;
+  };
+  return [zoom, slide(left, x, w, width), slide(top, y, h, height)];
 }
 
 const arrow = (id: string, size: number) =>

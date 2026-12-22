@@ -76,6 +76,19 @@ export class Playback {
     this.#start();
   }
 
+  /** 最後の声が鳴らなかったか */
+  get silent(): boolean {
+    return this.#voice.silent;
+  }
+
+  /** 今の文を、頭から鳴らし直す */
+  replayLine() {
+    const now = this.clock.now();
+    this.#voice.stop();
+    this.clock.seek(this.lines.findLast(({ start }) => start <= now)?.start ?? 0);
+    this.#start();
+  }
+
   pause() {
     this.clock.pause();
     this.#voice.stop();

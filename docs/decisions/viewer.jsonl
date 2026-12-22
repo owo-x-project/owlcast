@@ -3,4 +3,5 @@
 {"id": "no-bundled-font", "about": "viewer/index.adoc", "rejected": "日本語の書体を HTML に入れて、どの OS でも同じ字の形にする", "reason": "日本語の書体は 1 つで数 MB あり、減らすには使う文字だけを抜き出す依存が増える。OS で字の形が変わることを伝えたうえで、ユーザーと入れないことに決めた"}
 {"id": "no-green-ui", "about": "viewer/index.adoc", "rejected": "ずんだもんに合わせた緑を、画面全体の色に使う", "reason": "ユーザーが以前に作った解説の緑の画面を、ずんだもんの色が強すぎると判断した。青緑と、黄色の蛍光ペン風も見本で見比べ、藍を選んだ"}
 {"id": "no-speed-slider", "about": "viewer/requirements.adoc#viewer.speed", "rejected": "再生速度を、0.05 倍刻みのつまみ（スライダー）で変える", "reason": "作ったものを使ったユーザーが、つまみは狙った速さに合わせにくいと判断し、8 つから選ぶ形を求めた"}
+{"id": "no-dark-veil", "about": "viewer/requirements.adoc#viewer.current-spot", "rejected": "話している所のほかを、図の全面に重ねた暗い半透明の幕で暗くする", "reason": "幅 1280 から 1920 の画像で見ると、濃さ 36% では図の全面が灰色にくすみ、後ろのグラデーションが沈んで見えた。幅 1280 で 18% に薄めて比べても灰色は残り、話している札の目立ち方も弱まった"}
 {"id": "no-other-browsers", "about": "viewer/requirements.adoc#viewer.single-file", "rejected": "Edge、Firefox、Safari での再生も保証し、CI で確かめる", "reason": "ユーザーが、支えるのは Chrome だけでよく、ほかは保証しないと決めた"}

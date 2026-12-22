@@ -294,3 +294,134 @@ pageTest("動きを減らす設定では、印を流さず、メモと表を動�
     "none",
   );
 });
+
+// owldex-test: viewer.living-background
+pageTest(
+  "話していない所は色を引き、どの文字もコントラスト比を 4.5 以上に保つ",
+  html,
+  async (page) => {
+    await show(page, LARGE, 9.3);
+    const found = await page.run<[string, number][]>(`(() => {
+      const paint = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+      const rgb = (...colors) => {
+        paint.clearRect(0, 0, 1, 1);
+        for (const color of colors) {
+          paint.fillStyle = color;
+          paint.fillRect(0, 0, 1, 1);
+        }
+        return [...paint.getImageData(0, 0, 1, 1).data].slice(0, 3);
+      };
+      const light = (color) => {
+        const [r, g, b] = color.map((c) => c / 255)
+          .map((c) => c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      const ratio = (a, b) => {
+        const [low, high] = [light(a), light(b)].sort((x, y) => x - y);
+        return (high + 0.05) / (low + 0.05);
+      };
+      const fill = (e) => getComputedStyle(e).fill;
+      const theme = (name) => getComputedStyle(document.documentElement).getPropertyValue(name);
+      const veil = getComputedStyle(document.querySelector("#figure")).backgroundColor;
+      const drifts = ["--ground", "--drift-blue", "--drift-violet"].map((n) => rgb(theme(n), veil));
+      const all = (selector) => [...document.querySelectorAll(selector)];
+      return [
+        ...all(".node:not(.lit) text").map((e) =>
+          [e.textContent, ratio(rgb(fill(e)), rgb(fill(e.parentElement.querySelector("rect"))))]),
+        ...all(".frame").map((e) =>
+          [e.textContent, ratio(rgb(fill(e.lastChild)), rgb(fill(e.firstChild)))]),
+        ...all(".line-label").flatMap((e) =>
+          drifts.map((under) => [e.textContent, ratio(rgb(fill(e)), under)])),
+      ];
+    })()`);
+    assert.ok(found.length > 20);
+    for (const [name, ratio] of found) assert.ok(ratio >= 4.5, `${name}：${ratio}`);
+    // 話している札だけが白い
+    const fills = (kind: string) =>
+      page.run<string[]>(`[...new Set([...document.querySelectorAll("${kind} > rect")]
+        .map((e) => getComputedStyle(e).fill))]`);
+    const white = (fill: string) => /^(rgb\(255, 255, 255\)|color\(srgb 1 1 1\))$/.test(fill);
+    assert.ok((await fills(".node.lit")).every(white));
+    assert.ok(!(await fills(".node:not(.lit, .stopped)")).some(white));
+  },
+);
+
+/** 右の端の知らせに、リスクのマークが付いた解説 */
+const marked = (at: string, ...motions: string[]) => () => {
+  const { guide, problems } = loadFiles({
+    "demo/scripts/item.yaml": script(motions, []),
+    "demo/risks.yaml": `down:\n  title: 止まる\n  text: 代わりがない\n  at: [map.${at}]\n`,
+  });
+  assert.deepEqual(problems, []);
+  return exportHtml([guide!], new Map(), () => 3);
+};
+const openRisk = async (page: Page) => {
+  await page.click(".mark.risk");
+  await new Promise((done) => setTimeout(done, 400));
+};
+
+// owldex-test: viewer.current-spot
+pageTest(
+  "カードを開いても、話しているノードが残りの幅に収まるなら、図を小さくしない",
+  marked("c", "spotlight: [c]"),
+  async (page) => {
+    await show(page, 0, 2);
+    const [left, , right] = await page.box(node("知らせ"));
+    await openRisk(page);
+    const moved = await page.box(node("知らせ"));
+    near(moved[2] - moved[0], right - left);
+    assert.ok(moved[2] < (await page.box(".card"))[0]);
+  },
+);
+
+pageTest(
+  "マークからカードを開くと、話していないノードでも、マークの付いた所が隠れない",
+  marked("c", "spotlight: [b]"),
+  async (page) => {
+    await show(page, 0, 2);
+    await openRisk(page);
+    const [card] = await page.box(".card");
+    // 処理と知らせ。話さないノードは押せないので、札の順で探す
+    for (const at of [2, 3]) {
+      const [left, , right] = await page.box(`.node:nth-child(${at}) > rect`);
+      assert.ok(left >= 296 && right < card, `${at} つ目の札`);
+    }
+  },
+);
+
+pageTest("カードには、枠全体のフォーカスの輪を付けない", html, async (page) => {
+  await show(page, LARGE, 9.3);
+  await page.run(`document.querySelector("#premises").focus()`);
+  await page.key("Enter");
+  assert.equal(await page.run(`document.activeElement.className`), "card");
+  assert.equal(await page.run(`getComputedStyle(document.activeElement).outlineStyle`), "none");
+  await page.key("Tab");
+  assert.equal(await page.run(`getComputedStyle(document.activeElement).outlineStyle`), "solid");
+});
+
+// owldex-test: viewer.boards
+pageTest("折れ線の値の文字に、線を重ねない", () => {
+  const values = [[1, 9], [9, 2], [3, 6], [12, 4], [12, 8], [5, 1]];
+  const chart = `type: chart\ntitle: 長さ\nform: line\nunit: 秒\nseries:\n` +
+    `  - {id: x, label: 前}\n  - {id: y, label: 後}\nitems:\n` +
+    values.map((v, i) => `  - {id: r-${i}, label: ${i} 時, values: [${v.join(", ")}]}\n`).join("");
+  const { guide, problems } = loadFiles({
+    "demo/scripts/item.yaml": script(["highlight: [r-0, r-1, r-2, r-3, r-4, r-5]"], [])
+      .replace("figure: map", "figure: list"),
+    "demo/figures/list.yaml": chart,
+  });
+  assert.deepEqual(problems, []);
+  return exportHtml([guide!], new Map(), () => 3);
+}, async (page) => {
+  await show(page, 0, 2);
+  const found = await page.run<string>(`(() => {
+    const count = document.querySelectorAll(".line-chart polyline").length;
+    return [...document.querySelectorAll(".point .value")].filter((text, i) => {
+      const { x, y, width, height } = text.getBBox();
+      const line = document.querySelectorAll(".line-chart polyline")[i % count];
+      return Array.from({ length: 500 }, (_, k) => line.getPointAtLength(line.getTotalLength() * k / 499))
+        .some((p) => p.x > x && p.x < x + width && p.y > y + 3 && p.y < y + height - 3);
+    }).map((text) => text.textContent).join();
+  })()`);
+  assert.equal(found, "");
+});

@@ -134,15 +134,19 @@ pageTest("閉じると、開く前にフォーカスのあった所へ戻す", s
   assert.equal(await focused(), "two");
 });
 
-pageTest("カードの中で押したキーは、Esc のほかは再生の操作に届かない", stage, async (page) => {
-  await page.run(`globalThis.keys = []; addEventListener("keydown", ({key}) => keys.push(key))`);
-  await open(page, { kind: "premises" });
-  await page.key("Tab"); // 閉じるボタンへ
-  await page.key("Escape");
-  await page.key(" ");
-  assert.deepEqual(await page.run("keys"), ["Escape"]);
-  assert.equal(await text(page), "", "Space で閉じるボタンを押せない");
-});
+pageTest(
+  "カードの中で押したキーも、再生の操作に届く。スペースは、フォーカスのあるボタンを押す",
+  stage,
+  async (page) => {
+    await page.run(`globalThis.keys = []; addEventListener("keydown", ({key}) => keys.push(key))`);
+    await open(page, { kind: "premises" });
+    await page.key("Tab"); // 閉じるボタンへ
+    await page.key("Escape");
+    await page.key(" ");
+    assert.deepEqual(await page.run("keys"), ["Tab", "Escape", " "]);
+    assert.equal(await text(page), "", "Space で閉じるボタンを押せない");
+  },
+);
 
 // owldex-test: viewer.open-items
 pageTest("未決事項の一覧は、2 つに分けて並べ、選ぶと話す場面へ移る", stage, async (page) => {
