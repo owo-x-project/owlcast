@@ -13,7 +13,7 @@ import type { Problem } from "../src/model/types.ts";
 import { expand, type Part, targetsOf } from "../src/timeline/events.ts";
 import { GUIDES } from "./guides.ts";
 
-const REFERENCES = "plugin/skills/guide/references";
+const REFERENCES = "../../plugin/owlcast/skills/guide/references";
 const FORMAT = Deno.readTextFileSync(`${REFERENCES}/format.md`);
 const FIGURES = Deno.readTextFileSync(`${REFERENCES}/figures.md`);
 

@@ -1,8 +1,0 @@
-#!/bin/sh
-# このリポジトリでビルドした実行ファイルを起動する
-exe="$(dirname "$(readlink -f "$0")")/../../dist/owlcast"
-if [ ! -x "$exe" ]; then
-  echo "実行ファイルがありません。owlcast のリポジトリで deno task build を実行してください: $exe" >&2
-  exit 1
-fi
-exec "$exe" "$@"

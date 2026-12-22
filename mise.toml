@@ -2,7 +2,7 @@
 deno = "2.9.9"
 
 [tasks]
-test = "deno task test"
-check = "deno task check"
-licenses = "deno task licenses"
-build = "deno task build"
+test = { run = "deno task test", dir = "project/engine" }
+check = { run = "deno task check", dir = "project/engine" }
+licenses = { run = "deno task licenses", dir = "project/engine" }
+build = { run = "deno task build", dir = "project/engine" }

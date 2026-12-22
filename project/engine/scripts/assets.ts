@@ -13,7 +13,7 @@ const assets = {
   script: new TextDecoder().decode(stdout),
   style: await read("../src/viewer/style.css"),
   icons: JSON.parse(await lucide("icon-nodes.json")),
-  notices: `owlcast (MIT OR Apache-2.0)\n\n${await read("../LICENSE-MIT")}\n` +
+  notices: `owlcast (MIT OR Apache-2.0)\n\n${await read("../../../LICENSE-MIT")}\n` +
     `Lucide https://lucide.dev/\n\n${await lucide("LICENSE")}`,
 };
 await Deno.mkdir(new URL("../dist", import.meta.url), { recursive: true });

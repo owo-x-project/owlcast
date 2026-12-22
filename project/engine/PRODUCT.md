@@ -2,7 +2,7 @@
 
 <!-- impeccable:product-schema 1 -->
 
-見た目を決めるのに要ることだけを書く。目的と要件は [正本](docs/specs/index.adoc) にある。
+見た目を決めるのに要ることだけを書く。目的と要件は [正本](../../docs/specs/index.adoc) にある。
 
 ## Platform
 
@@ -22,9 +22,9 @@ web
 
 ## Capabilities and Constraints
 
-- 画面が満たすこと：[解説のページの要件](docs/specs/viewer/requirements.adoc)
-- 図、表、グラフ、動きの種類：[解説のデータの設計](docs/specs/guide/design.adoc)
-- 同梱できる書体とアイコン：[配布とライセンスの要件](docs/specs/distribution/requirements.adoc)
+- 画面が満たすこと：[解説のページの要件](../../docs/specs/viewer/requirements.adoc)
+- 図、表、グラフ、動きの種類：[解説のデータの設計](../../docs/specs/guide/design.adoc)
+- 同梱できる書体とアイコン：[配布とライセンスの要件](../../docs/specs/distribution/requirements.adoc)
 - オフラインで開ける 1 つの HTML。スマートフォンの画面には合わせない
 
 ## Product Principles
