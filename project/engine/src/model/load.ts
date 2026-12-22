@@ -68,14 +68,6 @@ const isYaml = (extension: string) => extension === "yaml";
 const imageType = (extension: string) => IMAGES[extension.toLowerCase()];
 
 // owldex-impl: guide.generic-location
-export function listGuides(guidesDir: string): string[] {
-  if (!existsSync(guidesDir)) return [];
-  return [...Deno.readDirSync(guidesDir)]
-    .map((entry) => entry.name)
-    .filter((name) => existsSync(`${guidesDir}/${name}/guide.yaml`))
-    .sort();
-}
-
 /** guide は、問題が 1 つもないときだけ返す。readable は、読めた所だけの解説で、検査に使う */
 export function loadGuide(
   guidesDir: string,

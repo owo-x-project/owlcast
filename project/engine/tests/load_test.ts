@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { cpSync } from "node:fs";
 import { checkReadable } from "../src/check/check.ts";
-import { listGuides, loadGuide } from "../src/model/load.ts";
+import { loadGuide } from "../src/model/load.ts";
 import { GUIDES, loadChanged, loadFiles, orderSystem, script, small } from "./guides.ts";
 
 const SCRIPT = "order-system/scripts/receive-order.yaml";
@@ -201,15 +201,14 @@ Deno.test("解説のフォルダの名前に、使えない文字があれば問
 });
 
 // owldex-test: guide.generic-location
-Deno.test("guide.yaml のないフォルダは、解説の一覧に出ない", () => {
+Deno.test("guide.yaml のないフォルダは、解説として扱わず、触らない", () => {
   const dir = Deno.makeTempDirSync();
-  for (const name of ["b-guide", "a-guide", "empty", "notes"]) Deno.mkdirSync(`${dir}/${name}`);
-  Deno.writeTextFileSync(`${dir}/a-guide/guide.yaml`, "");
-  Deno.writeTextFileSync(`${dir}/b-guide/guide.yaml`, "");
-  Deno.writeTextFileSync(`${dir}/notes/README.md`, "");
-  Deno.writeTextFileSync(`${dir}/guide.yaml`, "");
-  assert.deepEqual(listGuides(dir), ["a-guide", "b-guide"]);
-  assert.deepEqual(listGuides(`${dir}/none`), []);
+  Deno.mkdirSync(`${dir}/notes`);
+  Deno.writeTextFileSync(`${dir}/notes/README.md`, "別の文書");
+  const { guide, problems } = loadGuide(dir, "notes");
+  assert.equal(guide, null);
+  assert.deepEqual(problems.map(({ file }) => file), [`${dir}/notes/guide.yaml`]);
+  assert.deepEqual([...Deno.readDirSync(`${dir}/notes`)].map(({ name }) => name), ["README.md"]);
   Deno.removeSync(dir, { recursive: true });
 });
 
