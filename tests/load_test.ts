@@ -4,6 +4,7 @@
 // owldex-test: guide.as-of
 // owldex-test: check.all-problems
 import assert from "node:assert/strict";
+import { checkReadable } from "../src/check/check.ts";
 import { listGuides, loadGuide } from "../src/model/load.ts";
 import { GUIDES, loadChanged, loadFiles, orderSystem, script, small } from "./guides.ts";
 
@@ -152,6 +153,17 @@ Deno.test("文の途中の # から後ろが消える書き方は、問題にな
   assert.deepEqual(problems, []);
 });
 
+Deno.test("引用符で囲んだ文と、> で折り返した文の後のコメントは、問題にならない", () => {
+  const said = (text: string) => ({
+    "demo/scripts/item.yaml": small("scripts/item.yaml").replace("どう動くのだ？", () => text),
+  });
+  for (const text of ['"どう動くのだ？" # メモ', "'受付 #1 なのだ？' # メモ"]) {
+    assert.deepEqual(problemsOf(said(text)), [], text);
+  }
+  assert.deepEqual(problemsOf(said("> # メモ\n          どう動くのだ？")), []);
+  expectOne(said("どう動くのだ？ # メモ"), /item\.yaml:6: .*引用符/);
+});
+
 Deno.test("問題が 3 つあれば 3 つ返る", () => {
   const { problems } = loadChanged({
     [GUIDE]: (t) => t.replace("audience:", "audeince:").replace("goal:", "goal: 1 #"),
@@ -273,6 +285,32 @@ nodes:
   );
 });
 
+Deno.test("0 以下の node-width と size は問題になる", () => {
+  const map = (from: string, to: string) => ({ "demo/figures/map.yaml": MAP.replace(from, to) });
+  expectOne(map("size: [1200, 600]", "size: [1200, 0]"), /map\.yaml:2: 0 より大きい数/);
+  expectOne(map("size: [1200, 600]", "size: [-1200, 600]"), /map\.yaml:2: 0 より大きい数/);
+  for (const width of [0, -240]) {
+    expectOne(map("frames:", `node-width: ${width}\nframes:`), /map\.yaml:3: 0 より大きい数/);
+  }
+});
+
+// owldex-test: check.all-problems
+Deno.test("ファイルの名前のフォルダは、そのパスの問題になり、ほかの問題も出る", () => {
+  const problems = problemsOf({
+    "demo/figures/x.yaml/keep": "",
+    "demo/risks.yaml/keep": "",
+    "demo/scripts/item.yaml": script(["focus: [z]"]),
+  });
+  assert.equal(problems.length, 3, JSON.stringify(problems));
+  assert.match(problems[0], /figures\/x\.yaml:1: ファイルとして読めません/);
+  assert.match(problems[1], /risks\.yaml:1: ファイルとして読めません/);
+  assert.match(problems[2], /item\.yaml:8: .*z/);
+  expectOne({
+    "shared/icons/own.png/keep": "",
+    "demo/figures/map.yaml": MAP.replace("icon: user", "icon: own"),
+  }, /shared\/icons\/own\.png:1: ファイルとして読めません/);
+});
+
 const TABLE = `type: table
 title: 案の違い
 columns:
@@ -367,6 +405,21 @@ Deno.test("輪になった run は、組み合わせごとの問題になる", (
     "motions.yaml:2: run が輪になっています：y",
     "motions.yaml:4: run が輪になっています：x",
   ]);
+});
+
+Deno.test("motions.yaml の書き間違いは、それを使う run の問題にせず、場面の検査もしない", () => {
+  const { problems, readable, local } = loadFiles({
+    "demo/motions.yaml": "x:\n  - run: y\ny:\n  - fcus: [a]\n",
+    "demo/scripts/item.yaml": script(["run: x"], ["run: y"], [], []),
+  });
+  assert.deepEqual(problems.map((p) => `${p.file}:${p.line}`), ["demo/motions.yaml:4"]);
+  // 欠けた動きで姿を求めると、3 文続けて変わらないことになる
+  assert.deepEqual(checkReadable(readable, () => 3).map(local), []);
+  // 書いていない名前は、今までどおり問題にする
+  expectOne({
+    "demo/motions.yaml": "x:\n  - run: z\n",
+    "demo/scripts/item.yaml": script(["run: x"]),
+  }, /motions\.yaml:2: .*見つかりません：z/);
 });
 
 Deno.test("動きの名前は、その時に出ている図で確かめる", () => {
@@ -474,6 +527,7 @@ Deno.test("根拠、理由、質問、未決事項、用語の誤りは、その
   change("demo/evidence.yaml", "source: code", "source: cod", /evidence\.yaml:9: .*cod/);
   change("demo/reasons.yaml", "[spec]", "[spce]", /reasons\.yaml:6: .*spce/);
   change("demo/reasons.yaml", "map.a", "map.x", /reasons\.yaml:7: .*map\.x/);
+  change("demo/reasons.yaml", "map.a", "map.a.extra", /reasons\.yaml:7: .*map\.a\.extra/);
   change("demo/open-items.yaml", "[即時, 毎晩]", "[即時]", /open-items\.yaml:4: .*2 つ以上/);
   change("demo/open-items.yaml", "  affects: 費用\n", "", /open-items\.yaml:2: .*affects/);
   change("demo/open-items.yaml", "  decide-by: 公開の後\n", "", /open-items\.yaml:8: .*decide-by/);
@@ -513,4 +567,18 @@ Deno.test("shared/icons/ の画像を使え、Lucide と同じ名前なら画像
     { "shared/icons/server.svg": svg, "shared/icons/server.png": "x" },
     /shared\/icons\/server\.svg:1: .*2 つ/,
   );
+});
+
+Deno.test("アイコンの拡張子は、.jpeg でも大文字でもよい", () => {
+  const { guide, problems } = loadFiles({
+    "shared/icons/photo.jpeg": "x",
+    "shared/icons/logo.PNG": "y",
+    "demo/figures/map.yaml": MAP.replace("icon: user", "icon: photo")
+      .replace("icon: mail", "icon: logo"),
+  });
+  assert.deepEqual(problems, []);
+  assert.deepEqual(guide!.images, {
+    logo: `data:image/png;base64,${btoa("y")}`,
+    photo: `data:image/jpeg;base64,${btoa("x")}`,
+  });
 });

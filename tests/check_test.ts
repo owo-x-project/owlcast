@@ -119,6 +119,13 @@ Deno.test("どこからも使われていない根拠、図、質問、名前を
   assert.deepEqual(found.map((p) => p.split(": ")[0]), ["motions.yaml:1", "motions.yaml:3"]);
 });
 
+Deno.test("目次のどこにも載せていない台本は、使われていないので問題になる", () => {
+  const spare = { "demo/scripts/spare.yaml": script(["focus: [a]"]) };
+  expectOne(check(spare), /scripts\/spare\.yaml:1: .*使われていない台本.*spare/);
+  const deep = GUIDE + "deep-dives:\n  - {group: ほか, items: [spare]}\n";
+  assert.deepEqual(check({ ...spare, "demo/guide.yaml": deep }), []);
+});
+
 Deno.test("extends の元、案ごとの図、理由から指した根拠は、使われていると数える", () => {
   const files = {
     "demo/guide.yaml": OPTIONS,

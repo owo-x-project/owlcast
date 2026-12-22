@@ -31,9 +31,10 @@ import {
   record,
   Source,
   text,
+  unreadable,
 } from "./parse.ts";
 import { motion, type Names, script } from "./script.ts";
-import type { Diagram, Figure, Guide, Problem, Scene } from "./types.ts";
+import type { Diagram, Figure, Guide, Motion, Problem, Scene } from "./types.ts";
 
 const guideFile = (item: Parse<string>) =>
   object({
@@ -54,18 +55,24 @@ const IMAGES: Record<string, string> = {
   svg: "image/svg+xml",
   png: "image/png",
   jpg: "image/jpeg",
+  jpeg: "image/jpeg",
   webp: "image/webp",
 };
 
-/** 拡張子が extensions のどれかのファイルを、名前の順に返す */
-function filesIn(dir: string, extensions: string[]): { file: string; stem: string }[] {
+/** 拡張子が ok に合うファイルを、名前の順に返す */
+function filesIn(
+  dir: string,
+  ok: (extension: string) => boolean,
+): { file: string; stem: string }[] {
   if (!existsSync(dir)) return [];
   return [...Deno.readDirSync(dir)]
     .map(({ name }) => ({ file: `${dir}/${name}`, stem: name.slice(0, name.lastIndexOf(".")) }))
-    .filter(({ file }) => extensions.includes(extensionOf(file)))
+    .filter(({ file }) => ok(extensionOf(file)))
     .sort((a, b) => a.file < b.file ? -1 : 1);
 }
 const extensionOf = (file: string) => file.slice(file.lastIndexOf(".") + 1);
+const isYaml = (extension: string) => extension === "yaml";
+const imageType = (extension: string) => IMAGES[extension.toLowerCase()];
 
 // owldex-impl: guide.generic-location
 export function listGuides(guidesDir: string): string[] {
@@ -103,7 +110,7 @@ export function loadGuide(
   );
   const options = policy && (policy.options ?? []).map(({ id }) => id);
 
-  const icons = filesIn(`${guidesDir}/shared/icons`, Object.keys(IMAGES));
+  const icons = filesIn(`${guidesDir}/shared/icons`, (extension) => !!imageType(extension));
   for (const [i, { file, stem }] of icons.entries()) {
     if (icons[i - 1]?.stem === stem) {
       problems.push({ file, line: 1, message: `同じ名前のアイコンが 2 つあります：${stem}` });
@@ -121,8 +128,8 @@ export function loadGuide(
   const at: Parse<string> = (node, source) => {
     const value = text(node, source);
     if (value === undefined) return;
-    const [base, id] = value.split(".");
-    const shown = bases.includes(base) ? versions({ ...known, figures }, base) : [];
+    const [base, id, ...rest] = value.split(".");
+    const shown = !rest.length && bases.includes(base) ? versions({ ...known, figures }, base) : [];
     return !shown || shown.some((f) => f.type === "diagram" && f.nodes.some((n) => n.id === id))
       ? value
       : source.problem(node, `マークを付ける「<図>.<ノード>」が見つかりません：${value}`);
@@ -152,12 +159,12 @@ export function loadGuide(
   };
   // run は、同じファイルの後ろにある組み合わせも指せる
   const motions = file("motions", filled(list(motion(names))));
-  const loops = runProblems(motions.values);
+  const loops = runProblems(motions.values, motions.names);
   problems.push(...loops);
   names.motions = motions.names;
 
   const items: Guide["items"] = {};
-  for (const { file, stem } of filesIn(`${dir}/scripts`, ["yaml"])) {
+  for (const { file, stem } of filesIn(`${dir}/scripts`, isYaml)) {
     const item = read(file, script(names));
     if (item) items[stem] = item;
   }
@@ -184,8 +191,12 @@ export function loadGuide(
   };
   const used = usedIcons(guide);
   for (const { file, stem } of icons.filter(({ stem }) => used.has(stem))) {
-    const bytes = Deno.readFileSync(file);
-    guide.images[stem] = `data:${IMAGES[extensionOf(file)]};base64,${bytes.toBase64()}`;
+    try {
+      const bytes = Deno.readFileSync(file);
+      guide.images[stem] = `data:${imageType(extensionOf(file))};base64,${bytes.toBase64()}`;
+    } catch (error) {
+      problems.push(unreadable(file, error));
+    }
   }
   // 読めなかった台本は目次からも外し、読めなかった図や動きを使う場面は、姿を求められないので外す
   const listed = (names: string[]) => names.filter((name) => Object.hasOwn(items, name));
@@ -208,7 +219,7 @@ function readFigures(
   icons: string[],
   problems: Problem[],
 ) {
-  const files = new Map(filesIn(dir, ["yaml"]).map(({ file, stem }) => [stem, file]));
+  const files = new Map(filesIn(dir, isYaml).map(({ file, stem }) => [stem, file]));
   const done = new Map<string, Figure | undefined>();
   const reading = new Set<string>();
   const read = (stem: string): Figure | undefined => {
@@ -279,7 +290,8 @@ export function usedIcons({ figures, items, motions }: Guide): Set<string> {
   ].flatMap(({ icon }) => icon ?? []));
 }
 
-function runProblems(motions: Guide["motions"]): Problem[] {
+/** known は、指せる名前。読めない動きがあれば undefined で、見つかるかは確かめない */
+function runProblems(motions: Guide["motions"], known: string[] | undefined): Problem[] {
   return Object.entries(motions).flatMap(([start, parts]) => {
     const reaches = (name: string, passed: string[]): boolean =>
       name === start ||
@@ -288,7 +300,7 @@ function runProblems(motions: Guide["motions"]): Problem[] {
     return inside(parts).flatMap((m) =>
       "run" in m && reaches(m.run, [])
         ? [problemAt(m, `run が輪になっています：${m.run}`)]
-        : "run" in m && !Object.hasOwn(motions, m.run)
+        : "run" in m && known && !known.includes(m.run)
         ? [problemAt(m, `名前を付けた動きが見つかりません：${m.run}`)]
         : []
     );
@@ -296,8 +308,13 @@ function runProblems(motions: Guide["motions"]): Problem[] {
 }
 
 function readableScene(guide: Guide, scene: Scene): boolean {
-  const motions = scene.lines.flatMap(({ motion }) => inside(motion));
-  if (motions.some((m) => "run" in m && !guide.motions[m.run])) return false;
+  const motions = scene.lines.flatMap(({ motion }) => motion);
+  // 輪になった run があれば、guide.motions は空なので、必ず終わる
+  const readable = (parts: Motion[]): boolean =>
+    inside(parts).every((m) =>
+      !("run" in m) || Object.hasOwn(guide.motions, m.run) && readable(guide.motions[m.run])
+    );
+  if (!readable(motions)) return false;
   const { events } = expand(motions, guide.motions, 0);
   const shown = events.flatMap(({ motion }) => "show" in motion ? [motion.show] : []);
   return [scene.figure, ...shown].every((name) => versions(guide, name));
