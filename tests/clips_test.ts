@@ -42,6 +42,9 @@ Deno.test("英単語どうしと、数字どうしの間の空白は残す", () 
     spoken("注文 API は Google Cloud Storage に置く"),
     "注文APIはGoogle Cloud Storageに置く",
   );
+  // 数字の付いた名前も、英単語と数える
+  assert.equal(spoken("AWS EC2 S3 を使う"), "AWS EC2 S3を使う");
+  assert.equal(spoken("S3 Bucket に置く"), "S3 Bucketに置く");
   assert.equal(spoken("1 2 と １ ２ を足す"), "1 2と１ ２を足す");
   assert.equal(spoken("Café Latte を出す"), "Café Latteを出す");
 });

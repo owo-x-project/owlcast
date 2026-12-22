@@ -25,14 +25,19 @@ export function clipKey(text: string, speaker: Speaker, voice = VOICE): string {
   return createHash("sha256").update(JSON.stringify([text, styles[speaker], rest])).digest("hex");
 }
 
-/** 数字どうしと、英単語どうし。ほかの所の半角の空白では、声が止まり、「1 件」を「イチ、ケン」と読む */
-const KEEPS_GAP = [/^\p{Nd}{2}$/u, /^[[\p{ASCII}\p{Script=Latin}]--\p{Nd}]{2}$/v];
+/** 半角の空白と、その両隣の、英字、数字、記号の続き。日本語に接する側は空になる */
+const GAP =
+  /([[\p{ASCII}\p{Script=Latin}\p{Nd}]--\s]*) +(?=([[\p{ASCII}\p{Script=Latin}\p{Nd}]--\s]*))/gv;
+const isNumber = (word: string) => /\p{Nd}/u.test(word) && !/\p{L}/u.test(word);
 
-/** 読み方は、空白を含む語にも当たるよう、空白を詰める前の文に当てる */
+/**
+ * 英単語どうしと数字どうしの間を除いて、空白を詰める。声がそこで止まり、「1 件」を「イチ、ケン」と読むため。
+ * 読み方は、空白を含む語にも当たるよう、詰める前の文に当てる
+ */
 export const spokenText = (guide: Guide, line: Line) =>
   applyReadings(line.text, guide.readings).replace(
-    /(\S) +(?=(\S))/gu,
-    (gap, before, after) => KEEPS_GAP.some((kept) => kept.test(before + after)) ? gap : before,
+    GAP,
+    (gap, before, after) => before && after && isNumber(before) === isNumber(after) ? gap : before,
   );
 
 export const lineKey = (guide: Guide, line: Line) => clipKey(spokenText(guide, line), line.speaker);
