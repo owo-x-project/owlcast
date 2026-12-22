@@ -44,9 +44,6 @@ jobs:
         run: deno test --allow-all tests/executable_test.ts
         env:
           OWLCAST_EXE: dist/owlcast${{ runner.os == 'Windows' && '.exe' || '' }}
-      # macOS の既定の一時フォルダはパスが長く、テストがその中に作ると、ブラウザーのソケットのパスが上限を超える
-      - if: runner.os == 'macOS'
-        run: echo TMPDIR=/tmp >>"$GITHUB_ENV"
       - run: deno task test
 
   browsers:

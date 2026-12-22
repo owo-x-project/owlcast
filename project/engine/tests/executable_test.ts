@@ -14,8 +14,7 @@ const { os, arch } = Deno.build;
 async function withProject(
   test: (owlcast: (...args: string[]) => Promise<string>, dir: string) => Promise<void>,
 ) {
-  // macOS の既定の一時フォルダはパスが長く、中に置くとブラウザーのソケットのパスが上限を超える
-  const dir = Deno.makeTempDirSync(os === "windows" ? {} : { dir: "/tmp" });
+  const dir = Deno.makeTempDirSync();
   const temporary = join(dir, "t");
   Deno.mkdirSync(temporary);
   cpSync(GUIDES, join(dir, "docs/guides"), { recursive: true });
