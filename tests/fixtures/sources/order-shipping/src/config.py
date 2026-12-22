@@ -1,0 +1,7 @@
+"""本番の設定。"""
+
+QUEUE_NAME = "orders"
+PAYMENT_TIMEOUT_SECONDS = 8
+PAYMENT_MAX_RETRY = 3
+SHIPPING_HOUR = 22
+OPERATOR_CHANNEL = "chat:operations"

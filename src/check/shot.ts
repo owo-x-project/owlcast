@@ -4,9 +4,8 @@ import { existsSync } from "node:fs";
 import { assets } from "../assets.ts";
 import { exportHtml, marksOf } from "../export/html.ts";
 import type { Guide, Line } from "../model/types.ts";
-import { optionsOf } from "../timeline/events.ts";
+import { listedItems, optionsOf } from "../timeline/events.ts";
 import { type CompiledScene, compileScene, stateAt } from "../timeline/timeline.ts";
-import { listedItems } from "../voice/clips.ts";
 import type { Browser } from "./browser.ts";
 
 /** 場面 1 つを、案 1 つで見たときの画像。name はファイルの名前の始め */
@@ -69,8 +68,7 @@ export async function makeShots(
   if (gone.length) save();
   if (!wanted.length) return [];
 
-  const itemsOf = () => listedItems(guide);
-  const browser = await open(exportHtml([guide], new Map(), itemsOf, (_, line) => seconds(line)));
+  const browser = await open(exportHtml([guide], new Map(), (_, line) => seconds(line)));
   const files: string[] = [];
   try {
     Deno.mkdirSync(dir, { recursive: true });
