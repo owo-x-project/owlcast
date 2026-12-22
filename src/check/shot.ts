@@ -31,12 +31,13 @@ const fileOf = (dir: string, name: string, number: number) => `${dir}/${name}.${
  */
 export async function makeShots(
   guide: Guide,
+  guideName: string,
   seconds: (line: Line) => number,
   dir: string,
   scenes: string[],
   open: (html: string) => Promise<Browser>,
 ): Promise<string[]> {
-  const all = plan(guide, seconds);
+  const all = plan(guide, guideName, seconds);
   const known = [...new Set(all.map(({ scene }) => scene))];
   const missing = scenes.filter((scene) => !known.includes(scene));
   if (missing.length) {
@@ -56,7 +57,9 @@ export async function makeShots(
     delete made[name];
   };
   const names = all.map(({ name }) => name);
-  const gone = Object.keys(made).filter((name) => !names.includes(name));
+  // 同じフォルダに、別の解説の画像があってもよい
+  const gone = Object.keys(made)
+    .filter((name) => name.startsWith(`${guideName}.`) && !names.includes(name));
   const wanted = all.filter(({ name, scene, hash, times }) =>
     scenes.length
       ? scenes.includes(scene)
@@ -88,7 +91,7 @@ export async function makeShots(
   return files;
 }
 
-function plan(guide: Guide, seconds: (line: Line) => number): Shot[] {
+function plan(guide: Guide, guideName: string, seconds: (line: Line) => number): Shot[] {
   const scenes = listedItems(guide).flatMap((item) =>
     guide.items[item].scenes.map((scene) => ({ item, scene }))
   );
@@ -104,7 +107,7 @@ function plan(guide: Guide, seconds: (line: Line) => number): Shot[] {
       ...version,
       index,
       scene: `${item}/${scene.id}`,
-      name: [item, scene.id, ...same ? [] : [version.option]].join("."),
+      name: [guideName, item, scene.id, ...same ? [] : [version.option]].join("."),
     }));
   });
 }

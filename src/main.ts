@@ -1,6 +1,6 @@
 import { parseArgs } from "node:util";
 import { checkGuide, checkReadable } from "./check/check.ts";
-import { estimateSeconds } from "./check/estimate.ts";
+import { estimateSeconds, PACES } from "./check/estimate.ts";
 import { findBrowser, openBrowser } from "./check/browser.ts";
 import { makeShots } from "./check/shot.ts";
 import { exportHtml } from "./export/html.ts";
@@ -37,20 +37,26 @@ function load(name: string): Guide {
   throw new Stop(list(problems));
 }
 
-/** 声があればその長さ、なければ見込み */
-const secondsOf = (guide: Guide, clips: ReturnType<typeof readClips>["clips"]) => (line: Line) => {
+/** 声があればその長さ、なければ見込みの pace 倍 */
+const secondsOf = (
+  guide: Guide,
+  clips: ReturnType<typeof readClips>["clips"],
+  pace = 1,
+) =>
+(line: Line) => {
   const clip = clips.get(lineKey(guide, line));
-  return clip ? webmSeconds(clip) : estimateSeconds(guide, line);
+  return clip ? webmSeconds(clip) : estimateSeconds(guide, line) * pace;
 };
 
 /** 読めない所があっても、読めた所は検査する。問題があれば、すべて挙げて止まる */
 function checked(name: string) {
   const { guide, readable, problems } = loadGuide(GUIDES, name);
   const { clips, missing } = readClips(readable, cacheDir());
-  const seconds = secondsOf(readable, clips);
+  // 声のない文は、長さが決まっていない。遅く話した場合にだけ出る問題も、声を作る前に見つける
+  const lengths = (missing.length ? PACES : [1]).map((pace) => secondsOf(readable, clips, pace));
   const found = guide
-    ? checkGuide(guide, seconds)
-    : [...problems, ...checkReadable(readable, seconds)];
+    ? checkGuide(guide, ...lengths)
+    : [...problems, ...checkReadable(readable, ...lengths)];
   return { guide: readable, problems: found, clips, missing };
 }
 
@@ -70,7 +76,14 @@ async function shot(name: string, dir: string, scenes: string[]) {
     );
   }
   const seconds = secondsOf(guide, readClips(guide, cacheDir()).clips);
-  const files = await makeShots(guide, seconds, dir, scenes, (html) => openBrowser(browser, html));
+  const files = await makeShots(
+    guide,
+    name,
+    seconds,
+    dir,
+    scenes,
+    (html) => openBrowser(browser, html),
+  );
   console.log(files.length ? files.join("\n") : "前に作ったときから変わった場面はありません");
 }
 

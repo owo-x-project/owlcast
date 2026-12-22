@@ -82,7 +82,7 @@ function draw() {
   build(state);
   if (view instanceof FigureView) {
     view.show(state, figure.clientWidth, figure.clientHeight, hasNotes);
-  } else view?.show(state, 1);
+  } else view?.show(state, 1, hasNotes);
   if (state.board) board?.show(state, state.board.shown);
 
   const line = lines[state.line];

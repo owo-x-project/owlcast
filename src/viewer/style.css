@@ -263,6 +263,9 @@ body {
   padding: 40px max(40px, calc(50% - 440px));
   border: 0;
 }
+.board.alone.noted {
+  bottom: 80px;
+}
 .board h2 {
   margin: 0 0 16px;
   font-size: 18px;
@@ -300,14 +303,22 @@ body {
   color: var(--now-ink);
   font-weight: 700;
 }
+.bar-rows {
+  display: grid;
+  grid-template-columns: 104px 1fr max-content;
+  gap: 0 12px;
+}
 .bar-row {
   display: grid;
-  grid-template-columns: 104px 1fr 80px;
-  gap: 12px;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: center;
   margin-bottom: 16px;
   padding: 8px;
   border-radius: 8px;
+}
+.bar-row > :first-child {
+  overflow-wrap: anywhere;
 }
 .bar-row > :last-child {
   text-align: right;
@@ -322,7 +333,8 @@ body {
 }
 .legend {
   display: flex;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 4px 16px;
   margin-top: 8px;
   font-size: 13px;
 }

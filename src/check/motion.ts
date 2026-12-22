@@ -1,9 +1,9 @@
 // owldex-impl: check.motions
 // owldex-impl: check.no-waiting
-import { problemAt } from "../model/parse.ts";
+import { fileOf, problemAt } from "../model/parse.ts";
 import { SCREEN_PARTS } from "../model/script.ts";
 import type { Guide, Line, Problem, Scene } from "../model/types.ts";
-import { type Event, nodesIn, optionsOf, targetsOf } from "../timeline/events.ts";
+import { type Event, itemsIn, nodesIn, optionsOf, targetsOf } from "../timeline/events.ts";
 import { type CompiledScene, compileScene, type State, stateAt } from "../timeline/timeline.ts";
 
 const SAME_LINES = 3;
@@ -11,21 +11,30 @@ const NOTE_ONLY_LINES = 4;
 /** 始まりの直前の姿を見るために、戻す時間 */
 const JUST = 1e-6;
 
-/** 場面 1 つの、変わらない所と、途中で切れる動き。案ごとに求める */
+/** 変わらない所と、途中で切れる動き。場面と案ごとに求める */
 export function motionProblems(
   guide: Guide,
-  scene: Scene,
+  scenes: Scene[],
   seconds: (line: Line) => number,
 ): Problem[] {
-  const options = optionsOf(guide);
-  const compiled = options.map((option) => compileScene(guide, scene, option, seconds));
-  const problems = compiled.flatMap((c, i) => [
-    ...cutMotions(c),
-    ...stillLines(c, scene.lines, guide.options?.[i]?.name),
-  ]);
-  // 案によって変わる所と変わらない所があるのはよい。どの案でも変わらない動きだけを問題にする
-  for (const [i, { motion }] of compiled[0].events.entries()) {
-    if (!compiled.some((c) => changes(guide, c, c.events[i]))) {
+  const problems: Problem[] = [];
+  const events = new Map<Event["motion"], boolean>();
+  for (const scene of scenes) {
+    for (const [i, option] of optionsOf(guide).entries()) {
+      const compiled = compileScene(guide, scene, option, seconds);
+      problems.push(
+        ...cutMotions(guide, compiled, scene),
+        ...stillLines(compiled, scene.lines, guide.options?.[i]?.name),
+      );
+      for (const event of compiled.events) {
+        const { motion } = event;
+        events.set(motion, events.get(motion) || changes(guide, compiled, event));
+      }
+    }
+  }
+  // 案や、名前を付けた動きを使う所によって、変わったり変わらなかったりするのはよい
+  for (const [motion, changed] of events) {
+    if (!changed) {
       problems.push(problemAt(motion, `${partOf(motion)} を書いていますが、図の姿が変わりません`));
     }
   }
@@ -74,42 +83,73 @@ function appears(scene: CompiledScene, { motion }: Event, state: State): boolean
   return !ids.length || ids.some((id) => shown.some((key) => has(scene.figures[key], id)));
 }
 
+/** 隠したままのノードと、それにつながる線は見えない */
+function isSeen({ figures }: CompiledScene, { figure, board, hidden }: State, id: string) {
+  if (board && itemsIn(figures[board.figure]).includes(id)) return true;
+  const shown = figures[figure];
+  if (shown.type !== "diagram") return true;
+  const line = shown.lines?.find((line) => line.id === id);
+  const nodes = line ? [line.from, line.to] : nodesIn(shown, id);
+  return nodes.length > 0 && (line ? nodes.every(isOut) : nodes.some(isOut));
+  function isOut(node: string) {
+    return (hidden[node] ?? 0) < 1;
+  }
+}
+
 /** event があるときとないときの姿を比べる */
 function changes(guide: Guide, scene: CompiledScene, event: Event): boolean {
   const { motion, start, seconds } = event;
-  if ("pulse" in motion) return motion.pulse.some((id) => glows(guide, stateAt(scene, start), id));
+  const end = start + seconds;
+  if ("pulse" in motion) {
+    return motion.pulse.some((id) =>
+      [start, end].some((t) => glows(guide, scene, stateAt(scene, t), id))
+    );
+  }
+  const [, ids] = targetsOf(motion);
+  // 先に寄っておいて、後から出すこともある
+  const later = scene.events.filter((other) => other.start >= start)
+    .map((other) => other.start + other.seconds);
+  const seen = !ids.length || [start, end, ...later].some((t) => {
+    const state = stateAt(scene, t);
+    return ids.some((id) => isSeen(scene, state, id));
+  });
+  if (!seen) return false;
   const without = { ...scene, events: scene.events.filter((other) => other !== event) };
-  return [start, start + seconds].some((t) => lookAt(scene, t).all !== lookAt(without, t).all) ||
+  return [start, end].some((t) => lookAt(scene, t).all !== lookAt(without, t).all) ||
     // 途中で切れて姿が変わらないものは、切れる方だけを問題にする
-    scene.events.some((other) => cuts(scene, event, other));
+    scene.events.some((other) => cuts(guide, scene, event, other));
 }
 
-/** マークは、出ている図のノードに付いているときだけ見える */
-function glows(guide: Guide, { figure }: State, id: string): boolean {
+/** マークは、出ている図の、出ているノードに付いているときだけ見える */
+function glows(guide: Guide, scene: CompiledScene, state: State, id: string): boolean {
   if (SCREEN_PARTS.includes(id)) return true;
-  const shown = guide.figures[figure];
-  const [base] = figure.split(".");
+  const shown = guide.figures[state.figure];
+  const [base] = state.figure.split(".");
   return [guide.reasons, guide.risks, guide["open-items"]]
     .flatMap((items) => Object.hasOwn(items, id) ? items[id].at ?? [] : [])
     .some((at) =>
-      shown.type === "diagram" && shown.nodes.some((node) => at === `${base}.${node.id}`)
+      shown.type === "diagram" &&
+      shown.nodes.some((node) => at === `${base}.${node.id}` && isSeen(scene, state, node.id))
     );
 }
 
-function cutMotions(scene: CompiledScene): Problem[] {
+function cutMotions(guide: Guide, scene: CompiledScene, { id, lines }: Scene): Problem[] {
   return scene.events.flatMap((event) => {
-    const by = scene.events.find((other) => cuts(scene, event, other));
+    const by = scene.events.find((other) => cuts(guide, scene, event, other));
     if (!by) return [];
     const round = (seconds: number) => Number(seconds.toFixed(2));
+    // 名前を付けた動きは、使った所が分からないと直せない
+    const named = fileOf(event.motion) !== fileOf(lines[0]);
     const message =
       `${partOf(event.motion)} が途中で切れます。${round(event.seconds)} 秒の動きですが、` +
-      `${round(by.start - event.start)} 秒後に ${partOf(by.motion)} が始まります`;
+      `${round(by.start - event.start)} 秒後に ${partOf(by.motion)} が始まります` +
+      (named ? `（場面：${id}）` : "");
     return [problemAt(event.motion, message)];
   });
 }
 
 /** next が、event の終わる前に始まって、その動きを止めるか */
-function cuts(scene: CompiledScene, event: Event, next: Event): boolean {
+function cuts(guide: Guide, scene: CompiledScene, event: Event, next: Event): boolean {
   const order = scene.events.indexOf(next) - scene.events.indexOf(event);
   if (order <= 0 || next.start >= event.start + event.seconds - JUST) return false;
   const [a, b] = [event.motion, next.motion];
@@ -119,9 +159,15 @@ function cuts(scene: CompiledScene, event: Event, next: Event): boolean {
   }
   const part = partOf(a);
   if ("clear" in b) return CLEARED.includes(part);
-  if ("show" in b) {
+  if ("show" in b || "option" in b) {
     const replaced = state.figure !== stateAt(scene, next.start - JUST).figure;
-    return replaced ? !["note", "stamp"].includes(part) : ERASED_BY_SHOW.includes(part);
+    if (!replaced) return "show" in b && ERASED_BY_SHOW.includes(part);
+    if ("note" in a || "stamp" in a) return false;
+    if ("pulse" in a) return !a.pulse.some((id) => glows(guide, scene, state, id));
+    // 案を替えても同じ名前があれば、続きから進む
+    if ("option" in b && "flow" in a) return !a.flow.every((id) => isSeen(scene, state, id));
+    if ("option" in b && "count" in a) return !isSeen(scene, state, a.count.at);
+    return true;
   }
   const share = (x: string[], y: string[]) => x.some((id) => y.includes(id));
   if ("focus" in a) return "focus" in b;

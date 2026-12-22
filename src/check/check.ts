@@ -6,6 +6,7 @@ import type { Guide, Line, Motion, Problem } from "../model/types.ts";
 import { inside } from "../timeline/events.ts";
 import { textWidth } from "../timeline/geometry.ts";
 import { spokenText } from "../voice/clips.ts";
+import { boardProblems } from "./board.ts";
 import { mismatch } from "./evidence.ts";
 import { figureProblems } from "./figure.ts";
 import { motionProblems } from "./motion.ts";
@@ -17,14 +18,16 @@ const NOTE_TITLE_WIDTH = 13;
 const NOTE_TEXT_WIDTH = 15;
 const STAMP_WIDTH = 9;
 
-/** seconds は、文の長さ。クリップがあればその長さ、なければ見込み */
-export const checkGuide = (guide: Guide, seconds: (line: Line) => number): Problem[] => [
+type Seconds = (line: Line) => number;
+
+/** lengths は、文の長さ。声がなく、長さが決まっていなければ、ありうる長さを短い順に渡す */
+export const checkGuide = (guide: Guide, ...lengths: Seconds[]): Problem[] => [
   ...unused(guide),
-  ...checkReadable(guide, seconds),
+  ...checkReadable(guide, ...lengths),
 ];
 
 /** 読めない所があって、使われているかを決められない解説の検査 */
-export function checkReadable(guide: Guide, seconds: (line: Line) => number): Problem[] {
+export function checkReadable(guide: Guide, ...lengths: Seconds[]): Problem[] {
   const scenes = Object.values(guide.items).flatMap(({ scenes }) => scenes);
   const lines = scenes.flatMap(({ lines }) => lines);
   const motions = [
@@ -39,10 +42,16 @@ export function checkReadable(guide: Guide, seconds: (line: Line) => number): Pr
     ...lines.flatMap((line) => lineProblems(guide, line)),
     ...inside(motions).flatMap(noteProblems),
     ...Object.values(guide.figures).flatMap((f) => f.type === "diagram" ? figureProblems(f) : []),
-    ...scenes.flatMap((scene) => motionProblems(guide, scene, seconds)),
+    ...boardProblems(guide, scenes, lengths[0]),
+    ...lengths.flatMap((seconds) => motionProblems(guide, scenes, seconds)),
   ];
-  // 受け継いだ図や、案ごとの同じ問題は 1 度だけ出す
-  return [...new Map(problems.map((problem) => [JSON.stringify(problem), problem])).values()];
+  // 受け継いだ図、案、文の長さを替えても同じ問題は、秒の数が違っても 1 度だけ出す
+  const known = new Map<string, Problem>();
+  for (const problem of problems) {
+    const key = JSON.stringify(problem).replace(/[\d.]+ 秒/g, "");
+    if (!known.has(key)) known.set(key, problem);
+  }
+  return [...known.values()];
 }
 
 function lineProblems(guide: Guide, line: Line): Problem[] {

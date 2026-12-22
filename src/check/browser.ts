@@ -6,6 +6,8 @@ import { pathToFileURL } from "node:url";
 const [WIDTH, HEIGHT] = [1280, 720];
 const START_SECONDS = 30;
 const CLOSE_SECONDS = 5;
+/** 途中で止められたときも、ブラウザーと一時フォルダを片付ける */
+const SIGNALS: Deno.Signal[] = Deno.build.os === "windows" ? ["SIGINT"] : ["SIGINT", "SIGTERM"];
 
 const APPS = {
   linux: [
@@ -29,6 +31,10 @@ export function findBrowser(
   env: Record<string, string> = Deno.env.toObject(),
   exists: (file: string) => boolean = existsSync,
 ): string | undefined {
+  // Windows の環境変数は、ProgramFiles のように大文字と小文字が混ざった名前で返る
+  if (os === "windows") {
+    env = Object.fromEntries(Object.entries(env).map(([key, value]) => [key.toUpperCase(), value]));
+  }
   const own = env.OWLCAST_BROWSER;
   if (own) {
     if (exists(own)) return own;
@@ -60,41 +66,52 @@ export async function openBrowser(file: string, html: string): Promise<Browser> 
   // ユーザーの使っているブラウザーの設定に触らないよう、設定の置き場も一時のものにする
   const dir = await Deno.makeTempDir({ prefix: "owlcast-shot-" });
   await Deno.writeTextFile(`${dir}/page.html`, html);
-  const process = new Deno.Command(file, {
-    args: [
-      "--headless=new",
-      "--remote-debugging-port=0",
-      `--user-data-dir=${dir}/profile`,
-      "--no-first-run",
-      "--no-default-browser-check",
-      "--hide-scrollbars",
-      "about:blank",
-    ],
-    stdin: "null",
-    stdout: "null",
-    stderr: "piped",
-  }).spawn();
+  let process: Deno.ChildProcess | undefined;
   let stderr: Promise<void> = Promise.resolve();
-  let send: Send | undefined;
-  const quit = async () => {
-    // ファイルが起動用のスクリプトだと、それを止めても本体が残る。つながっていれば、本体に閉じさせる
-    const closed = send?.("Browser.close").then(() => Promise.all([process.status, stderr]));
-    const limit = delay(closed ? CLOSE_SECONDS * 1000 : 0, null, { ref: false });
+  let connecting: Promise<Send> | undefined;
+  const close = async () => {
+    // ファイルが起動用のスクリプトだと、それを止めても本体が残る。つながってから、本体に閉じさせる
+    const closed = connecting?.then((send) => send("Browser.close"))
+      .then(() => Promise.all([process?.status, stderr]));
+    const limit = delay(CLOSE_SECONDS * 1000, null, { ref: false });
     await Promise.race([closed, limit]).catch(() => {});
     try {
-      process.kill();
+      process?.kill();
     } catch { /* もう終わっている */ }
     rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   };
+  let closing: Promise<void> | undefined;
+  const quit = () => {
+    for (const signal of SIGNALS) Deno.removeSignalListener(signal, stop);
+    return closing ??= close();
+  };
+  const stop = () => quit().finally(() => Deno.exit(1));
+  for (const signal of SIGNALS) Deno.addSignalListener(signal, stop);
   try {
+    process = new Deno.Command(file, {
+      args: [
+        "--headless=new",
+        "--remote-debugging-port=0",
+        `--user-data-dir=${dir}/profile`,
+        "--no-first-run",
+        "--no-default-browser-check",
+        // 更新を取りに行き、一時フォルダに残していく
+        "--disable-component-update",
+        "--hide-scrollbars",
+        "about:blank",
+      ],
+      stdin: "null",
+      stdout: "null",
+      stderr: "piped",
+    }).spawn();
     const listening = Promise.withResolvers<string>();
     stderr = readAddress(process.stderr, listening);
     const timer = setTimeout(
       () => listening.reject(new Error(`ブラウザーが ${START_SECONDS} 秒で起動しませんでした`)),
       START_SECONDS * 1000,
     );
-    const address = await listening.promise.finally(() => clearTimeout(timer));
-    const call = send = await connect(address);
+    connecting = listening.promise.finally(() => clearTimeout(timer)).then(connect);
+    const call = await connecting;
     const { targetInfos } = await call("Target.getTargets");
     const page = targetInfos.find((target: { type: string }) => target.type === "page");
     const { sessionId } = await call("Target.attachToTarget", {
@@ -121,12 +138,17 @@ export async function openBrowser(file: string, html: string): Promise<Browser> 
     const loaded = call.once("Page.loadEventFired");
     await call("Page.navigate", { url: pathToFileURL(`${dir}/page.html`).href }, sessionId);
     await loaded;
+    const capture = async () => {
+      const { data } = await call("Page.captureScreenshot", { format: "png" }, sessionId);
+      return Uint8Array.fromBase64(data);
+    };
+    // 起動して最初の 1 枚は、画面の一部が並んだ壊れた画像になることがあるので、捨てる
+    await capture();
     return {
       async capture(scene, time, option) {
         const args = [scene, time, option ?? undefined].map((value) => JSON.stringify(value));
         await inPage(`owlcast.show(${args.join(",")})`);
-        const { data } = await call("Page.captureScreenshot", { format: "png" }, sessionId);
-        return Uint8Array.fromBase64(data);
+        return capture();
       },
       close: quit,
     };

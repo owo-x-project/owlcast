@@ -1,9 +1,12 @@
 import type { Guide, Line } from "../model/types.ts";
 import { spokenText } from "../voice/clips.ts";
 
+/** 実際の声は、見込みの 1 倍から 1.9 倍になる。検査では、この倍率の長さをどれも試す */
+export const PACES = [1, 1.4, 1.9];
+
 /**
  * 声を作る前の、文の長さの見込み（秒）。
- * 実際より長く見込むと、声を作った後にだけ「途中で切れる動き」が見つかるので、短めにする。
+ * 実際より短めにし、長くなる分は PACES で補う。
  * 値は、四国めたんとずんだもんの声の長さを測って決めた。ずんだもんの方がゆっくり話す。
  */
 export function estimateSeconds(guide: Guide, line: Line): number {

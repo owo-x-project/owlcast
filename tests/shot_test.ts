@@ -1,10 +1,12 @@
 // owldex-test: check.screenshots
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { findBrowser, openBrowser } from "../src/check/browser.ts";
+import { exportHtml } from "../src/export/html.ts";
 import { makeShots } from "../src/check/shot.ts";
 import type { Guide } from "../src/model/types.ts";
-import { loadFiles, small } from "./guides.ts";
+import { GUIDES, loadFiles, orderSystem, script, small } from "./guides.ts";
 
 /** 場面 2 つの解説。change で台本を書き換える */
 function twoScenes(change = (text: string) => text, files: Record<string, string> = {}): Guide {
@@ -35,20 +37,23 @@ function fakeBrowser() {
 /** deepEqual は、違うときの表示に何分もかかる */
 const same = (a: Uint8Array, b: Uint8Array) =>
   a.length === b.length && a.every((v, i) => v === b[i]);
+/** ブラウザーが使った一時のもの */
+const leftovers = () =>
+  files(tmpdir()).filter((name) => /^owlcast-shot-|^(org\.chromium|com\.google)\./i.test(name));
 const files = (dir: string) => [...Deno.readDirSync(dir)].map(({ name }) => name).sort();
 
 Deno.test("すべての場面を、文を話し終える時刻で画像にし、変わっていなければブラウザーも開かない", async () => {
   const dir = Deno.makeTempDirSync();
   const { asked, open } = fakeBrowser();
-  const made = await makeShots(twoScenes(), seconds, `${dir}/shots`, [], open);
+  const made = await makeShots(twoScenes(), "demo", seconds, `${dir}/shots`, [], open);
   assert.deepEqual(made.map((file) => file.slice(dir.length + 7)), [
-    "item.one.1.png",
-    "item.one.2.png",
-    "item.two.1.png",
-    "item.two.2.png",
+    "demo.item.one.1.png",
+    "demo.item.one.2.png",
+    "demo.item.two.1.png",
+    "demo.item.two.2.png",
   ]);
   assert.deepEqual(asked, [[0, 3, null], [0, 6.32, null], [1, 3, null], [1, 6.32, null]]);
-  const again = await makeShots(twoScenes(), seconds, `${dir}/shots`, [], () => {
+  const again = await makeShots(twoScenes(), "demo", seconds, `${dir}/shots`, [], () => {
     throw new Error("開いた");
   });
   assert.deepEqual(again, []);
@@ -58,27 +63,39 @@ Deno.test("すべての場面を、文を話し終える時刻で画像にし、
 Deno.test("姿の変わった場面だけを作り直し、なくなった文と場面の画像を消す", async () => {
   const dir = Deno.makeTempDirSync();
   const { asked, open } = fakeBrowser();
-  await makeShots(twoScenes(), seconds, dir, [], open);
+  await makeShots(twoScenes(), "demo", seconds, dir, [], open);
   Deno.writeTextFileSync(`${dir}/memo.png`, "ユーザーのファイル");
   asked.length = 0;
   // 2 つ目の場面の、後の文をなくす
   const shorter = twoScenes((t) => t.slice(0, t.lastIndexOf("      - metan")));
-  await makeShots(shorter, seconds, dir, [], open);
+  await makeShots(shorter, "demo", seconds, dir, [], open);
   assert.deepEqual(asked, [[1, 3, null]]);
   assert.deepEqual(files(dir), [
-    "item.one.1.png",
-    "item.one.2.png",
-    "item.two.1.png",
+    "demo.item.one.1.png",
+    "demo.item.one.2.png",
+    "demo.item.two.1.png",
     "memo.png",
     "shots.json",
   ]);
   const one = twoScenes((t) => t.slice(0, t.indexOf("  - id: two")));
-  await makeShots(one, seconds, dir, [], open);
-  assert.deepEqual(files(dir), ["item.one.1.png", "item.one.2.png", "memo.png", "shots.json"]);
+  await makeShots(one, "demo", seconds, dir, [], open);
+  assert.deepEqual(files(dir), [
+    "demo.item.one.1.png",
+    "demo.item.one.2.png",
+    "memo.png",
+    "shots.json",
+  ]);
   // 図が変われば、その図を使う場面をすべて作り直す
   asked.length = 0;
   const map = small("figures/map.yaml").replace("label: 処理", "label: 新しい処理");
-  await makeShots(twoScenes(undefined, { "demo/figures/map.yaml": map }), seconds, dir, [], open);
+  await makeShots(
+    twoScenes(undefined, { "demo/figures/map.yaml": map }),
+    "demo",
+    seconds,
+    dir,
+    [],
+    open,
+  );
   assert.equal(asked.length, 4);
   Deno.removeSync(dir, { recursive: true });
 });
@@ -86,15 +103,32 @@ Deno.test("姿の変わった場面だけを作り直し、なくなった文と
 Deno.test("選んだ場面は、変わっていなくても作る。ない場面なら、ある場面を挙げて止まる", async () => {
   const dir = Deno.makeTempDirSync();
   const { asked, open } = fakeBrowser();
-  await makeShots(twoScenes(), seconds, dir, [], open);
+  await makeShots(twoScenes(), "demo", seconds, dir, [], open);
   asked.length = 0;
-  await makeShots(twoScenes(), seconds, dir, ["item/two"], open);
+  await makeShots(twoScenes(), "demo", seconds, dir, ["item/two"], open);
   assert.deepEqual(asked.map(([scene]) => scene), [1, 1]);
   assert.equal(files(dir).length, 5);
   await assert.rejects(
-    makeShots(twoScenes(), seconds, dir, ["item/three"], open),
+    makeShots(twoScenes(), "demo", seconds, dir, ["item/three"], open),
     /item\/three[^]*item\/one[^]*item\/two/,
   );
+  Deno.removeSync(dir, { recursive: true });
+});
+
+Deno.test("同じフォルダに別の解説の画像を作っても、前の解説の画像を消さない", async () => {
+  const dir = Deno.makeTempDirSync();
+  const { open } = fakeBrowser();
+  const one = twoScenes((t) => t.slice(0, t.indexOf("  - id: two")));
+  await makeShots(one, "demo", seconds, dir, [], open);
+  await makeShots(one, "other", seconds, dir, [], open);
+  assert.deepEqual(files(dir), [
+    "demo.item.one.1.png",
+    "demo.item.one.2.png",
+    "other.item.one.1.png",
+    "other.item.one.2.png",
+    "shots.json",
+  ]);
+  assert.deepEqual(await makeShots(one, "demo", seconds, dir, [], open), []);
   Deno.removeSync(dir, { recursive: true });
 });
 
@@ -111,14 +145,14 @@ Deno.test("案で姿の変わる場面は、案ごとに作る", async () => {
         "type: diagram\nextends: map\nnodes:\n  - {id: d, at: [880, 400], label: 控え}\n",
     },
   );
-  await makeShots(guide, seconds, dir, [], open);
+  await makeShots(guide, "demo", seconds, dir, [], open);
   assert.deepEqual(files(dir), [
-    "item.one.1.png",
-    "item.one.2.png",
-    "item.two.large.1.png",
-    "item.two.large.2.png",
-    "item.two.small.1.png",
-    "item.two.small.2.png",
+    "demo.item.one.1.png",
+    "demo.item.one.2.png",
+    "demo.item.two.large.1.png",
+    "demo.item.two.large.2.png",
+    "demo.item.two.small.1.png",
+    "demo.item.two.small.2.png",
     "shots.json",
   ]);
   Deno.removeSync(dir, { recursive: true });
@@ -136,6 +170,9 @@ Deno.test("ブラウザーは、環境変数、Chrome、Chromium、Edge、Brave 
   assert.throws(() => find("linux", { OWLCAST_BROWSER: "/x/none" }), /OWLCAST_BROWSER.*\/x\/none/);
   const edge = "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge";
   assert.equal(find("darwin", { HOME: "/Users/a" }, edge), edge);
+  const edge64 = "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe";
+  // Windows の環境変数は、大文字と小文字が混ざった名前で返る
+  assert.equal(find("windows", { "ProgramFiles(x86)": "C:\\Program Files (x86)" }, edge64), edge64);
   const chrome = "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
   assert.equal(find("windows", { PROGRAMFILES: "C:\\Program Files" }, chrome), chrome);
 });
@@ -145,10 +182,11 @@ Deno.test({
   ignore: !findBrowser(),
   fn: async () => {
     const dir = Deno.makeTempDirSync();
-    const temporary = () => files(tmpdir()).filter((name) => name.startsWith("owlcast-shot-"));
+    const temporary = () => leftovers();
     const before = temporary();
     const [first, second] = await makeShots(
       twoScenes(),
+      "demo",
       seconds,
       dir,
       ["item/one"],
@@ -178,11 +216,141 @@ Deno.test({
     const [dir, plain] = [Deno.makeTempDirSync(), Deno.makeTempDirSync()];
     const open = (html: string) => openBrowser(findBrowser()!, html);
     await Promise.all([
-      makeShots(guide, seconds, dir, [], open),
-      makeShots(twoScenes(), seconds, plain, [], open),
+      makeShots(guide, "demo", seconds, dir, [], open),
+      makeShots(twoScenes(), "demo", seconds, plain, [], open),
     ]);
-    const second = (from: string) => Deno.readFileSync(`${from}/item.two.1.png`);
+    const second = (from: string) => Deno.readFileSync(`${from}/demo.item.two.1.png`);
     assert.ok(same(second(dir), second(plain)), "前の場面の表が残っている");
     for (const made of [dir, plain]) Deno.removeSync(made, { recursive: true });
+  },
+});
+
+Deno.test({
+  name: "1 枚目の画像も、同じ姿をもう一度撮った画像と同じになる",
+  ignore: !findBrowser(),
+  fn: async () => {
+    // 起動した直後は、画面の一部が並んだ壊れた画像になることがある
+    const guide = orderSystem();
+    const html = exportHtml([guide], new Map(), undefined, () => 3);
+    for (let i = 0; i < 3; i++) {
+      const browser = await openBrowser(findBrowser()!, html);
+      const [first, again] = [await browser.capture(0, 3, null), await browser.capture(0, 3, null)];
+      await browser.close();
+      assert.ok(same(first, again), "1 枚目が違う");
+    }
+  },
+});
+
+Deno.test("起動できないブラウザーを指しても、一時フォルダを残さない", async () => {
+  const before = leftovers();
+  await assert.rejects(openBrowser(tmpdir(), "<p></p>"));
+  assert.deepEqual(leftovers(), before);
+});
+
+Deno.test({
+  name: "途中で止めても、ブラウザーと一時フォルダを残さない",
+  ignore: Deno.build.os !== "linux" || !findBrowser(),
+  fn: async () => {
+    const dir = Deno.makeTempDirSync();
+    Deno.mkdirSync(`${dir}/tmp`);
+    Deno.mkdirSync(`${dir}/docs`);
+    Deno.symlinkSync(`${Deno.cwd()}/${GUIDES}`, `${dir}/docs/guides`);
+    const root = Deno.cwd();
+    for (const signal of ["SIGTERM", "SIGINT"] as const) {
+      const process = new Deno.Command(Deno.execPath(), {
+        args: ["run", "-A", "--no-check", "--config", `${root}/deno.json`, `${root}/src/main.ts`]
+          .concat("shot", "order-renewal", "-o", signal),
+        cwd: dir,
+        env: { TMPDIR: `${dir}/tmp` },
+        stdout: "null",
+        stderr: "null",
+      }).spawn();
+      // 1 枚目ができたら、ブラウザーは動いている
+      const made = () => existsSync(`${dir}/${signal}/shots.json`);
+      for (let i = 0; i < 200 && !made(); i++) await new Promise((done) => setTimeout(done, 50));
+      assert.ok(made());
+      process.kill(signal);
+      assert.equal((await process.status).success, false);
+      const running = [...Deno.readDirSync("/proc")].filter(({ name }) => {
+        try {
+          return /^\d+$/.test(name) &&
+            Deno.readTextFileSync(`/proc/${name}/cmdline`).includes(`${dir}/tmp`);
+        } catch {
+          return false; // ほかの人のプロセスか、もう終わったもの
+        }
+      });
+      assert.deepEqual(running, [], signal);
+      assert.deepEqual(
+        files(`${dir}/tmp`).filter((name) => name.startsWith("owlcast")),
+        [],
+        signal,
+      );
+    }
+    Deno.removeSync(dir, { recursive: true });
+  },
+});
+
+// owldex-test: viewer.boards
+Deno.test({
+  name: "表とグラフの文字は、欠けず、重ならず、メモにも隠れない",
+  ignore: !findBrowser(),
+  fn: async () => {
+    const chart = (form: string, items: [string, number][]) =>
+      `type: chart\ntitle: 数\nform: ${form}\nunit: 件\nitems:\n` +
+      items.map(([label, value], i) => `  - {id: r-${i}, label: ${label}, values: [${value}]}\n`)
+        .join("");
+    /** 描いた後に、はみ出しと重なりを調べて、あれば capture を失敗させる */
+    const probe = `<script>{
+      const { show } = owlcast;
+      owlcast.show = async (...args) => {
+        await show(...args);
+        const found = [];
+        const box = (e) => e.getBoundingClientRect();
+        const board = document.querySelector(".board");
+        const inner = box(board);
+        for (const text of board.querySelectorAll("text:not(.value), span, td, th")) {
+          if (!text.textContent) continue;
+          const range = document.createRange();
+          range.selectNodeContents(text);
+          const { left, right } = text.tagName === "text" ? box(text) : range.getBoundingClientRect();
+          const svg = text.closest("svg"); // 枠の外は描かれない
+          const { left: from, right: to } = svg ? box(svg) : inner;
+          if (left < from || right > to) found.push("はみ出し " + text.textContent);
+          const bars = text.parentElement.querySelector(":scope > .bars");
+          if (bars && text === text.parentElement.firstChild && right > box(bars).left) {
+            found.push("棒に重なる " + text.textContent);
+          }
+        }
+        const note = document.querySelector(".note");
+        for (const row of board.querySelectorAll("tr, .bar-row")) {
+          if (note && box(row).bottom > box(note).top) found.push("メモに隠れる " + row.textContent);
+        }
+        if (found.length) throw new Error(found.join("、"));
+      };
+    }</script>`;
+    const rows = Array.from({ length: 7 }, (_, i) => `  - {id: r-${i}, label: 行, cells: [値]}\n`);
+    const figures = [
+      chart("line", [["前", 300000], ["後", 1000000]]),
+      chart("bar", [["AuthenticationService", 1000000], ["受付", 20]]),
+      `type: table\ntitle: 表\ncolumns:\n  - {id: x, label: 列}\nrows:\n${rows.join("")}`,
+    ];
+    // 並べて動かすと、1 つが失敗したときに、ほかのブラウザーを閉じずに終わる
+    for (const figure of figures) {
+      const guide = twoScenes(
+        (t) =>
+          script(["show: list"], ["note: {title: 題}"]) +
+          script(["note: {title: 題}"], ["highlight: r-0"]).slice(script().indexOf("  - id"))
+            .replace("id: one", "id: two").replace("figure: map", "figure: list") +
+          t.slice(t.length),
+        { "demo/figures/list.yaml": figure },
+      );
+      const html = exportHtml([guide], new Map(), undefined, () => 3) + probe;
+      const browser = await openBrowser(findBrowser()!, html);
+      try {
+        for (const scene of [0, 1]) await browser.capture(scene, 6, null);
+      } finally {
+        await browser.close();
+      }
+    }
   },
 });

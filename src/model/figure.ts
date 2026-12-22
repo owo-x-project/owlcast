@@ -75,7 +75,8 @@ const diagram = ({ icons, base: findBase }: Known): Parse<Diagram> => (node, sou
       label: text,
     }))),
   })(node, source);
-  if (!read) return;
+  // 受け継ぐ図が読めなければ、ノードや大きさが足りないので、この図も使えない
+  if (!read || (inherits && !base)) return;
 
   const merged = {
     ...base,

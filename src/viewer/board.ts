@@ -1,6 +1,6 @@
 // owldex-impl: viewer.boards
 import type { Chart, Table } from "../model/types.ts";
-import { chartShape } from "../timeline/geometry.ts";
+import { chartShape, formatNumber as format, lineChartArea } from "../timeline/geometry.ts";
 import type { State } from "../timeline/timeline.ts";
 import { svg } from "./figure.ts";
 
@@ -15,7 +15,6 @@ function html<K extends keyof HTMLElementTagNameMap>(
   return element;
 }
 
-const format = (value: number) => value.toLocaleString("ja-JP");
 const color = (series: number) => `var(--series-${series + 1})`;
 
 /** 比較表かグラフ 1 つを描く。show で、強調する所と、選んでいる案の列だけを変える */
@@ -40,7 +39,9 @@ export class BoardView {
     );
   }
 
-  show(state: State, shown: number) {
+  /** hasNotes なら、単独の表の下に、メモの場所を空ける */
+  show(state: State, shown: number, hasNotes = false) {
+    this.element.classList.toggle("noted", hasNotes);
     this.element.style.opacity = `${shown}`;
     this.element.style.translate = `0 ${(1 - shown) * 8}px`;
     for (const [id, item] of this.#items) {
@@ -78,7 +79,7 @@ export class BoardView {
     const { values } = chartShape(chart);
     return html(
       "div",
-      "",
+      "bar-rows",
       ...chart.items.map((item, i) => {
         const bars = values[i].flatMap((width, series) => {
           if (!width) return [];
@@ -102,17 +103,18 @@ export class BoardView {
   }
 
   #lineChart(chart: Chart, width: number) {
-    const [height, left, right, top, bottom] = [300, 64, 40, 32, 40];
+    const [height, top, bottom] = [300, 32, 40];
+    const { left, right, marks } = lineChartArea(chart, width);
     const { values, low, high } = chartShape(chart);
     const { items } = chart;
     const y = (p: number) => height - bottom - p * (height - top - bottom);
     // 1 つだけなら真ん中に置く
     const x = (i: number) =>
-      left + (width - left - right) * (items.length > 1 ? i / (items.length - 1) : 0.5);
-    const grid = ticks(low, high).flatMap((value) => {
+      left + (right - left) * (items.length > 1 ? i / (items.length - 1) : 0.5);
+    const grid = marks.flatMap((value) => {
       const at = y((value - low) / (high - low));
       return [
-        svg("path", { class: "grid", d: `M${left} ${at}H${width - right}` }),
+        svg("path", { class: "grid", d: `M${left} ${at}H${right}` }),
         svg("text", { x: left - 12, y: at + 5, "text-anchor": "end" }, format(value)),
       ];
     });
@@ -170,15 +172,3 @@ const legend = ({ series = [] }: Chart) =>
       return html("span", "", sample, label);
     }),
   );
-
-/** 3 つほどに分ける、きりのよい目盛り */
-function ticks(low: number, high: number): number[] {
-  const rough = (high - low) / 3;
-  const unit = 10 ** Math.floor(Math.log10(rough));
-  const step = [1, 2, 5, 10].map((n) => n * unit).find((n) => n >= rough)!;
-  const first = Math.ceil(low / step);
-  return Array.from(
-    { length: Math.floor(high / step) - first + 1 },
-    (_, i) => (first + i) * step,
-  );
-}

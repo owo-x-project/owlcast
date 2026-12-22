@@ -422,6 +422,150 @@ Deno.test("読めない所があっても、読めた所の問題も出し、使
   assert.deepEqual(found.map((p) => `${p.file}:${p.line}`), ["demo/figures/map.yaml:6"]);
 });
 
+// owldex-test: check.all-problems
+Deno.test("受け継ぐ図が見つからない、輪になっている、図でないときも、止まらずにほかの問題まで出す", () => {
+  const child = (base: string) => `type: diagram\nextends: ${base}\n`;
+  const cases: [Record<string, string>, string[]][] = [
+    [{ "demo/figures/child.yaml": child("mapp") }, ["demo/figures/child.yaml:2"]],
+    [
+      { "demo/figures/child.yaml": child("other"), "demo/figures/other.yaml": child("child") },
+      ["demo/figures/child.yaml:2", "demo/figures/other.yaml:2"],
+    ],
+    [{
+      "demo/figures/child.yaml": child("list"),
+      "demo/figures/list.yaml": "type: table\ntitle: 表\ncolumns:\n  - {id: x, label: 列}\n" +
+        "rows:\n  - {id: r, label: 行, cells: [値]}\n",
+    }, ["demo/figures/child.yaml:2"]],
+    [{
+      "demo/figures/child.yaml": child("mapp") + "size: [600, 300]\nlines:\n" +
+        "  - {id: x, from: a, to: b}\n",
+    }, ["demo/figures/child.yaml:2"]],
+  ];
+  for (const [files, places] of cases) {
+    const { readable, problems, local } = loadFiles({
+      ...files,
+      ...map((t) => t.replace("[80, 200]", "[70, 200]")),
+      ...scene(["show: child"], ["show: map", "focus: [a]"]),
+    });
+    const found = problems.map((p) => `${p.file}:${p.line}`);
+    assert.ok(places.some((place) => found.includes(place)), `${found}`);
+    const rest = checkReadable(readable, () => 3).map(local);
+    assert.deepEqual(rest.map((p) => `${p.file}:${p.line}`), ["demo/figures/map.yaml:6"]);
+  }
+});
+
+Deno.test("声のない文は、短く見込んでも長く見込んでも問題のないことを確かめる", () => {
+  const long = (files: Record<string, string>) => {
+    const { guide, local } = loadFiles(files);
+    return checkGuide(guide!, () => 1.5, () => 3).map(local).map((p) => `${p.line}: ${p.message}`);
+  };
+  // 短い声なら、動きが次の文まで続く。長い声なら、文の中で終わり、3 文続けて変わらない
+  const still = scene(["flow: [a-b, b-c]"], [], []);
+  assert.deepEqual(check(still, 1.5), []);
+  expectOne(long(still), /3 文続けて/);
+  // 長い声なら、次の文が始まる前後まで待った動きが切れる
+  const cut = scene(["sequence: [{wait: 3}, {focus: [a]}]"], ["focus: [b]"]);
+  assert.deepEqual(check(cut, 1.5), []);
+  expectOne(long(cut), /focus が途中で切れます/);
+  // どちらでも切れるときは、秒の数が違っても 1 件にする
+  expectOne(long(scene(["{focus: [a], seconds: 5}"], ["focus: [b]"])), /focus が途中で切れます/);
+});
+
+// owldex-test: guide.compare-options
+Deno.test("案の切り替えで図が替わると、続きのない動きは途中で切れる", () => {
+  const files = (large: string, ...motions: string[]) => ({
+    "demo/guide.yaml": OPTIONS,
+    "demo/figures/base.yaml": MAP.slice(0, MAP.indexOf("lines:")),
+    "demo/figures/map.large.yaml": `type: diagram\nextends: base\nlines:\n${large}`,
+    ...scene(["option: small"], motions),
+  });
+  const both = "  - {id: a-b, from: a, to: b}\n  - {id: b-c, from: b, to: c}\n";
+  const swap = "sequence: [{wait: 0.4}, {option: large}]";
+  const one = both.split("\n")[0] + "\n";
+  expectOne(check(files(one, "flow: [a-b, b-c]", swap)), /flow が途中で切れます.*option/);
+  assert.deepEqual(check(files(both, "flow: [a-b, b-c]", swap)), []);
+  expectOne(check(files(both, "focus: [a]", swap)), /focus が途中で切れます.*option/);
+  assert.deepEqual(
+    check(files(both, "pulse: premises", "focus: [a]", "sequence: [{wait: 1}, {option: large}]")),
+    [],
+  );
+});
+
+Deno.test("隠したままのノードと線への動きは、見えないので問題になる。後で出すならならない", () => {
+  const hidden = map((t) => t.replace("label: 知らせ", "label: 知らせ, hidden: true"));
+  const risk = { "demo/risks.yaml": "late:\n  title: 遅れ\n  text: 遅れる\n  at: [map.c]\n" };
+  for (
+    const motion of [
+      "focus: [c]",
+      "spotlight: [c]",
+      "spawn: {at: c, count: 2}",
+      "count: {at: c, to: 9}",
+      "highlight: b-c",
+      "flow: b-c",
+      "pulse: late",
+    ]
+  ) {
+    const part = motion.split(":")[0];
+    expectOne(
+      check({ ...hidden, ...risk, ...scene([motion]) }),
+      new RegExp(`:8: ${part} .*変わりません`),
+    );
+    const later = motion.startsWith("pulse") ? "start: c" : "sequence: [{wait: 1}, {start: c}]";
+    assert.deepEqual(check({ ...hidden, ...risk, ...scene([motion, later]) }), [], part);
+  }
+});
+
+Deno.test("名前を付けた動きは、どこで使っても変わらないときだけ問題にし、切れる所は場面を示す", () => {
+  const named = { "demo/motions.yaml": "x:\n  - focus: [a]\n  - flow: a-b\n" };
+  assert.deepEqual(check({ ...named, ...scene(["run: x"], ["run: x"]) }), []);
+  expectOne(
+    check({ ...named, ...scene(["focus: [a]"], ["run: x"]) }),
+    /motions\.yaml:2: focus .*変わりません/,
+  );
+  const cut = check({ ...named, ...scene(["run: x"], ["run: x", "spotlight: [a]"]) }, 0.5);
+  expectOne(cut, /motions\.yaml:3: flow が途中で切れます.*場面：one/);
+});
+
+// ---- 表とグラフ
+// owldex-test: check.boards
+Deno.test("画面に入りきらない表とグラフは問題になる", () => {
+  const table = (rows: number, cell = "値") =>
+    "type: table\ntitle: 表\ncolumns:\n  - {id: x, label: 列}\nrows:\n" +
+    Array.from({ length: rows }, (_, i) => `  - {id: r-${i}, label: 行, cells: [${cell}]}\n`).join(
+      "",
+    );
+  const over = (text: string) =>
+    check({ "demo/figures/list.yaml": text, ...scene(["show: list"]) });
+  const alone = (text: string, ...more: string[]) =>
+    check({
+      "demo/figures/list.yaml": text,
+      "demo/figures/map.yaml": MAP,
+      "demo/scripts/item.yaml": script(["focus: [a]"]) +
+        script(["highlight: r-0", ...more]).slice(script().indexOf("  - id"))
+          .replace("id: one", "id: two").replace("figure: map", "figure: list"),
+    });
+  assert.deepEqual(over(table(6)), []);
+  expectOne(over(table(12)), /list\.yaml:1: .*入りきりません/);
+  // 折り返す行は高くなる
+  expectOne(over(table(6, "あ".repeat(40))), /list\.yaml:1: .*入りきりません/);
+  assert.deepEqual(alone(table(6)), []);
+  expectOne(alone(table(12)), /list\.yaml:1: .*入りきりません/);
+  // メモを出す場面では、その分だけ低くなる
+  expectOne(alone(table(6), "note: {title: 題}"), /list\.yaml:1: .*入りきりません/);
+
+  const chart = (form: string, count: number, label = "月") =>
+    `type: chart\ntitle: 数\nform: ${form}\nunit: 件\nitems:\n` +
+    Array.from(
+      { length: count },
+      (_, i) => `  - {id: i-${i}, label: ${i + 1} ${label}, values: [${i}]}\n`,
+    )
+      .join("");
+  assert.deepEqual(over(chart("bar", 5)), []);
+  expectOne(over(chart("bar", 9)), /list\.yaml:1: .*入りきりません/);
+  assert.deepEqual(over(chart("line", 6)), []);
+  expectOne(over(chart("line", 12)), /list\.yaml:1: .*横の名前.*重なります/);
+});
+
 // owldex-test: check.fast
 Deno.test("場面 100、文 600 の解説を 10 秒以内に検査する", () => {
   const lines = [

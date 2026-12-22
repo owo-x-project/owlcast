@@ -104,3 +104,25 @@ export function chartShape({ form, items }: Chart) {
   const at = (value: number) => (value - (form === "stacked" ? 0 : low)) / range;
   return { values: items.map(({ values }) => values.map(at)), low, high: low + range };
 }
+
+/** 折れ線の左右の端。左は、縦の目盛りの数がいちばん長いものも入る幅を空ける */
+export function lineChartArea(chart: Chart, width: number) {
+  const { low, high } = chartShape(chart);
+  const marks = ticks(low, high);
+  const longest = Math.max(...marks.map((value) => textWidth(formatNumber(value)) * 15));
+  return { left: Math.max(64, longest + 16), right: width - 40, marks };
+}
+
+export const formatNumber = (value: number) => value.toLocaleString("ja-JP");
+
+/** 3 つほどに分ける、きりのよい目盛り */
+function ticks(low: number, high: number): number[] {
+  const rough = (high - low) / 3;
+  const unit = 10 ** Math.floor(Math.log10(rough));
+  const step = [1, 2, 5, 10].map((n) => n * unit).find((n) => n >= rough)!;
+  const first = Math.ceil(low / step);
+  return Array.from(
+    { length: Math.floor(high / step) - first + 1 },
+    (_, i) => (first + i) * step,
+  );
+}

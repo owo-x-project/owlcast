@@ -16,12 +16,12 @@
 . 集めた問題を、ファイルと行の順に出す
 
 * 文の長さは、クリップがあればその長さ、なければ文字数からの見込みを使う。音声を作る前にも検査できる
-* 見込みは、実際の声より短めにする。長めにすると、音声を作った後にだけ「途中で切れる動き」が見つかるため
+* 見込みには幅がある。いちばん短い長さと、その 1.4 倍、1.9 倍のどれで話しても問題のないことを確かめる。声を作った後にだけ問題が見つかることを減らすため
 * 書いても変わらない動きは、その動きがある姿とない姿を比べて見つける
 * 文字の幅は、全角を 1 文字分、半角の大文字を 0.75 文字分、ほかの半角を 0.6 文字分として、実際より広めに見積もる。見る人のパソコンの書体で幅が変わるため
 * 根拠の種類は、xref:../authoring/design.adoc#evidence-kinds[根拠の種類と、裏付けられること] の表と照らす
 
-満たす要件: xref:requirements.adoc#check.no-waiting[検査は、再生も待ち時間もなしで進める]、xref:requirements.adoc#check.fast[場面 100、文 600 の解説を 10 秒以内に検査する]、xref:requirements.adoc#check.data[データの誤りを見つける]、xref:requirements.adoc#check.text[声にできない文と、幅に収まらない字幕とメモを見つける]、xref:requirements.adoc#check.figures[図の重なり、交差、はみ出し、目盛りからのずれを見つける]、xref:requirements.adoc#check.motions[話しているのに図が変わらない所と、途中で切れる動きを見つける]
+満たす要件: xref:requirements.adoc#check.no-waiting[検査は、再生も待ち時間もなしで進める]、xref:requirements.adoc#check.fast[場面 100、文 600 の解説を 10 秒以内に検査する]、xref:requirements.adoc#check.data[データの誤りを見つける]、xref:requirements.adoc#check.text[声にできない文と、幅に収まらない字幕とメモを見つける]、xref:requirements.adoc#check.figures[図の重なり、交差、はみ出し、目盛りからのずれを見つける]、xref:requirements.adoc#check.boards[画面に入りきらない比較表とグラフを見つける]、xref:requirements.adoc#check.motions[話しているのに図が変わらない所と、途中で切れる動きを見つける]
 
 [#screenshots]
 == 画像は、選んだ文の時刻へ直に飛んで作る
@@ -30,7 +30,8 @@
 音声のない文は、文字数から見込んだ長さで扱う。
 画像は、文を話し終える時刻の姿を 1 文に 1 枚、幅 1280、高さ 720 で作る。案によって姿の変わる場面は、案ごとに作る。
 既定では、前に画像にしたときから姿の変わった場面だけを作る。場面を選んで頼んだときは、変わっていなくても作る。
-前に作ったときの記録は画像と同じ場所に置き、なくなった場面の画像は、記録にあるものだけを消す。
+前に作ったときの記録は画像と同じ場所に置き、なくなった場面の画像は、同じ解説の、記録にあるものだけを消す。1 つの場所に、いくつもの解説の画像を置ける。
+途中で止められても、開いたブラウザーと一時的なファイルを残さない。
 使うブラウザーは、環境変数 `OWLCAST_BROWSER` で指定できる。
 
 満たす要件: xref:requirements.adoc#check.screenshots[ブラウザーがあれば、選んだ場面の見た目を画像にできる]
