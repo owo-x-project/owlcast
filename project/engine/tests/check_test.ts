@@ -153,6 +153,23 @@ Deno.test("どこからも使われていない根拠、図、質問、名前を
   assert.deepEqual(found.map((p) => p.split(": ")[0]), ["motions.yaml:1", "motions.yaml:3"]);
 });
 
+Deno.test("図の場所がなく、どこからも開けない理由とリスクは問題になる。未決事項は一覧から開ける", () => {
+  const reason = "why:\n  title: 理由\n  criteria: 基準\n";
+  const risk = "late:\n  title: 遅れ\n  text: 遅れる\n";
+  expectOne(check({ "demo/reasons.yaml": reason }), /reasons\.yaml:1: .*at.*開けない理由.*why/);
+  expectOne(check({ "demo/risks.yaml": risk }), /risks\.yaml:1: .*at.*開けないリスク.*late/);
+  expectOne(check({ "demo/risks.yaml": `${risk}  at: []\n` }), /risks\.yaml:1: .*late/);
+  const item = "when:\n  title: 時期\n  when: later\n  decide-by: 公開の後\n";
+  assert.deepEqual(
+    check({
+      "demo/reasons.yaml": `${reason}  at: map.a\n`,
+      "demo/risks.yaml": `${risk}  at: map.a\n`,
+      "demo/open-items.yaml": item,
+    }),
+    [],
+  );
+});
+
 Deno.test("目次のどこにも載せていない台本は、使われていないので問題になる", () => {
   const spare = { "demo/scripts/spare.yaml": script(["focus: [a]"]) };
   expectOne(check(spare), /scripts\/spare\.yaml:1: .*使われていない台本.*spare/);
@@ -167,7 +184,8 @@ Deno.test("extends の元、案ごとの図、理由から指した根拠は、�
     "demo/figures/map.small.yaml": "type: diagram\nextends: base\n",
     "demo/evidence.yaml": "used:\n  title: 判断の記録\n  source: record\n  supports: reason\n" +
       "  checked: 2026-12-22\n  place: 議事録\n",
-    "demo/reasons.yaml": "why:\n  title: 理由\n  criteria: 基準\n  evidence: [used]\n",
+    "demo/reasons.yaml": "why:\n  title: 理由\n  criteria: 基準\n  evidence: [used]\n" +
+      "  at: map.a\n",
   };
   assert.deepEqual(check(files), []);
 });
@@ -405,7 +423,8 @@ Deno.test("書いたのに図の姿が変わらない動きは問題になる", 
   expectOne(
     check({
       ...scene(["pulse: [late]"]),
-      "demo/risks.yaml": "late:\n  title: 遅れ\n  text: 遅れる\n",
+      ...map((t) => t.replace("label: 知らせ}", "label: 知らせ, hidden: true}")),
+      "demo/risks.yaml": "late:\n  title: 遅れ\n  text: 遅れる\n  at: map.c\n",
     }),
     /item\.yaml:8: .*pulse.*変わりません/,
   );
@@ -717,6 +736,29 @@ Deno.test("画面に入りきらない表とグラフは問題になる", () => 
   expectOne(over(chart("bar", 9)), /list\.yaml:1: .*入りきりません/);
   assert.deepEqual(over(chart("line", 6)), []);
   expectOne(over(chart("line", 12)), /list\.yaml:1: .*横の名前.*重なります/);
+});
+
+Deno.test("表の大きさは、声が長いときの重なり方でも確かめる", () => {
+  const table = (rows: number) =>
+    "type: table\ntitle: 表\ncolumns:\n  - {id: x, label: 列}\nrows:\n" +
+    Array.from(
+      { length: rows },
+      (_, i) => `  - {id: r-${i}, label: 行, cells: [${"あ".repeat(24)}]}\n`,
+    ).join("");
+  // 1 文が 1 秒なら、図に替わる前に表どうしで替わるので、単独で出る。3 秒なら、図の右に重なる
+  const { guide, problems } = loadFiles({
+    "demo/figures/list.yaml": table(5),
+    "demo/figures/first.yaml": table(1),
+    "demo/scripts/item.yaml": script(
+      ["highlight: r-0", "sequence: [{wait: 2}, {show: map}]"],
+      ["show: list"],
+    ).replace("figure: map", "figure: first"),
+  });
+  assert.deepEqual(problems, []);
+  const wide = (...lengths: number[]) =>
+    checkGuide(guide!, ...lengths.map((length) => () => length))
+      .filter(({ message }) => message.includes("入りきりません")).length;
+  assert.deepEqual([wide(1), wide(3), wide(1, 3)], [0, 1, 1]);
 });
 
 // owldex-test: check.fast
