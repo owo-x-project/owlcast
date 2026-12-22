@@ -75,6 +75,21 @@ Deno.test("途中で切れた取得は、もう一度呼べばやり直せる", 
   });
 });
 
+Deno.test("取得している間に、ほかの voice が先に置いていたら、それを使う", async () => {
+  let placed = "";
+  const respond = () => {
+    Deno.mkdirSync(placed, { recursive: true });
+    Deno.writeTextFileSync(`${placed}/0.vvm`, "先に置かれたもの");
+    return new Response(BODY);
+  };
+  await withServer(respond, async (pack, cache) => {
+    placed = `${cache}/voicevox/${pack.name}`;
+    const dir = await fetchVoicevox(true, [pack], cache);
+    assert.equal(await Deno.readTextFile(fileIn(dir)), "先に置かれたもの");
+    assert.deepEqual([...Deno.readDirSync(dir)].map(({ name }) => name), [pack.name]);
+  });
+});
+
 Deno.test("配布元が誤りを返したら、置かずに止まる", async () => {
   await withServer(() => new Response("ない", { status: 404 }), async (pack, cache) => {
     await assert.rejects(fetchVoicevox(true, [pack], cache), /404/);

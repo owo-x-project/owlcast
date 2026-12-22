@@ -21,7 +21,7 @@ async function withProject(
     await run(
       async (...args) => {
         const output = await new Deno.Command(Deno.execPath(), {
-          args: ["run", "-A", "--cached-only", new URL("../src/main.ts", import.meta.url).pathname]
+          args: ["run", "-A", "--cached-only", `${import.meta.dirname}/../src/main.ts`]
             .concat(args),
           cwd: dir,
           env: { ...env, DENO_DIR: Deno.env.get("DENO_DIR") ?? DENO_DIR },
