@@ -19,6 +19,7 @@
 * 例の題材は、架空の注文システムにそろえる
 * VOICEVOX をまだ取得していなければ、利用規約への同意も、方針を決めるときに一緒に得る
 * 動きまで書けたら、音声を作る前に検査を通し、画像で見た目を確かめる。音声は最後の台本で一度に作る
+* 音声を作ったら、もう一度検査を通す。声の本当の長さで、途中で切れる動きが分かるため
 
 満たす要件: xref:requirements.adoc#authoring.human-at-ends[人に聞くのは始めの方針だけにし、できあがりまで止まらずに進める]、xref:requirements.adoc#authoring.one-hour[計画の解説は、方針を決めてから 1 時間以内に見られるようにする]、xref:requirements.adoc#authoring.guided-steps[段階ごとに、良い例と悪い例と、確かめることを示す]、xref:requirements.adoc#authoring.review[検査を通した後に、見た目と言い回しを確かめてから渡す]
 
