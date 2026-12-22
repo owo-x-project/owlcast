@@ -254,7 +254,9 @@ pageTest("動きを減らす設定と、画像にするときは、背景を止�
     features: [{ name: "prefers-reduced-motion", value: "reduce" }],
   });
   assert.deepEqual(await drifts(page), []);
-  await page.call("Emulation.setEmulatedMedia", { features: [] });
+  await page.call("Emulation.setEmulatedMedia", {
+    features: [{ name: "prefers-reduced-motion", value: "no-preference" }],
+  });
   assert.ok((await drifts(page)).length);
   await page.run("owlcast.show(0, 0, null)");
   assert.deepEqual(await drifts(page), []);

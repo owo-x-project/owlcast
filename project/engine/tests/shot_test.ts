@@ -370,7 +370,8 @@ Deno.test("始めの 1 枚は、続けて 2 枚が同じになるまで撮り直
 
 Deno.test({
   name: "一時フォルダのパスが、文字数では短く、バイト数で長くても、画像にできる",
-  ignore: !findBrowser(),
+  // パスの長さの上限に当たるのは、Linux だけ
+  ignore: !findBrowser() || Deno.build.os !== "linux",
   fn: async () => {
     const long = `${temporary}/${"長".repeat(12)}`;
     assert.ok(new TextEncoder().encode(long).length > 62 && long.length <= 62, long);

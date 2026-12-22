@@ -9,4 +9,5 @@
 
 * `ubuntu-latest`、`ubuntu-22.04`、`windows-latest`、`macos-latest`（arm64）、`macos-15-intel` には、Chrome がある
 * `ubuntu-22.04-arm`、`ubuntu-24.04-arm` には、Chrome がない
+* `windows-latest` の Chrome は、`prefers-reduced-motion: reduce`（動きを減らす設定）でページを開く。2026-12-22 に、動きのテストが失敗して分かった
 * Linux と macOS の arm64、Intel の macOS の環境は、private のリポジトリでも使える{empty}footnote:[https://docs.github.com/en/actions/reference/runners/github-hosted-runners[GitHub-hosted runners]]

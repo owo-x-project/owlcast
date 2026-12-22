@@ -165,6 +165,10 @@ export async function openBrowser(
       deviceScaleFactor: 1,
       mobile: false,
     }, sessionId);
+    // 動きを減らす設定のパソコンでも、同じ見た目で撮る
+    await call("Emulation.setEmulatedMedia", {
+      features: [{ name: "prefers-reduced-motion", value: "no-preference" }],
+    }, sessionId);
     await call("Page.enable", {}, sessionId);
     const loaded = call.once("Page.loadEventFired");
     await call("Page.navigate", { url: pathToFileURL(`${dir}/page.html`).href }, sessionId);
