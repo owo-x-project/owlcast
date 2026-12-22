@@ -8,7 +8,8 @@ docs/plans/main/phase-02-discussion-design-system.md を読み、impeccable を�
 
 ## 目的と前提
 
-[解説のページの要件](../../specs/viewer/requirements.adoc) と [図の描き方](../../specs/guide/design.adoc) を満たす見た目を、コードを書く前に決める。質問は、見本を見せながら返答の本文で行う。
+[解説のページの要件](../../specs/viewer/requirements.adoc) と [図の描き方](../../specs/guide/design.adoc) を満たす見た目を、コードを書く前に決める。質問は、見本を見せながら返答の本文で行う（impeccable が求める質問のダイアログは使わない）。
+impeccable が書く `PRODUCT.md` には、見た目を決めるのに要ることだけを短く書き、目的と要件は正本を指す。
 
 次のことを決める。
 
