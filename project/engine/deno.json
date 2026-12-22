@@ -2,14 +2,16 @@
   "tasks": {
     "assets": "deno run --allow-run --allow-read --allow-write=dist scripts/assets.ts",
     "build": {
-      "command": "deno compile --exclude-unused-npm --allow-ffi --allow-read --allow-write --allow-env --allow-net --allow-run --output dist/owlcast src/main.ts",
+      "command": "deno task compile --output dist/owlcast src/main.ts",
       "dependencies": ["assets"]
     },
     "check": {
       "command": "deno check src scripts tests && deno lint && deno fmt --check",
       "dependencies": ["assets"]
     },
-    "licenses": "deno run --allow-net=registry.npmjs.org,raw.githubusercontent.com,static.crates.io --allow-read=deno.lock scripts/licenses.ts",
+    "compile": "deno compile --exclude-unused-npm --allow-ffi --allow-read --allow-write --allow-env --allow-net --allow-run",
+    "licenses": "deno run --allow-net=registry.npmjs.org,raw.githubusercontent.com,static.crates.io,api.github.com,chromium.googlesource.com --allow-env=GITHUB_TOKEN --allow-read=deno.lock --allow-write=dist scripts/licenses.ts",
+    "release": { "command": "deno run -A scripts/release.ts", "dependencies": ["assets"] },
     "test": { "command": "deno test --allow-all tests", "dependencies": ["assets"] }
   },
   "compilerOptions": { "lib": ["deno.window", "dom", "dom.iterable"] },

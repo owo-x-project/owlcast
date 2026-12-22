@@ -1,0 +1,47 @@
+# 満たす決まりは docs/specs/distribution/ にある。
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+    # deno.json のある場所
+    working-directory: project/engine
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Deno のバージョンは mise.toml で決める
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          # 使う OS のものだけがある
+          path: |
+            ~/.cache/owlcast/voicevox
+            ~/Library/Caches/owlcast/voicevox
+            ~/AppData/Local/owlcast/voicevox
+          key: voicevox-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/src/voice/fetch.ts') }}
+      - run: deno task check
+      - run: deno task licenses
+      - run: deno task build
+      # VOICEVOX やブラウザーがないと、後のテストは一部を飛ばす。先に、どちらも使えることを確かめる
+      - name: 実行ファイルで声と画像を作る
+        run: deno test --allow-all tests/executable_test.ts
+        env:
+          OWLCAST_EXE: dist/owlcast${{ runner.os == 'Windows' && '.exe' || '' }}
+      - run: deno task test

@@ -128,7 +128,10 @@ export async function fetchVoicevox(
     const temporary = await Deno.makeTempDir({ dir, prefix: ".part-" });
     try {
       await unpack(pack.url, await download(pack), temporary);
-      await Deno.rename(temporary, `${dir}/${pack.name}`);
+      await Deno.rename(temporary, `${dir}/${pack.name}`).catch((error) => {
+        // 取得している間に、ほかの voice が先に置いた
+        if (!existsSync(`${dir}/${pack.name}`)) throw error;
+      });
     } finally {
       if (existsSync(temporary)) await Deno.remove(temporary, { recursive: true });
     }

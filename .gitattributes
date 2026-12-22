@@ -1,0 +1,3 @@
+# Windows で取り出しても、sh のスクリプトとテストのデータの改行を LF のままにする
+* text=auto eol=lf
+*.cmd eol=crlf

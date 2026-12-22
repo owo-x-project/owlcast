@@ -1,0 +1,12 @@
+= GitHub Actions の環境に入っている Chrome
+:description: OS と CPU ごとに、Chrome が入っている環境と入っていない環境
+:toc: left
+:wiki-type: reference
+:wiki-verified: 2026-12-22 ai
+:wiki-stale-after: 2027-06-30
+
+環境に入っているものは、イメージごとの一覧{empty}footnote:[https://github.com/actions/runner-images[actions/runner-images]]に載っている。
+
+* `ubuntu-latest`、`ubuntu-22.04`、`windows-latest`、`macos-latest`（arm64）、`macos-15-intel` には、Chrome がある
+* `ubuntu-22.04-arm`、`ubuntu-24.04-arm` には、Chrome がない
+* Linux と macOS の arm64、Intel の macOS の環境は、private のリポジトリでも使える{empty}footnote:[https://docs.github.com/en/actions/reference/runners/github-hosted-runners[GitHub-hosted runners]]

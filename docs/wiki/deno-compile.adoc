@@ -1,0 +1,44 @@
+= deno compile で、ほかの OS の実行ファイルを作る
+:description: Linux の 1 台で 5 つの環境の実行ファイルを作ったときの大きさと署名、中に入る部品のライセンスの集め方
+:toc: left
+:wiki-type: reference
+:wiki-verified: 2026-12-22 ai
+:wiki-stale-after: 2027-06-30
+
+`deno compile --target` で、ほかの OS と CPU の実行ファイルを作れる{empty}footnote:[https://docs.deno.com/runtime/reference/cli/compile/[deno compile]]。
+次は、Linux x64 の Deno 2.9.9 で確かめたこと。
+
+[cols="3,1,2"]
+|===
+|`--target` |大きさ |確かめたこと
+
+|`x86_64-unknown-linux-gnu`
+|約 116 MB
+|起動して、声、画像、HTML を作れた
+
+|`aarch64-unknown-linux-gnu`
+|約 116 MB
+|作れた。起動は試していない
+
+|`x86_64-apple-darwin`
+|約 90 MB
+|作れた。署名は入らない。起動は試していない
+
+|`aarch64-apple-darwin`
+|約 76 MB
+|作れた。署名が入る。起動は試していない
+
+|`x86_64-pc-windows-msvc`
+|約 89 MB
+|Wine 11.0 で起動し、VOICEVOX を取得して声を作れた。Windows では試していない
+|===
+
+* 5 つを並べて作ると、32 スレッドのマシンで約 25 秒かかる
+* `deno task <名前>` に続けて書いた引数は、コマンドの最後に付く。スクリプトの名前より前に引数を足したいときは、スクリプトの名前をタスクに書かず、呼ぶ側で渡す
+
+== 中に入る部品のライセンス
+
+* Deno のソースの `Cargo.lock` には、crates.io の crate が約 1,040 ある。このうち約 110 には、配布物にライセンスの文面が入っていない
+* crate の `v8` は、V8 と中の部品（ICU、Abseil など）のライセンスのファイルを除いて配られている{empty}footnote:[https://github.com/denoland/rusty_v8/blob/v158.0.0/Cargo.toml[rusty_v8 の Cargo.toml の exclude]]。`rusty_v8` のサブモジュールのコミットをたどると、元のリポジトリから集められる
+* `Cargo.lock` にある `libdbus-sys` は、中に D-Bus（AFL-2.1 か GPL-2.0）のソースを持つ。`dbus-secret-service` だけが使い、5 つの実行ファイルのどれにも、D-Bus の関数や接続先の名前はなかった
+* `chromium.googlesource.com` は、`<リポジトリ>/+/<コミット>/<ファイル>?format=TEXT` で、ファイルを base64 にして返す。`?format=JSON` の一覧は、始めの 1 行が JSON ではない
