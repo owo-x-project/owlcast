@@ -20,7 +20,8 @@ const RATES = ["0.25", "0.5", "0.75", "1.0", "1.25", "1.5", "1.75", "2.0"];
 export const UI_ICONS = [
   ...["play", "pause", "ban", "key-round", "box"],
   // 目次と操作
-  ...["skip-back", "skip-forward", "circle", "circle-check"],
+  ...["skip-back", "skip-forward", "circle", "circle-check", "chevron-up", "chevron-down"],
+  "volume-x",
   // カード
   ...["x", "book-open", "circle-question-mark", "link", "lightbulb"],
   ...["triangle-exclamation-point", "circle-dashed", "target"],
@@ -88,6 +89,7 @@ ${assets.notices}
 <button id="play"></button>
 <button id="next" aria-label="次の場面"></button>
 <div id="ticks" role="group" aria-label="場面"></div>
+<button id="unmute" hidden>声を鳴らす</button>
 <label id="speed">速さ<select id="rate" autocomplete="off">${
     RATES.map((rate) =>
       `<option value="${rate}"${rate === "1.0" ? " selected" : ""}>${rate}×</option>`

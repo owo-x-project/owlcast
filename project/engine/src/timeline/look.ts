@@ -37,7 +37,9 @@ export function lookAt(scene: CompiledScene, t: number, reduced: boolean): Look 
 /** 流れる印は、通る線の強調にする。光らせる輪は、出したままにする */
 function calm(scene: CompiledScene, state: State, t: number): Partial<State> {
   const figure = scene.figures[state.figure];
-  const highlights = { ...state.highlights };
+  // stateAt の表と同じく、constructor のような名前を、書いていないのに引けないようにする
+  const byName = (values: Record<string, number>) => Object.assign(Object.create(null), values);
+  const highlights: State["highlights"] = byName(state.highlights);
   const tokens: State["tokens"] = [];
   for (const { start, seconds, motion } of scene.events) {
     if (figure.type !== "diagram" || !("flow" in motion)) continue;
@@ -50,6 +52,6 @@ function calm(scene: CompiledScene, state: State, t: number): Partial<State> {
       tokens.push({ at: along(linePoints(figure, end), reverse ? 0 : 1), key: true });
     }
   }
-  const pulses = Object.fromEntries(Object.keys(state.pulses).map((id) => [id, 1]));
+  const pulses = byName(Object.fromEntries(Object.keys(state.pulses).map((id) => [id, 1])));
   return { highlights, tokens, pulses };
 }

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { findBrowser, openBrowser } from "../src/check/browser.ts";
+import { findBrowser, openBrowser, settled } from "../src/check/browser.ts";
 import { exportHtml } from "../src/export/html.ts";
 import { makeShots } from "../src/check/shot.ts";
 import type { Guide } from "../src/model/types.ts";
@@ -335,6 +335,37 @@ Deno.test({
       const [first, again] = [await browser.capture(0, 3, null), await browser.capture(0, 3, null)];
       await browser.close();
       assert.ok(same(first, again), "1 枚目が違う");
+    }
+  },
+});
+
+Deno.test("始めの 1 枚は、続けて 2 枚が同じになるまで撮り直し、同じにならなければ止まる", async () => {
+  const from = (...shots: number[]) => () => Promise.resolve(new Uint8Array([shots.shift()!]));
+  assert.deepEqual(await settled(from(1, 2, 3, 3, 4)), new Uint8Array([3]));
+  let count = 0;
+  await assert.rejects(
+    settled(() => Promise.resolve(new Uint8Array([count++]))),
+    /画像が定まりません/,
+  );
+  assert.equal(count, 10);
+});
+
+Deno.test({
+  name: "一時フォルダのパスが、文字数では短く、バイト数で長くても、画像にできる",
+  ignore: !findBrowser(),
+  fn: async () => {
+    const long = `${temporary}/${"長".repeat(12)}`;
+    assert.ok(new TextEncoder().encode(long).length > 62 && long.length <= 62, long);
+    Deno.mkdirSync(long);
+    Deno.env.set("TMPDIR", long);
+    try {
+      const html = exportHtml([orderSystem()], new Map(), () => 3);
+      const browser = await openBrowser(findBrowser()!, html);
+      assert.ok((await browser.capture(0, 3, null)).length);
+      await browser.close();
+      assert.deepEqual(files(long), []);
+    } finally {
+      Deno.env.set("TMPDIR", temporary);
     }
   },
 });

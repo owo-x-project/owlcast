@@ -37,6 +37,8 @@ export class Cards {
   /** 閉じたときに、フォーカスを戻す所 */
   #opener: Element | null = null;
   #opened: Set<string>;
+  /** 最後に開いたカード。閉じる途中も、図の映し方を変えないよう残す */
+  #last: Card | null = null;
   #shown = 0;
   #frame = 0;
 
@@ -60,6 +62,7 @@ export class Cards {
     // カードの中から別のカードに替えたときは、始めに開いた所へ戻す
     if (!before?.contains(document.activeElement)) this.#opener = document.activeElement;
     if ("id" in card) this.#opened.add(keyOf(card));
+    this.#last = card;
     this.#element = this.#draw(card);
     if (before) before.replaceWith(this.#element);
     else this.#root.append(this.#element);
@@ -92,6 +95,7 @@ export class Cards {
       title: (mark) => `${KINDS[mark.kind].name}：${this.#markTitle(mark)}`,
       openMark: ({ kind, id }) => this.open({ kind, id }),
       opened: (mark) => this.#opened.has(keyOf(mark)),
+      showing: (mark) => !!this.#last && "id" in this.#last && keyOf(this.#last) === keyOf(mark),
       nodeAction: (node) => {
         const scene = firstSceneFor(this.#guide, { node: `${base}.${node}` });
         return scene === null ? null : () => this.#goTo(scene);
@@ -141,10 +145,6 @@ export class Cards {
     element.role = "dialog";
     element.ariaLabel = `${name}：${title}`;
     element.tabIndex = -1;
-    // スペースと矢印が、ボタンやスクロールと、再生の操作の両方に効かないようにする
-    element.onkeydown = (event) => {
-      if (event.key !== "Escape") event.stopPropagation();
-    };
     return element;
   }
 

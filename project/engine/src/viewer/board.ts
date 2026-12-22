@@ -132,8 +132,21 @@ export class BoardView {
         style: `stroke:${color(series)}`,
       })
     );
+    /** 値の文字を置く所。隣の点へ向かう線の、ない側に置く */
+    const place = (i: number, series: number) => {
+      const [cx, here] = [x(i), values[i][series]];
+      const cy = y(here);
+      const above = (neighbor: number) => (values[neighbor]?.[series] ?? 0) > here;
+      const [first, last] = [i === 0, i > 0 && i === items.length - 1];
+      if (!last && !above(i + 1)) return { x: cx + 12, y: cy - 12, "text-anchor": "start" };
+      if (!first && !above(i - 1)) {
+        return { x: cx - (last ? 0 : 12), y: cy - 12, "text-anchor": "end" };
+      }
+      // 左右とも上へ向かう。下に項目の名前があって置けなければ、上に置き、文字の縁取りで線を隠す
+      const down = cy + 28 < height - 28 ? 24 : -12;
+      return { x: cx, y: cy + down, "text-anchor": first ? "start" : last ? "end" : "middle" };
+    };
     const points = items.map((item, i) => {
-      const end = i > 0 && i === items.length - 1;
       const group = svg(
         "g",
         { class: "point" },
@@ -145,12 +158,7 @@ export class BoardView {
             svg("circle", { class: "now", cx, cy, r: 7 }),
             svg(
               "text",
-              {
-                class: "value",
-                x: cx + (end ? 0 : 12),
-                y: cy - 12,
-                "text-anchor": end ? "end" : "start",
-              },
+              { class: "value", ...place(i, series) },
               `${format(value)} ${chart.unit}`,
             ),
           ];

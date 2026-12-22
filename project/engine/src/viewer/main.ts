@@ -3,7 +3,7 @@
 import type { Line } from "../model/types.ts";
 import { optionsOf } from "../timeline/events.ts";
 import { type Look, lookAt } from "../timeline/look.ts";
-import { SCENE_GAP } from "../timeline/timeline.ts";
+import { hasNotes, SCENE_GAP } from "../timeline/timeline.ts";
 import { BoardView, html } from "./board.ts";
 import { Cards } from "./cards.ts";
 import { Clock } from "./clock.ts";
@@ -97,12 +97,10 @@ function draw() {
     toc = buildGuide();
   }
   build(state);
-  const hasNotes = playback.compiled.events.some(({ motion }) =>
-    "note" in motion || "stamp" in motion
-  );
+  const noted = hasNotes(playback.compiled);
   if (view instanceof FigureView) {
-    view.show(state, figure.clientWidth, figure.clientHeight, hasNotes, cards.width);
-  } else view?.show(state, 1, hasNotes, cards.width);
+    view.show(state, figure.clientWidth, figure.clientHeight, noted, cards.width);
+  } else view?.show(state, 1, noted, cards.width);
   if (state.board) board?.show(state, state.board.shown, false, cards.width);
 
   notes.className = state.board ? "beside" : "";
@@ -137,6 +135,7 @@ function drawLine({ lines, evidence }: PageScene, index: number) {
   if (!changed(bar, [playback.visit, index, all])) return;
   bar.classList.toggle("all", all);
   button("all").ariaExpanded = `${all}`;
+  button("all").replaceChildren(iconElement(page.icons[all ? "chevron-down" : "chevron-up"], {}));
   const { faq, basis } = lines[index];
   find("subtitle").replaceChildren(
     ...(all ? lines : [lines[index]]).map((line) =>
@@ -287,6 +286,7 @@ function drawControls(state: Look) {
 
   button("previous").ariaDisabled = `${scenes[current - 1]?.guide !== place.guide}`;
   button("next").ariaDisabled = `${scenes[current + 1]?.guide !== place.guide}`;
+  button("unmute").hidden = !playback.silent;
   if (changed(play, clock.playing)) {
     play.replaceChildren(iconElement(page.icons[clock.playing ? "pause" : "play"], {}));
     play.ariaLabel = clock.playing ? "停止" : "再生";
@@ -317,6 +317,12 @@ button("previous").append(iconElement(page.icons["skip-back"], {}));
 button("previous").onclick = () => go(playback.current - 1);
 button("next").append(iconElement(page.icons["skip-forward"], {}));
 button("next").onclick = () => go(playback.current + 1);
+button("unmute").prepend(iconElement(page.icons["volume-x"], {}));
+button("unmute").onclick = () => {
+  cards.close();
+  playback.replayLine();
+  draw();
+};
 button("premises").onclick = () => cards.open({ kind: "premises" });
 button("open-items").onclick = () => cards.open({ kind: "open-items" });
 button("all").onclick = () => {

@@ -1,4 +1,5 @@
 import { existsSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { setTimeout as delay } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 
@@ -6,6 +7,9 @@ import { pathToFileURL } from "node:url";
 const [WIDTH, HEIGHT] = [1280, 720];
 const START_SECONDS = 30;
 const CLOSE_SECONDS = 5;
+const MAX_SHOTS = 10;
+/** これより長い一時フォルダでは、中に作るソケットのパスが Linux の上限を超え、ブラウザーが起動しない */
+const MAX_TEMP_BYTES = 62;
 /** 途中で止められたときも、ブラウザーと一時フォルダを片付ける */
 const SIGNALS: Deno.Signal[] = Deno.build.os === "windows" ? ["SIGINT"] : ["SIGINT", "SIGTERM"];
 
@@ -61,6 +65,19 @@ export type Browser = {
   close(): Promise<void>;
 };
 
+/** 続けて 2 枚が同じになるまで撮り直す */
+export async function settled(shoot: () => Promise<Uint8Array>): Promise<Uint8Array> {
+  let before = await shoot();
+  for (let i = 1; i < MAX_SHOTS; i++) {
+    const shot = await shoot();
+    if (shot.length === before.length && shot.every((byte, at) => byte === before[at])) return shot;
+    before = shot;
+  }
+  throw new Error(
+    `画像が定まりません。${MAX_SHOTS} 枚撮っても、続けて同じ画像になりませんでした。もう一度試してください`,
+  );
+}
+
 /** ヘッドレスのブラウザーを 1 つ起動し、エクスポートと同じページを開く。call は、ページへの命令を送る */
 export async function openBrowser(
   file: string,
@@ -69,6 +86,8 @@ export async function openBrowser(
   // ユーザーの使っているブラウザーの設定に触らないよう、設定の置き場も一時のものにする
   const dir = await Deno.makeTempDir({ prefix: "owlcast-shot-" });
   await Deno.writeTextFile(`${dir}/page.html`, html);
+  const long = Deno.build.os === "linux" &&
+    new TextEncoder().encode(tmpdir()).length > MAX_TEMP_BYTES;
   let process: Deno.ChildProcess | undefined;
   let stderr: Promise<void> = Promise.resolve();
   let connecting: Promise<Send> | undefined;
@@ -103,6 +122,7 @@ export async function openBrowser(
         "--hide-scrollbars",
         "about:blank",
       ],
+      env: long ? { TMPDIR: "/tmp" } : {},
       stdin: "null",
       stdout: "null",
       stderr: "piped",
@@ -153,13 +173,17 @@ export async function openBrowser(
       const { data } = await call("Page.captureScreenshot", { format: "png" }, sessionId);
       return Uint8Array.fromBase64(data);
     };
-    // 起動して最初の 1 枚は、画面の一部が並んだ壊れた画像になることがあるので、捨てる
+    // 起動して最初の 1 枚は、画面の一部が並んだ壊れた画像になることがあるので、捨てる。
+    // 負荷が高いと続けて壊れるので、背景の止まる show の後でも、始めの 1 枚は定まるまで撮り直す
     await capture();
+    let first = true;
     return {
       async capture(scene, time, option) {
         const args = [scene, time, option ?? undefined].map((value) => JSON.stringify(value));
         await inPage(`owlcast.show(${args.join(",")})`);
-        return capture();
+        const shot = await (first ? settled(capture) : capture());
+        first = false;
+        return shot;
       },
       close: quit,
       call: (method, params) => call(method, params, sessionId),

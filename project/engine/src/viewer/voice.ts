@@ -1,3 +1,4 @@
+// owldex-impl: viewer.silent-voice
 import type { Clock } from "./clock.ts";
 
 /** これより小さいずれ（場面の時刻の秒）は、時計を動かさない */
@@ -17,6 +18,8 @@ export class Voice {
   #heard = 0;
   /** 次に鳴らす文の番号。移動か停止の後は、時刻から決め直すので null */
   #next: number | null = null;
+  /** 最後に鳴らそうとした声が、鳴らなかったか */
+  silent = false;
 
   constructor(clips: ArrayLike<Audio>) {
     this.#clips = clips;
@@ -44,7 +47,12 @@ export class Voice {
     audio.playbackRate = clock.rate;
     audio.preservesPitch = true;
     // 自動再生を止めるブラウザーでは失敗する。声なしで進める
-    audio.play().catch(() => {});
+    audio.play().then(() => {
+      this.silent = false;
+    }, (error: DOMException) => {
+      // 鳴り始める前に、こちらから止めたときにも失敗する
+      if (error.name !== "AbortError") this.silent = true;
+    });
   }
 
   /** 時計を別の時刻に移す前にも呼ぶ。次は、その時刻から鳴らす */
