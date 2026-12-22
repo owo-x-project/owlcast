@@ -251,8 +251,12 @@ export function stateAt(scene: CompiledScene, t: number): State {
 const byName = <T>(entries: Iterable<readonly [string, T]>): Record<string, T> =>
   Object.assign(Object.create(null), Object.fromEntries(entries));
 
-/** その案で出す図と、右に重ねる表かグラフ。names は、場面の始まりから順に出したもの */
-function layers(figures: Guide["figures"], names: string[], option: string | null) {
+/** その案で出す図と、あれば右に重ねる表かグラフ。names は、場面の始まりから順に出したもの */
+export function layers(
+  figures: Guide["figures"],
+  names: string[],
+  option: string | null,
+): string[] {
   const [first, ...rest] = names.map((name) => figureKey(figures, name, option));
   let figure = first;
   let board: string | undefined;
@@ -260,7 +264,7 @@ function layers(figures: Guide["figures"], names: string[], option: string | nul
     if (isBoard(figures[key]) && !isBoard(figures[figure])) board = key;
     else [figure, board] = [key, undefined];
   }
-  return { figure, board };
+  return board === undefined ? [figure] : [figure, board];
 }
 
 /** t のときの案と図。since は、図がこの絵に替わった時刻 */
@@ -270,20 +274,20 @@ function shownAt(scene: CompiledScene, past: Event[], t: number) {
   const names = [scene.figure];
   let since = 0;
   let board: { figure: string; since: number; closed?: number } | null = null;
-  let { figure } = layers(figures, names, option);
+  let [figure] = layers(figures, names, option);
   for (const { start, motion } of past) {
     if ("option" in motion) option = motion.option;
     else if ("show" in motion) names.push(motion.show);
     else continue;
     // 表と図が案で入れ替わる名前もあるので、重ねるかどうかは、案を替えるたびに決め直す
-    const next = layers(figures, names, option);
-    if (next.board) {
+    const [under, over] = layers(figures, names, option);
+    if (over) {
       // 続けて重ねるときは、出したまま中身だけを替える
       const open: number = board && board.closed === undefined ? board.since : start;
-      board = { figure: next.board, since: open };
+      board = { figure: over, since: open };
     } else if (board && board.closed === undefined) board.closed = start;
-    if (next.figure === figure) continue;
-    figure = next.figure;
+    if (under === figure) continue;
+    figure = under;
     since = start;
     if (board?.closed !== undefined) board = null;
   }

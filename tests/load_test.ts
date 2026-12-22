@@ -462,6 +462,20 @@ Deno.test("動きの名前は、どれか 1 つの案の図にあればよく、
   expectOne(files("focus: [a, e]"), /item\.yaml:8: .*e/);
 });
 
+Deno.test("案で表と図が入れ替わる名前の後も、名前は案ごとに、その案で出ている図で確かめる", () => {
+  const files = (id: string) => ({
+    "demo/guide.yaml": OPTIONS,
+    "demo/figures/mix.small.yaml": TABLE,
+    "demo/figures/mix.large.yaml":
+      "type: diagram\nextends: map\nnodes:\n  - {id: d, at: [880, 400], label: 控え}\n",
+    "demo/figures/list.yaml": TABLE,
+    "demo/scripts/item.yaml": script(["show: mix"], ["show: list"], [`focus: ${id}`]),
+  });
+  // large では、mix の図の上に list を重ねている
+  assert.deepEqual(problemsOf(files("d")), []);
+  expectOne(files("e"), /item\.yaml:14: .*e/);
+});
+
 const NOTES = {
   "shared/glossary.yaml": "待ち行列: 順番を待つ所\n",
   "demo/evidence.yaml": `spec:

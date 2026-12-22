@@ -7,8 +7,8 @@ import { existsSync } from "node:fs";
 import type { Node } from "yaml";
 import { assets } from "../assets.ts";
 import { estimateSeconds, PACES } from "../check/estimate.ts";
-import { expand, figureKey, inside, isBoard, optionsOf, targetsOf } from "../timeline/events.ts";
-import { compileScene } from "../timeline/timeline.ts";
+import { expand, figureKey, inside, optionsOf, targetsOf } from "../timeline/events.ts";
+import { compileScene, layers } from "../timeline/timeline.ts";
 import { annotations, evidence } from "./annotations.ts";
 import { figure } from "./figure.ts";
 import {
@@ -337,19 +337,15 @@ function missingNames(
   seconds: (line: Line) => number,
 ): Map<string, Problem> {
   const found = new Map<string, Problem>();
-  let main = versions(guide, scene.figure)!;
-  let board: Figure[] = [];
+  const names = [scene.figure];
   for (const { motion } of compileScene(guide, scene, null, seconds).events) {
-    if ("show" in motion) {
-      const next = versions(guide, motion.show)!;
-      const over = next.some(isBoard) && main.some((f) => !isBoard(f));
-      if (over) board = next;
-      else [main, board] = [next, []];
-      continue;
-    }
+    if ("show" in motion) names.push(motion.show);
     const [what, ids, has] = targetsOf(motion);
+    const shown = ids.length
+      ? optionsOf(guide).flatMap((o) => layers(guide.figures, names, o))
+      : [];
     for (const id of ids) {
-      if ([...main, ...board].some((figure) => has(figure, id))) continue;
+      if (shown.some((key) => has(guide.figures[key], id))) continue;
       const problem = problemAt(motion, `今の図に${what}が見つかりません：${id}`);
       found.set(JSON.stringify(problem), problem);
     }
