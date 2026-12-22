@@ -554,6 +554,21 @@ Deno.test("重ねた表を閉じながら案を替えても、書いた順によ
   assert.deepEqual(check(files("option: large", "show: map")), []);
 });
 
+Deno.test("消すのと同時に案や図を替えても、書いた順によらず、途中で切れたことにならない", () => {
+  const files = (...motions: string[]) => ({
+    "demo/guide.yaml": OPTIONS,
+    "demo/figures/map.large.yaml": "type: diagram\nextends: map\nsize: [1240, 600]\n",
+    ...scene(["option: small", "highlight: a-b"], motions),
+  });
+  const next = {
+    "demo/figures/next.yaml": "type: diagram\nextends: map\nsize: [1280, 600]\n",
+  };
+  for (const [change, more] of [["option: large", {}], ["show: next", next]] as const) {
+    assert.deepEqual(check({ ...files("clear: true", change), ...more }), []);
+    assert.deepEqual(check({ ...files(change, "clear: true"), ...more }), []);
+  }
+});
+
 Deno.test("隠したままのノードと線への動きは、見えないので問題になる。後で出すならならない", () => {
   const hidden = map((t) => t.replace("label: 知らせ", "label: 知らせ, hidden: true"));
   const risk = { "demo/risks.yaml": "late:\n  title: 遅れ\n  text: 遅れる\n  at: [map.c]\n" };

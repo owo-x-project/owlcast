@@ -168,6 +168,8 @@ function cuts(guide: Guide, scene: CompiledScene, event: Event, next: Event): bo
   const order = scene.events.indexOf(next) - scene.events.indexOf(event);
   if (order <= 0 || next.start >= event.start + event.seconds - JUST) return false;
   const [a, b] = [event.motion, next.motion];
+  // 図を替えるのと同時に消すと、替わった図は、始めから消し終えた姿で出る
+  if ("clear" in a && next.start === event.start) return false;
   const state = stateAt(scene, next.start);
   if (!appears(scene, event, stateAt(scene, event.start)) || !appears(scene, next, state)) {
     return false;
