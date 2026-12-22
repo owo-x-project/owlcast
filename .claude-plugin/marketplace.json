@@ -1,0 +1,12 @@
+{
+  "name": "owlcast",
+  "description": "仕様書や解説を、ボイスとアニメーション付きで作るプラグイン",
+  "owner": { "name": "owoDra" },
+  "plugins": [
+    {
+      "name": "owlcast",
+      "source": "./plugin",
+      "description": "仕様書や解説を、ボイスとアニメーション付きの 1 つの HTML にする"
+    }
+  ]
+}
