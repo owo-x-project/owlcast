@@ -73,8 +73,8 @@ Deno.test("案によって図にも表にもなる名前は、図になる案の
 });
 
 Deno.test("未決事項は、話す最初の場面を返す", () => {
-  assert.equal(firstSceneFor(guide, { openItem: "overseas" }), "two-plans/compare");
-  assert.equal(firstSceneFor(guide, { openItem: "standby-place" }), "outage/stop");
+  assert.equal(firstSceneFor(guide, { openItem: "overseas" }), "remaining/undecided");
+  assert.equal(firstSceneFor(guide, { openItem: "standby-place" }), "remaining/undecided");
 });
 
 Deno.test("話す場面のない未決事項は、図の場所で選び、それもなければ null を返す", () => {
@@ -95,5 +95,5 @@ Deno.test("ページに入れたデータでも、同じ場面を返す", () => 
   // 初めの文が、ページのデータ
   const json = code.slice("globalThis.page=".length, code.indexOf("};") + 1);
   const page = JSON.parse(json).guides[0] as PageGuide;
-  assert.equal(firstSceneFor(page, { openItem: "standby-place" }), "outage/stop");
+  assert.equal(firstSceneFor(page, { openItem: "standby-place" }), "remaining/undecided");
 });

@@ -10,7 +10,7 @@ premises:
 options:
   - {id: small, name: まとめて置く}
   - {id: large, name: 分けて置く}
-main: [two-plans, release]
+main: [two-plans, release, remaining]
 deep-dives:
   - group: 止まるとき
     items: [outage]

@@ -13,7 +13,7 @@ scenes:
               - option: small
               - wait: 1.2
               - option: large
-      - metan: まとめて置くと、注文を受けた 1 台が、支払いの確認まで行うの。
+      - metan: まとめて置くと、注文を受けた 1 台が、支払いの確認まで行う想定よ。
         motion:
           - option: small
           - focus: [reception, orders, payment]
@@ -22,6 +22,7 @@ scenes:
               - {flow: user-reception, seconds: 0.6}
               - {flow: reception-payment, token: key}
           - note: {title: 1 台で済む, text: 置くものが少ない}
+        basis: estimate
       - zundamon: 混んできたら、どうなるのだ？
         motion:
           - spotlight: [reception]
@@ -32,19 +33,24 @@ scenes:
         motion:
           - stop: reception
           - stamp: 受付が止まる
+        basis: estimate
   - id: large
     figure: plan
     evidence: [queue-order]
     lines:
-      - metan: 分けて置くと、受付は待ち行列にためるだけで、すぐに返事をするの。
+      - zundamon: 分けて置くと、混んだときはどうなるのだ？
         motion:
           - option: large
           - focus: [reception, queue, worker]
+          - spotlight: [reception]
+      - metan: 受付は待ち行列にためるだけで、すぐに返事をする想定よ。
+        motion:
           - spotlight: [reception, queue]
           - flow: [user-reception, reception-queue]
           - spawn: {at: queue, count: 3}
           - note: {title: 止めずにためる, text: 受付はすぐに返事をする}
         terms: [待ち行列]
+        basis: estimate
       - zundamon: ためた注文は、だれが進めるのだ？
         motion:
           - spotlight: [worker]
@@ -57,12 +63,14 @@ scenes:
           - focus: [queue, worker, payment]
           - flow: [queue-worker, worker-payment]
           - remove: {at: queue, count: 1}
+        basis: estimate
       - metan: 確かめた結果は、同じ道を戻ってくるの。
         motion:
           - sequence:
               - {flow: worker-payment, reverse: true}
               - flow: worker-orders
               - clear: true
+        basis: estimate
   - id: compare
     figure: plan
     evidence: [order-count, cost-sheet]
@@ -70,7 +78,7 @@ scenes:
       - zundamon: それで、どっちがいいのだ？
         motion:
           - show: compare
-      - metan: 混んだときに強いのは、分けて置く方よ。
+      - metan: 何を大事にするかで変わるの。混んだときに強いのは、分けて置く方よ。
         motion:
           - option: large
           - highlight: busy
@@ -84,9 +92,7 @@ scenes:
           - show: cost
           - highlight: large
         basis: estimate
-      - zundamon: 取りこぼしを減らすために払うお金なのだな。
+      - metan: この費用を払ってでも、取りこぼしを減らしたいかで選ぶのよ。
         motion:
           - show: plan
           - spotlight: [queue]
-          - pulse: open-items
-        open-items: [overseas]

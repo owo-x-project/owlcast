@@ -151,7 +151,7 @@ pageTest("未決事項の一覧は、2 つに分けて並べ、選ぶと話す�
   assert.ok(places[0] >= 0);
   assert.deepEqual(places, places.toSorted((a, b) => a - b));
   await page.click(".card li button");
-  assert.deepEqual(await log(page), ["hold", "outage/stop", "release"]);
+  assert.deepEqual(await log(page), ["hold", "remaining/undecided", "release"]);
   assert.equal(await text(page), "");
 });
 

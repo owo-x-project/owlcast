@@ -7,7 +7,7 @@ import { loadFiles, orderRenewal, script, small } from "./guides.ts";
 
 const html = () => exportHtml([orderRenewal()], new Map(), () => 3);
 /** two-plans/large と outage/stop の、目次での番号 */
-const [LARGE, STOP] = [1, 4];
+const [LARGE, STOP] = [1, 6];
 const show = (page: Page, scene: number, time: number) =>
   page.run(`owlcast.show(${scene}, ${time}, "large")`);
 const text = (page: Page, selector: string) =>
@@ -22,7 +22,7 @@ pageTest(
   "マークを押すと中身が出て、閉じるとマークにフォーカスが戻り、開いた印が付く",
   html,
   async (page) => {
-    await show(page, LARGE, 6);
+    await show(page, LARGE, 9.3);
     assert.equal(await text(page, ".mark.opened"), "");
     await page.click(".mark.reason");
     assert.ok((await text(page, ".card")).includes("注文処理を受付から分ける"));
@@ -33,13 +33,13 @@ pageTest(
     assert.ok(await page.run(`document.activeElement.matches(".mark.reason")`));
     // 場面を替えて図を作り直しても、開いた印は残る
     await show(page, STOP, 1);
-    await show(page, LARGE, 6);
+    await show(page, LARGE, 9.3);
     assert.equal(await text(page, ".mark.opened"), "理由");
   },
 );
 
 pageTest("マークとノードを、Enter とスペースで押せる", html, async (page) => {
-  await show(page, LARGE, 6);
+  await show(page, LARGE, 9.3);
   for (const key of ["Enter", " "]) {
     await page.run(`document.querySelector(".mark.risk").focus()`);
     await page.key(key);
@@ -52,7 +52,7 @@ pageTest("マークとノードを、Enter とスペースで押せる", html, a
 });
 
 pageTest("再生中にマークを押すと止まり、閉じると続きから再生する", html, async (page) => {
-  await show(page, LARGE, 3.5);
+  await show(page, LARGE, 6.8);
   const playing = () => page.run<boolean>("owlcast.clock.playing");
   await page.click("#play");
   assert.equal(await playing(), true);
@@ -70,7 +70,7 @@ pageTest(
   async (page) => {
     await show(page, STOP, 5);
     await page.click(node("待ち行列"));
-    assert.ok((await text(page, "#subtitle")).includes("受付は待ち行列にためるだけ"));
+    assert.ok((await text(page, "#subtitle")).includes("分けて置くと、混んだときは"));
     assert.equal(await page.run(`document.querySelector('${node("利用者")}')`), null);
   },
 );
@@ -85,7 +85,7 @@ pageTest("まだ出していないノードは、押せず、Tab でも止まら
 });
 
 pageTest("図をドラッグで動かし、ホイールで拡大と縮小ができる", html, async (page) => {
-  await show(page, LARGE, 6);
+  await show(page, LARGE, 9.3);
   const before = await page.box(node("待ち行列"));
   await page.drag([200, 60], [300, 110]);
   const moved = await page.box(node("待ち行列"));
@@ -111,7 +111,7 @@ pageTest("図をドラッグで動かし、ホイールで拡大と縮小がで�
 });
 
 pageTest("マークやノードの上からドラッグしても、押したことにしない", html, async (page) => {
-  await show(page, LARGE, 6);
+  await show(page, LARGE, 9.3);
   const line = await text(page, "#subtitle");
   for (const target of [".mark.reason", node("受付")]) {
     const from = await page.center(target);
@@ -126,21 +126,21 @@ pageTest("マークやノードの上からドラッグしても、押したこ�
 });
 
 pageTest("動かした図は、次の寄りが始まると、台本の映し方に戻る", html, async (page) => {
-  // 3 文目（6.64 秒）で寄る
-  await show(page, LARGE, 9);
+  // 4 文目（9.96 秒）で寄る
+  await show(page, LARGE, 12.3);
   const target = await page.box(node("待ち行列"));
-  await show(page, LARGE, 5);
+  await show(page, LARGE, 8.3);
   const before = await page.box(node("待ち行列"));
   await page.drag([200, 60], [260, 160]);
-  await seek(page, 6);
+  await seek(page, 9.3);
   near((await page.box(node("待ち行列")))[0], before[0] + 60);
-  await seek(page, 9);
+  await seek(page, 12.3);
   const after = await page.box(node("待ち行列"));
   after.forEach((side, i) => near(side, target[i]));
   // 寄りの途中で動かしたら、次の寄りまでそのままにする
-  await show(page, LARGE, 6.8);
+  await show(page, LARGE, 10.1);
   await page.drag([200, 60], [260, 160]);
-  await seek(page, 9);
+  await seek(page, 12.3);
   near((await page.box(node("待ち行列")))[0], target[0] + 60);
 });
 
@@ -270,12 +270,12 @@ pageTest("constructor という名前のノードと行も、ほかと同じよ�
 // owldex-test: viewer.reduced-motion
 pageTest("動きを減らす設定では、印を流さず、メモと表を動かさずに出す", html, async (page) => {
   const tokens = `document.querySelectorAll(".token").length`;
-  await show(page, LARGE, 0.5);
+  await show(page, LARGE, 3.8);
   assert.equal(await page.run(tokens), 1);
   await page.call("Emulation.setEmulatedMedia", {
     features: [{ name: "prefers-reduced-motion", value: "reduce" }],
   });
-  await show(page, LARGE, 0.5);
+  await show(page, LARGE, 3.8);
   assert.equal(await page.run(tokens), 0);
   assert.equal(
     await page.run(`[...document.querySelectorAll(".line.on")].filter((e) =>
