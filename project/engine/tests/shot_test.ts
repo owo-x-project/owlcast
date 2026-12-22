@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { findBrowser, openBrowser } from "../src/check/browser.ts";
+import { findBrowser, openBrowser, settled } from "../src/check/browser.ts";
 import { exportHtml } from "../src/export/html.ts";
 import { makeShots } from "../src/check/shot.ts";
 import type { Guide } from "../src/model/types.ts";
@@ -298,6 +298,17 @@ Deno.test({
       assert.ok(same(first, again), "1 枚目が違う");
     }
   },
+});
+
+Deno.test("始めの 1 枚は、続けて 2 枚が同じになるまで撮り直し、同じにならなければ止まる", async () => {
+  const from = (...shots: number[]) => () => Promise.resolve(new Uint8Array([shots.shift()!]));
+  assert.deepEqual(await settled(from(1, 2, 3, 3, 4)), new Uint8Array([3]));
+  let count = 0;
+  await assert.rejects(
+    settled(() => Promise.resolve(new Uint8Array([count++]))),
+    /画像が定まりません/,
+  );
+  assert.equal(count, 10);
 });
 
 Deno.test("起動できないブラウザーを指しても、一時フォルダを残さない", async () => {
