@@ -61,8 +61,8 @@ export async function openPage(html: string) {
       await mouse("mouseReleased", to);
     },
     async wheel(at: Point, deltaY: number) {
-      // 描き直した図がホイールを受け取れるのは、画面に出た後。画像にすると、出るまで待つ
-      await call("Page.captureScreenshot");
+      // ヘッドレスでは、ホイールがページに届かないことがある。待たない聞き手を足すと、必ず届く
+      await run(`addEventListener("wheel", () => {}, { passive: true })`);
       await mouse("mouseWheel", at, { button: "none", deltaX: 0, deltaY });
     },
     async key(key: string) {
