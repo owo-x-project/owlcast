@@ -3,7 +3,7 @@ import { problemAt } from "../model/parse.ts";
 import type { Chart, Guide, Line, Problem, Scene, Table } from "../model/types.ts";
 import { isBoard, optionsOf } from "../timeline/events.ts";
 import { lineChartArea, textWidth } from "../timeline/geometry.ts";
-import { compileScene, stateAt } from "../timeline/timeline.ts";
+import { compileScene, hasNotes, stateAt } from "../timeline/timeline.ts";
 
 // 幅 1280、高さ 720 の画面に、目次と上の段も出したときの、表の中身の大きさ
 const OVER = { width: 369, height: 397 };
@@ -22,7 +22,6 @@ export function boardProblems(
   return scenes.flatMap((scene) =>
     optionsOf(guide).flatMap((option) => {
       const compiled = compileScene(guide, scene, option, seconds);
-      const hasNotes = compiled.events.some(({ motion }) => "note" in motion || "stamp" in motion);
       const times = compiled.events
         .filter(({ motion }) => "show" in motion || "option" in motion)
         .map(({ start }) => start);
@@ -34,7 +33,7 @@ export function boardProblems(
           ...isBoard(below)
             ? fits(below as Table | Chart, {
               ...ALONE,
-              height: ALONE.height - (hasNotes ? NOTES : 0),
+              height: ALONE.height - (hasNotes(compiled) ? NOTES : 0),
             })
             : [],
           ...over && isBoard(over) ? fits(over as Table | Chart, OVER) : [],
