@@ -119,10 +119,16 @@ export const formatNumber = (value: number) => value.toLocaleString("ja-JP");
 function ticks(low: number, high: number): number[] {
   const rough = (high - low) / 3;
   const unit = 10 ** Math.floor(Math.log10(rough));
-  const step = [1, 2, 5, 10].map((n) => n * unit).find((n) => n >= rough)!;
-  const first = Math.ceil(low / step);
-  return Array.from(
-    { length: Math.floor(high / step) - first + 1 },
-    (_, i) => (first + i) * step,
-  );
+  const steps = [1, 2, 5, 10].map((n) => n * unit);
+  const best = steps.findIndex((n) => n >= rough);
+  const marks = (step: number) => {
+    const first = Math.ceil(low / step);
+    return Array.from(
+      { length: Math.floor(high / step) - first + 1 },
+      (_, i) => (first + i) * step,
+    );
+  };
+  const found = marks(steps[best]);
+  // 0 をまたぐと、上にも下にも届かず、0 だけになることがある
+  return found.length > 1 ? found : marks(steps[best - 1]);
 }
