@@ -3,6 +3,8 @@ import type { Icon } from "../assets.ts";
 import type { Diagram, DiagramNode } from "../model/types.ts";
 import {
   type Box,
+  frameLabelBox,
+  isBare,
   LANE_HEIGHT,
   LANE_LABEL_WIDTH,
   lineLabelBox,
@@ -149,14 +151,15 @@ export class FigureView {
       });
     }
     for (const line of figure.lines ?? []) {
-      const { id, label } = line;
+      const { id, label, dashed } = line;
+      const look = dashed ? "line dashed" : "line";
       const d = arrowPath(linePoints(figure, id));
-      const base = svg("g", {}, svg("path", { class: "line", d, "marker-end": "url(#arrow)" }));
+      const base = svg("g", {}, svg("path", { class: look, d, "marker-end": "url(#arrow)" }));
       if (label) {
         const [x, y, , height] = lineLabelBox(figure, line);
         base.append(svg("text", { class: "line-label", x, y: y + height - 4 }, label));
       }
-      const on = svg("path", { class: "line on", d, "marker-end": "url(#arrow-on)" });
+      const on = svg("path", { class: `${look} on`, d, "marker-end": "url(#arrow-on)" });
       this.#lines.set(id, { base, on });
     }
 
@@ -164,7 +167,7 @@ export class FigureView {
       "g",
       {},
       ...lanes(figure),
-      ...frames(figure),
+      ...frames(figure, icons),
       ...[...this.#lines.values()].map(({ base }) => base),
       layer("base"),
       layer("running"),
@@ -266,6 +269,17 @@ export class FigureView {
 
   #card(node: DiagramNode, className: string) {
     const [x, y, w, h] = nodeBox(this.#figure, node.id);
+    if (isBare(this.#figure, node)) {
+      const middle = x + w / 2;
+      return svg(
+        "g",
+        { class: `${className} bare` },
+        svg("rect", { x, y, width: w, height: h, rx: 8 }),
+        iconElement(this.#icons[node.icon!], { x: middle - 26, y: y + 14, width: 52, height: 52 }),
+        svg("text", { class: "name", x: middle, y: y + 88 }, node.label),
+        ...node.note ? [svg("text", { class: "node-note", x: middle, y: y + 109 }, node.note)] : [],
+      );
+    }
     // 補足がなければ、名前を札の真ん中の高さに置く
     const nameY = node.note ? y + 37 : y + 47;
     const textX = node.icon ? x + 72 : x + w / 2;
@@ -495,12 +509,25 @@ function lanes({ lanes = [], size }: Diagram) {
   });
 }
 
-function frames({ frames = [] }: Diagram) {
+function frames({ frames = [] }: Diagram, icons: Record<string, Icon | string>) {
   const depth = (id: string | undefined): number =>
     id ? 1 + depth(frames.find((frame) => frame.id === id)?.in) : 0;
   return frames.toSorted((a, b) => depth(a.in) - depth(b.in)).map((frame) => {
     const [x, y, width, height] = frame.box;
     const nested = depth(frame.in);
+    if (frame.color) {
+      const { color, dashed, icon, id, label } = frame;
+      // 中に枠のある枠まで塗ると、地の色が重なって濁る
+      const tint = !dashed && !frames.some((inner) => inner.in === id);
+      const [, , labelWidth] = frameLabelBox({ ...frame, label: "" });
+      return svg(
+        "g",
+        { class: `frame zone ${color} ${dashed ? "dashed" : ""} ${tint ? "tint" : ""}` },
+        svg("rect", { x, y, width, height }),
+        ...icon ? [iconElement(icons[icon], { x, y, width: 32, height: 32 })] : [],
+        svg("text", { x: x + labelWidth, y: y + 23 }, label),
+      );
+    }
     return svg(
       "g",
       { class: `frame ${nested % 2 ? "white" : ""} ${nested ? "nested" : ""}` },

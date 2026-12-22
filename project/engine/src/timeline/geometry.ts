@@ -1,4 +1,4 @@
-import type { Chart, Diagram, DiagramLine } from "../model/types.ts";
+import type { Chart, Diagram, DiagramLine, DiagramNode } from "../model/types.ts";
 
 export type Point = [number, number];
 /** 左、上、幅、高さ */
@@ -6,32 +6,71 @@ export type Box = [number, number, number, number];
 
 const NODE_HEIGHT = 80;
 const NODE_WIDTH = 240;
+const ICON_NODE_HEIGHT = 120;
+/** アイコンの形のノードの、真ん中から、線の付くアイコンの縁まで */
+const ICON_REACH = 34;
+export const NAME_SIZE = 20;
+export const NOTE_SIZE = 16;
+export const FRAME_SIZE = 18;
 export const LANE_HEIGHT = 160;
 export const LANE_LABEL_WIDTH = 160;
 
+const nodeOf = (figure: Diagram, id: string) => figure.nodes.find((node) => node.id === id)!;
+
+/** 札でなく、アイコンの下に名前を置く形か */
+export const isBare = (figure: Diagram, node: DiagramNode) =>
+  figure["node-shape"] === "icon" && node.icon !== undefined;
+
 export function nodeBox(figure: Diagram, id: string): Box {
-  const [x, y] = figure.nodes.find((node) => node.id === id)!.at;
-  return [x, y, figure["node-width"] ?? NODE_WIDTH, NODE_HEIGHT];
+  const node = nodeOf(figure, id);
+  const [x, y] = node.at;
+  const height = isBare(figure, node) ? ICON_NODE_HEIGHT : NODE_HEIGHT;
+  return [x, y, figure["node-width"] ?? NODE_WIDTH, height];
 }
 
-/** 線の通る点。札の縁の真ん中から、via を通って、縁の真ん中まで。 */
+/** ノードの中の、線がよける所。アイコンの形では、アイコンと文字だけ */
+export function nodeParts(figure: Diagram, id: string): Box[] {
+  const [box, node] = [nodeBox(figure, id), nodeOf(figure, id)];
+  if (!isBare(figure, node)) return [box];
+  const [x, y, w] = box;
+  const middle = x + w / 2;
+  const text = Math.max(textWidth(node.label) * NAME_SIZE, textWidth(node.note ?? "") * NOTE_SIZE);
+  return [
+    [middle - ICON_REACH, y + 6, ICON_REACH * 2, 64],
+    [middle - text / 2, y + 70, text, node.note ? 46 : 24],
+  ];
+}
+
+/** 色のある枠は、左上の角にアイコンと名前を詰めて置く */
+export function frameLabelBox(frame: NonNullable<Diagram["frames"]>[number]): Box {
+  const { box: [x, y], label, color, icon } = frame;
+  const width = textWidth(label) * FRAME_SIZE;
+  return color ? [x, y, (icon ? 44 : 12) + width, 32] : [x + 20, y + 14, width, FRAME_SIZE + 2];
+}
+
+/** 線の通る点。札かアイコンの縁の真ん中から、via を通って、縁の真ん中まで。 */
 export function linePoints(figure: Diagram, id: string): Point[] {
   const { from, to, via = [] } = figure.lines!.find((line) => line.id === id)!;
-  const [start, end] = [nodeBox(figure, from), nodeBox(figure, to)];
-  const middle = ([x, y, w, h]: Box): Point => [x + w / 2, y + h / 2];
+  // 札とアイコンの形は、真ん中の高さが同じ
+  const middle = (id: string): Point => {
+    const [x, y, w] = nodeBox(figure, id);
+    return [x + w / 2, y + NODE_HEIGHT / 2];
+  };
   /** next に近い、横か縦の離れている向きの縁 */
-  const edge = (box: Box, next: Point): Point => {
-    const [x, y] = middle(box);
+  const edge = (id: string, next: Point): Point => {
+    const [x, y] = middle(id);
     const [dx, dy] = [next[0] - x, next[1] - y];
-    return Math.abs(dx) >= Math.abs(dy)
-      ? [x + Math.sign(dx) * box[2] / 2, y]
-      : [x, y + Math.sign(dy) * box[3] / 2];
+    const parts = nodeParts(figure, id);
+    const [[left, top, width]] = parts;
+    const [, lastTop, , lastHeight] = parts.at(-1)!;
+    if (Math.abs(dx) >= Math.abs(dy)) return [dx < 0 ? left : dx ? left + width : x, y];
+    return [x, dy < 0 ? top : lastTop + lastHeight + (parts.length > 1 ? 2 : 0)];
   };
   const points = via as Point[];
   return [
-    edge(start, points[0] ?? middle(end)),
+    edge(from, points[0] ?? middle(to)),
     ...points,
-    edge(end, points.at(-1) ?? middle(start)),
+    edge(to, points.at(-1) ?? middle(from)),
   ];
 }
 

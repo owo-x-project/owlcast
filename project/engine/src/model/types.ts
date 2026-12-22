@@ -60,6 +60,7 @@ export type DiagramLine = {
   to: string;
   via?: number[][];
   label?: string;
+  dashed?: boolean;
 };
 
 export type Diagram = {
@@ -68,8 +69,17 @@ export type Diagram = {
   extends?: string;
   size: number[];
   "node-width"?: number;
+  "node-shape"?: string;
   lanes?: { id: string; label: string }[];
-  frames?: { id: string; box: number[]; label: string; in?: string }[];
+  frames?: {
+    id: string;
+    box: number[];
+    label: string;
+    in?: string;
+    color?: string;
+    dashed?: boolean;
+    icon?: string;
+  }[];
   nodes: DiagramNode[];
   lines?: DiagramLine[];
 };

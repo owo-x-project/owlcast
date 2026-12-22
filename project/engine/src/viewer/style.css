@@ -328,6 +328,49 @@ body::after {
   font-size: 18px;
   font-weight: 700;
 }
+/* クラウドの構成図の枠。色で種類を分ける */
+.frame.zone {
+  --zone: var(--ink);
+  --zone-rule: color-mix(in srgb, var(--away-rule) calc(var(--back) * 0.6), var(--zone));
+}
+.frame.gray {
+  --zone: #7d8998;
+}
+.frame.teal {
+  --zone: #00a4a6;
+}
+.frame.purple {
+  --zone: #8c4fff;
+}
+.frame.blue {
+  --zone: #147eba;
+}
+.frame.green {
+  --zone: #7aa116;
+}
+.frame.orange {
+  --zone: #ed7100;
+}
+.frame.zone rect {
+  fill: none;
+  stroke: var(--zone-rule);
+  stroke-width: 2;
+}
+.frame.black rect {
+  fill: var(--panel);
+}
+.frame.dashed rect {
+  stroke-dasharray: 8 6;
+}
+.frame.tint:not(.black) rect {
+  fill: color-mix(in srgb, var(--zone) 8%, var(--panel));
+}
+.frame.zone text {
+  fill: color-mix(in srgb, var(--zone) 50%, var(--ink));
+}
+.frame .icon {
+  color: var(--zone);
+}
 .line {
   fill: none;
   stroke: var(--back-rule);
@@ -337,6 +380,9 @@ body::after {
 .line.on {
   stroke: var(--now);
   stroke-width: 4;
+}
+.line.dashed {
+  stroke-dasharray: 8 6;
 }
 .line-label {
   fill: color-mix(in srgb, var(--reason) var(--back), var(--ink));
@@ -387,8 +433,17 @@ body::after {
 .node.stopped image {
   opacity: 0.35;
 }
-.node.box text {
+.node:is(.box, .bare) text {
   text-anchor: middle;
+}
+/* 部品をアイコンで見せる図では、動きで姿が変わったときだけ、後ろに面を出す */
+.node.bare:not(.lit, .stopped, .running) > rect {
+  fill: none;
+  stroke: none;
+}
+.node.bare .icon {
+  width: 52px;
+  height: 52px;
 }
 .node :is(.icon, image) {
   opacity: calc(1 - 0.5 * var(--away, 0));

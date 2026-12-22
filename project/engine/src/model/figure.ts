@@ -27,6 +27,8 @@ type Known = {
 };
 
 const MAX_SERIES = 3;
+/** 赤は、止まった姿に使う */
+export const FRAME_COLORS = ["black", "gray", "teal", "purple", "blue", "green", "orange"];
 
 export const figure = (known: Known): Parse<Figure> => (node, source) => {
   const type = isMap(node) ? node.get("type") : undefined;
@@ -67,13 +69,18 @@ const diagram = ({ icons, base: findBase }: Known): Parse<Diagram> => (node, sou
     // 見つかるかは、上で受け継ぐ図を探すときに確かめる
     extends: (node) => isScalar(node) ? `${node.value}` : "",
     "node-width": above,
+    "node-shape": oneOf("ノードの形", ["card", "icon"]),
     lanes: distinct(list(label)),
     frames: distinct(list(object({ id: name, box: list(number, 4), label: text }, {
       in: oneOf("枠", known("frames")),
+      color: oneOf("枠の色", FRAME_COLORS),
+      dashed: flag,
+      icon: oneOf("アイコン", icons),
     }))),
     lines: distinct(list(object({ id: name, from: end, to: end }, {
       via: filled(list(point)),
       label: text,
+      dashed: flag,
     }))),
   })(node, source);
   // 受け継ぐ図が読めなければ、ノードや大きさが足りないので、この図も使えない
@@ -110,6 +117,10 @@ function conflicts({ nodes, frames = [], lanes = [], lines = [] }: Diagram) {
     return outer === frame.id;
   });
   return [
+    ...frames.filter(({ color, dashed, icon }) => !color && (dashed || icon))
+      .map((frame) =>
+        problemAt(frame, `dashed と icon は、color のある枠にだけ書けます：${frame.id}`)
+      ),
     ...looped.map((frame) => problemAt(frame, `枠の in が輪になっています：${frame.id}`)),
     // stop と start は、ノードも枠も名前で指す
     ...nodes.filter(({ id }) => holders.includes(id))

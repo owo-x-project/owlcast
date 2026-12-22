@@ -1,2 +1,2 @@
 {"id": "no-auto-layout", "about": "guide/requirements.adoc#guide.free-layout", "rejected": "図を D2 などの自動の配置で描く", "reason": "ユーザーが以前に作った解説で、自動の配置では一般的な構成図のように整わず見づらいと判断し、座標を決めて丁寧に描く方を選んだ"}
-{"id": "no-bare-icon-nodes", "about": "guide/design.adoc#figures", "rejected": "ノードを札に入れず、アイコンとラベルだけを置く", "reason": "ユーザーは、この形で以前に作った解説を、揃っておらずガタガタに見えると判断した。画面を調べると、線がラベルの文字の間を通り、明るくする範囲の大きさがノードごとに違っていた。札にした見本を見せて合意した"}
+{"id": "no-card-cloud-diagram", "about": "guide/design.adoc#figures", "rejected": "クラウドの構成図も、白い札のノードと、必要な枠だけで簡略に描く", "reason": "ユーザーがこの形の図を見て、一般的な AWS の構成図の描き方になっておらず、AZ の分け方が省かれていて不適切だと判断した"}

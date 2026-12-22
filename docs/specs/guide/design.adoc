@@ -117,6 +117,32 @@ lines:
 * 線は、ノードの縁の真ん中どうしを、縦と横だけで結ぶ。曲げるときは、通る点を `via: [[<横>, <縦>], …]` に書く。札の縁の真ん中を通せるように、`via` だけは 10 の倍数でよい
 * 線の `label` は、いちばん長い区間に添えて出す
 
+* 線に `dashed: true` を付けると破線になる。複製やバックアップのような、通信の流れでないつながりに使う
+
+クラウドの構成図のように、部品をアイコンで見せる図では、`node-shape: icon` と、枠の色と線の種類を書く。
+
+[source,yaml]
+----
+type: diagram
+size: [720, 400]
+node-shape: icon            # 省けば card（白い札）
+node-width: 200
+frames:
+  - {id: network, box: [280, 40, 400, 320], label: ネットワーク, color: purple, icon: network}
+  - {id: zone, box: [320, 100, 320, 220], label: 区画 a, color: blue, dashed: true, in: network}
+nodes:
+  - {id: user, at: [40, 160], icon: user, label: 利用者}
+  - {id: reception, at: [380, 160], icon: server, label: 受付, note: 注文を受け取る, in: zone}
+lines:
+  - {id: user-reception, from: user, to: reception}
+----
+
+* `node-shape: icon` では、アイコンの下に名前と補足を置き、高さは 120 とする。線は、アイコンの左右の縁か、ノードの上下の縁に付く。`icon` のないノードは、札のまま高さ 80 で描く
+* 線は、アイコンの横の空いた所は通れるが、名前と補足の上は通れない
+* 話している、止まった、動き出したノードは、アイコンの形でも、後ろに面と縁を出して示す。面の大きさは、文字の長さによらず、どのノードでも同じにする
+* 枠の `color` は `black`、`gray`、`teal`、`purple`、`blue`、`green`、`orange` から選ぶ。色を付けた枠は角を丸めず、線と名前をその色にし、中に枠のない実線の枠は、地も同じ色で薄く塗る。赤は、止まった姿に使うので選べない
+* 枠の `dashed: true` は破線の縁、`icon` は枠の左上の角のアイコンとする。どちらも `color` のある枠にだけ書ける
+
 帯（`lanes`）は、登場するものごとに横に長く取り、手順の箱を左から右へ置くのに使う。
 上から順に、高さ 160 ずつ図の幅いっぱいに積み、左の 160 に名前を出す。
 

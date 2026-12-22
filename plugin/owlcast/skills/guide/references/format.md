@@ -191,6 +191,18 @@ scenes:
           - spotlight: [order, accept]
           - flow: order-accept
         basis: decision
+  - id: placement
+    figure: deployment
+    lines:
+      - zundamon: 注文の処理は、どこで動くのだ？
+        motion:
+          - spotlight: [orders-a, orders-c]
+      - metan: 2 つの区画に 1 台ずつ置いて、入口が振り分けるの。
+        motion:
+          - focus: [balancer, orders-a, orders-c]
+          - flow: balancer-orders-a
+          - flow: balancer-orders-c
+        basis: decision
 ```
 
 ## `figures/<図>.yaml`
@@ -208,7 +220,8 @@ scenes:
 | `type` | 必須 | `diagram` |
 | `extends` | 省ける | 受け継ぐ図。同じ `id` のものは丸ごと置き換え、書かないものはそのまま残る。受け継いだものは消せない |
 | `size` | 必須（`extends` があれば省ける） | 図の `[<幅>, <高さ>]` |
-| `node-width` | 省ける | すべてのノードの幅。省けば 240。高さは 80 で変えられない |
+| `node-width` | 省ける | すべてのノードの幅。省けば 240。高さは、札が 80、アイコンの形が 120 で変えられない |
+| `node-shape` | 省ける | ノードの形。`card`（札）か `icon`（アイコンの下に名前と補足を置く。クラウドの構成図に使う）。省けば `card`。`icon` でも、アイコンのないノードは札になる |
 | `lanes` | 省ける | 帯。上から順に高さ 160 ずつ、図の幅いっぱいに積む |
 | `lanes[].id` | 必須 | 帯の名前 |
 | `lanes[].label` | 必須 | 帯の左の、幅 160 の所に出す文字 |
@@ -217,6 +230,9 @@ scenes:
 | `frames[].box` | 必須 | `[<左>, <上>, <幅>, <高さ>]` |
 | `frames[].label` | 必須 | 枠の左上に出す文字 |
 | `frames[].in` | 省ける | 外側の枠 |
+| `frames[].color` | 省ける | 枠の線と名前の色。`black`、`gray`、`teal`、`purple`、`blue`、`green`、`orange`。クラウドの構成図の枠に使う |
+| `frames[].dashed` | 省ける | `true` なら、枠の線を破線にする。`color` のある枠にだけ書ける |
+| `frames[].icon` | 省ける | 枠の左上の角に付けるアイコン。`color` のある枠にだけ書ける |
 | `nodes` | 必須（`extends` があれば省ける） | [ノード](#ノードnodes) |
 | `lines` | 省ける | [線](#線lines) |
 
@@ -241,6 +257,7 @@ scenes:
 | `to` | 必須 | 終わりのノード。矢じりが付く |
 | `via` | 省ける | 曲がる点を `[[<横>, <縦>], …]` で、通る順に書く |
 | `label` | 省ける | いちばん長い区間に添える文字 |
+| `dashed` | 省ける | `true` なら破線にする。複製やバックアップなど、通信とは別のつながりに使う |
 
 ```yaml
 # docs/guides/order-flow/figures/overview.yaml
@@ -284,6 +301,33 @@ nodes:
   - {id: accept, at: [480, 200], label: 受け付ける, in: shop}
 lines:
   - {id: order-accept, from: order, to: accept, via: [[580, 80]], label: 注文の中身}
+```
+
+```yaml
+# docs/guides/order-flow/figures/deployment.yaml（クラウドの構成図）
+type: diagram
+size: [1200, 560]
+node-shape: icon
+node-width: 160
+frames:
+  - {id: cloud, box: [240, 40, 920, 480], label: AWS Cloud, color: black}
+  - {id: region, box: [260, 80, 880, 420], label: リージョン, color: teal, dashed: true, in: cloud}
+  - {id: network, box: [280, 120, 640, 360], label: VPC, color: purple, icon: network, in: region}
+  - {id: zone-a, box: [480, 160, 200, 300], label: AZ a, color: blue, dashed: true, in: network}
+  - {id: private-a, box: [500, 200, 160, 240], label: サブネット, color: teal, in: zone-a}
+  - {id: zone-c, box: [700, 160, 200, 300], label: AZ c, color: blue, dashed: true, in: network}
+  - {id: private-c, box: [720, 200, 160, 240], label: サブネット, color: teal, in: zone-c}
+nodes:
+  - {id: user, at: [40, 260], icon: user, label: 利用者, note: 注文する人}
+  - {id: balancer, at: [300, 260], icon: network, label: 入口, note: 振り分ける, in: network}
+  - {id: orders-a, at: [500, 260], icon: server, label: 注文の処理, note: 1 台目, in: private-a}
+  - {id: orders-c, at: [720, 260], icon: server, label: 注文の処理, note: 2 台目, in: private-c}
+  - {id: files, at: [940, 260], icon: archive, label: 控えの保存, note: 毎日, in: region}
+lines:
+  - {id: user-balancer, from: user, to: balancer}
+  - {id: balancer-orders-a, from: balancer, to: orders-a}
+  - {id: balancer-orders-c, from: balancer, to: orders-c, via: [[380, 250], [800, 250]]}
+  - {id: orders-c-files, from: orders-c, to: files, dashed: true}
 ```
 
 ### 比較表（`type: table`）

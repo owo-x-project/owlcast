@@ -270,7 +270,7 @@ function versions(guide: Known, base: string): Figure[] | undefined {
   return figures.includes(undefined as never) ? undefined : figures;
 }
 
-/** 図のノードと、spawn で使うアイコン */
+/** 図のノードと枠、spawn で使うアイコン */
 export function usedIcons(
   { figures, items, motions }: Pick<Guide, "figures" | "items" | "motions">,
 ): Set<string> {
@@ -278,7 +278,9 @@ export function usedIcons(
     scenes.flatMap(({ lines }) => lines.flatMap(({ motion }) => motion))
   );
   return new Set([
-    ...Object.values(figures).flatMap((f) => f.type === "diagram" ? f.nodes : []),
+    ...Object.values(figures).flatMap((f) =>
+      f.type === "diagram" ? [...f.nodes, ...f.frames ?? []] : []
+    ),
     ...inside([...written, ...Object.values(motions).flat()])
       .flatMap((m) => "spawn" in m ? [m.spawn] : []),
   ].flatMap(({ icon }) => icon ?? []));

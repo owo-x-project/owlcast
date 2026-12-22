@@ -6,8 +6,10 @@ import assert from "node:assert/strict";
 import { checkGuide, checkReadable } from "../src/check/check.ts";
 import { mismatch } from "../src/check/evidence.ts";
 import { estimateSeconds, PACES } from "../src/check/estimate.ts";
-import type { Line, Speaker } from "../src/model/types.ts";
+import { usedIcons } from "../src/model/load.ts";
+import type { Diagram, Line, Speaker } from "../src/model/types.ts";
 import { inside } from "../src/timeline/events.ts";
+import { linePoints } from "../src/timeline/geometry.ts";
 import { spokenLines, spokenText } from "../src/voice/clips.ts";
 import { voicevoxReady } from "../src/voice/fetch.ts";
 import { loadFiles, orderRenewal, orderSystem, script, small } from "./guides.ts";
@@ -387,6 +389,44 @@ Deno.test("ノード、枠、帯に収まらない文字は問題になる", () 
   // 文字だけの箱は、アイコンの分だけ広い
   assert.deepEqual(label("icon: user, label: 受付", "label: 受付の窓口ですよね"), []);
   expectOne(label("label: サイト", `label: ${"あ".repeat(41)}`), /map\.yaml:4: .*収まりません/);
+});
+
+/** 部品をアイコンで見せる図。中（d）を足し、c から a へ、x の所を上る線で回す */
+const icons = (x: number, name = "中") =>
+  map((text) =>
+    text.replace("size: [1200, 600]", "size: [1200, 600]\nnode-shape: icon\nnode-width: 200")
+      .replace("label: サイト", "label: サイト, color: blue, dashed: true, icon: network")
+      .replace(
+        "lines:\n",
+        `  - {id: d, at: [280, 320], icon: box, label: ${name}, in: site}\nlines:\n`,
+      ) +
+    `  - {id: loop, from: c, to: a, dashed: true, via: [[980, 540], [${x}, 540], [${x}, 310], [180, 310]]}\n`
+  );
+
+Deno.test("アイコンの形のノードでは、線はアイコンの横の空いた所を通れ、名前の上は通れない", () => {
+  assert.deepEqual(check(icons(300)), []);
+  expectOne(check(icons(380)), /線 loop が「中」を横切っています/);
+  expectOne(
+    check(icons(260, "とても長い名前の処理係")),
+    /文字が幅に収まりません（およそ全角 10 文字まで）/,
+  );
+});
+
+Deno.test("アイコンの形のノードでは、線はアイコンの縁か、ノードの上下の縁に付く", () => {
+  const { guide } = loadFiles(icons(300));
+  const figure = guide!.figures.map as Diagram;
+  assert.deepEqual(linePoints(figure, "a-b"), [[214, 240], [546, 240]]);
+  assert.deepEqual(linePoints(figure, "loop").at(0), [980, 296]);
+  assert.ok(usedIcons(guide!).has("network"));
+});
+
+Deno.test("色のない枠の破線とアイコン、止まった姿に使う赤の枠は問題になる", () => {
+  for (const extra of ["dashed: true", "icon: network"]) {
+    const { problems } = loadFiles(map((text) => text.replace("サイト}", `サイト, ${extra}}`)));
+    assert.match(problems[0]?.message ?? "", /color のある枠にだけ/);
+  }
+  const { problems } = loadFiles(map((text) => text.replace("サイト}", "サイト, color: red}")));
+  assert.match(problems[0]?.message ?? "", /枠の色/);
 });
 
 Deno.test("受け継いだ図の同じ問題は、1 度だけ出す", () => {

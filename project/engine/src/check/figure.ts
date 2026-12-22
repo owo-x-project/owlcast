@@ -3,11 +3,17 @@ import { fileOf, problemAt } from "../model/parse.ts";
 import type { Diagram, Problem } from "../model/types.ts";
 import {
   type Box,
+  FRAME_SIZE,
+  frameLabelBox,
+  isBare,
   LANE_HEIGHT,
   LANE_LABEL_WIDTH,
   lineLabelBox,
   linePoints,
+  NAME_SIZE,
   nodeBox,
+  nodeParts,
+  NOTE_SIZE,
   type Point,
   segments,
   textWidth,
@@ -16,9 +22,6 @@ import {
 const GRID = 20;
 /** 幅が 20 の倍数の札は、縁の真ん中が 10 の倍数になる */
 const VIA_GRID = 10;
-const NAME_SIZE = 20;
-const NOTE_SIZE = 16;
-const FRAME_SIZE = 18;
 
 /** 図に置いたもの。owner は、直す所を示す元の値 */
 type Placed = { box: Box; name: string; owner: object };
@@ -52,12 +55,7 @@ export function figureProblems(figure: Diagram): Problem[] {
   }));
   const labels: Placed[] = [
     ...frames.map((frame): Placed => ({
-      box: [
-        frame.box[0] + 20,
-        frame.box[1] + 14,
-        textWidth(frame.label) * FRAME_SIZE,
-        FRAME_SIZE + 2,
-      ],
+      box: frameLabelBox(frame),
       name: frame.label,
       owner: frame,
     })),
@@ -91,16 +89,21 @@ export function figureProblems(figure: Diagram): Problem[] {
   }
 
   // 線
+  const inWay = [
+    ...cards.flatMap((card, i) =>
+      nodeParts(figure, nodes[i].id).map((box): Placed => ({ ...card, box }))
+    ),
+    ...labels,
+  ];
   const routes = lines.map((line) => ({ line, parts: segments(linePoints(figure, line.id)) }));
   for (const [i, { line, parts }] of routes.entries()) {
     if (parts.some(([a, b]) => a[0] !== b[0] && a[1] !== b[1])) {
       report(line, `線が斜めになっています。縦と横だけで結んでください：${line.id}`);
       continue;
     }
-    for (const { box, name } of placed) {
-      if (parts.some((part) => overlaps(boxOf(part), box))) {
-        report(line, `線 ${line.id} が「${name}」を横切っています`);
-      }
+    const crossed = inWay.filter(({ box }) => parts.some((part) => overlaps(boxOf(part), box)));
+    for (const name of new Set(crossed.map(({ name }) => name))) {
+      report(line, `線 ${line.id} が「${name}」を横切っています`);
     }
     for (const other of routes.slice(0, i)) {
       const ends = [other.line.from, other.line.to];
@@ -142,11 +145,14 @@ export function figureProblems(figure: Diagram): Problem[] {
     }
   };
   for (const [i, node] of nodes.entries()) {
-    const room = cards[i].box[2] - (node.icon ? 72 + 16 : 16 + 16);
+    const room = cards[i].box[2] - (isBare(figure, node) ? 0 : node.icon ? 72 + 16 : 16 + 16);
     fits(node, node.label, NAME_SIZE, room);
     fits(node, node.note ?? "", NOTE_SIZE, room);
   }
-  for (const frame of frames) fits(frame, frame.label, FRAME_SIZE, frame.box[2] - 40);
+  for (const frame of frames) {
+    const beside = frame.color ? (frame.icon ? 44 : 12) + 8 : 40;
+    fits(frame, frame.label, FRAME_SIZE, frame.box[2] - beside);
+  }
   for (const lane of lanes) fits(lane, lane.label, FRAME_SIZE, LANE_LABEL_WIDTH - 16);
   return problems;
 }
