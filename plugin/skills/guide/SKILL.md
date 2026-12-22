@@ -29,8 +29,8 @@ description: 仕様書、コード、要件の資料をもとに、図が動き�
 | 段階 | 読むもの | 次へ進む条件 |
 |---|---|---|
 | 1. 方針を決める | [policy.md](references/policy.md) | 種類、見る人、伝えること、見せてはいけないこと、案の有無、VOICEVOX の同意が決まり、`guide.yaml` に書いた |
-| 2. 目次を作る | [structure.md](references/structure.md)、[annotations.md](references/annotations.md) | 資料から、判断、食い違い、未決事項、リスクを拾い終え、本編と深掘りに分けた |
-| 3. 台本を書く | [script.md](references/script.md)、[format.md](references/format.md) | どの場面も質問で始まり、次の文が答えている。声に出して読んだ |
+| 2. 目次を作る | [structure.md](references/structure.md)、[annotations.md](references/annotations.md) | 資料から、判断、食い違い、未決事項、リスクを拾い終え、本編と深掘りに分けた。本編の最後が「残っていること」になっている |
+| 3. 台本を書く | [script.md](references/script.md)、[format.md](references/format.md) | どの場面もずんだもんの質問で始まり、めたんの答えで終わる。声に出して読んだ |
 | 4. 図表を描く | [figures.md](references/figures.md) | 台本に出る部品がすべて図にあり、図の問題が `check` に出ない |
 | 5. 動きを付ける | [motion.md](references/motion.md) | どの文でも、話していることが図で起きている |
 | 6. 根拠などを付ける | [annotations.md](references/annotations.md) | 根拠のない断言がなく、段階 2 で拾ったものがすべて入り、`check` が「問題はありません」になる |
