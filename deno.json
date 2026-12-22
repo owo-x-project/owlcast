@@ -1,0 +1,16 @@
+{
+  "tasks": {
+    "check": "deno check src scripts tests && deno lint && deno fmt --check",
+    "licenses": "deno run --allow-net=registry.npmjs.org,raw.githubusercontent.com,static.crates.io --allow-read=deno.lock scripts/licenses.ts",
+    "test": "deno test --allow-all tests"
+  },
+  "compilerOptions": { "lib": ["deno.window", "dom", "dom.iterable"] },
+  "fmt": { "lineWidth": 100, "include": ["src", "scripts", "tests"], "exclude": ["tests/fixtures"] },
+  "lint": { "include": ["src", "scripts", "tests"] },
+  "imports": {
+    "@evan/opus": "npm:@evan/opus@1.0.3",
+    "lucide-static": "npm:lucide-static@1.94.0",
+    "webm-muxer": "npm:webm-muxer@5.1.4",
+    "yaml": "npm:yaml@2.9.1"
+  }
+}
