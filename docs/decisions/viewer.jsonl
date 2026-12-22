@@ -2,3 +2,4 @@
 {"id": "no-dark-theme", "about": "viewer/index.adoc", "rejected": "暗い表示を用意するか、OS の設定に合わせて切り替える", "reason": "製品やクラウドの公式のアイコンには白い背景を前提にしたものが多く、暗い面では見えにくくなる。見る場面は自席で 1 人であることをユーザーに確かめ、明るい表示だけの見本で合意した"}
 {"id": "no-bundled-font", "about": "viewer/index.adoc", "rejected": "日本語の書体を HTML に入れて、どの OS でも同じ字の形にする", "reason": "日本語の書体は 1 つで数 MB あり、減らすには使う文字だけを抜き出す依存が増える。OS で字の形が変わることを伝えたうえで、ユーザーと入れないことに決めた"}
 {"id": "no-green-ui", "about": "viewer/index.adoc", "rejected": "ずんだもんに合わせた緑を、画面全体の色に使う", "reason": "ユーザーが以前に作った解説の緑の画面を、ずんだもんの色が強すぎると判断した。青緑と、黄色の蛍光ペン風も見本で見比べ、藍を選んだ"}
+{"id": "no-speed-slider", "about": "viewer/requirements.adoc#viewer.speed", "rejected": "再生速度を、0.05 倍刻みのつまみ（スライダー）で変える", "reason": "作ったものを使ったユーザーが、つまみは狙った速さに合わせにくいと判断し、8 つから選ぶ形を求めた"}

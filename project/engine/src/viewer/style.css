@@ -1,0 +1,982 @@
+/* 値は DESIGN.md に従う */
+:root {
+  --ground: #f1f4f9;
+  --drift-blue: #bcd0f5;
+  --drift-violet: #c9c9f3;
+  --panel: #fff;
+  --sunk: #f5f7fb;
+  --ink: #1b2540;
+  --sub: #56617a;
+  --rule: #d9dfea;
+  --rule-strong: #6f7c97;
+  --now: #2a4b9b;
+  --now-tint: #e3eaf8;
+  --now-ink: #1d3a80;
+  --reason: #47546e;
+  --risk: #f5b82e;
+  --stop: #c2272d;
+  --stop-tint: #fdecec;
+  --series-1: #3563c4;
+  --series-2: #c47f12;
+  --series-3: #8a4fb5;
+  --bar: #1b2540;
+  --metan: #f492b8;
+  --zundamon: #d5f2b0;
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+body {
+  display: grid;
+  grid-template: 36px minmax(0, 1fr) 88px 36px / 264px minmax(0, 1fr);
+  gap: 16px;
+  padding: 16px;
+  background: var(--ground);
+  color: var(--ink);
+  font: 500 14px/20px "Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP", "BIZ UDPGothic", Meiryo,
+    system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+:focus-visible {
+  outline: 3px solid var(--now);
+  outline-offset: 2px;
+}
+/* owldex-impl: viewer.living-background */
+/* 背景。重なる 2 枚を、別の長さでゆっくり動かす */
+body::before,
+body::after {
+  content: "";
+  position: fixed;
+  z-index: -1;
+  inset: -40%;
+}
+body::before {
+  background:
+    radial-gradient(closest-side, var(--drift-blue), transparent) 20% 30% / 45% 60% no-repeat,
+    radial-gradient(closest-side, var(--drift-blue), transparent) 85% 75% / 45% 60% no-repeat;
+  animation: drift-a 24s ease-in-out infinite;
+}
+body::after {
+  background:
+    radial-gradient(closest-side, var(--drift-violet), transparent) 75% 25% / 45% 60% no-repeat,
+    radial-gradient(closest-side, var(--drift-violet), transparent) 25% 80% / 40% 55% no-repeat;
+  animation: drift-b 36s ease-in-out infinite;
+}
+@keyframes drift-a {
+  0%,
+  100% {
+    transform: none;
+  }
+  33% {
+    transform: translate(14%, 8%);
+  }
+  66% {
+    transform: translate(4%, -12%);
+  }
+}
+@keyframes drift-b {
+  0%,
+  100% {
+    transform: none;
+  }
+  33% {
+    transform: translate(-12%, 10%);
+  }
+  66% {
+    transform: translate(8%, 12%);
+  }
+}
+/* 画像は、いつ撮っても同じ姿にする */
+.shot::before,
+.shot::after {
+  animation: none;
+}
+.icon {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+#figure {
+  position: relative;
+  background: rgb(255 255 255 / 0.4);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+/* カード */
+.card {
+  position: absolute;
+  z-index: 1;
+  top: 16px;
+  right: 16px;
+  width: 440px;
+  max-height: calc(100% - 32px);
+  padding: 0 24px 24px;
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: 0 8px 28px rgb(20 28 50 / 0.18);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  word-break: auto-phrase;
+  font-size: 15px;
+  line-height: 26px;
+  animation: card-in 0.24s ease-out;
+}
+@keyframes card-in {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+.card header {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 56px;
+  background: var(--panel);
+  color: var(--sub);
+  font-size: 14px;
+}
+.card header button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin: 0 -8px 0 auto;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+.card button:hover {
+  background: var(--now-tint);
+  color: var(--now-ink);
+}
+.card h2 {
+  margin: 0 0 8px;
+  font-size: 20px;
+  line-height: 30px;
+}
+.card h3 {
+  margin: 16px 0 4px;
+  color: var(--sub);
+  font-size: 14px;
+  line-height: 20px;
+}
+.card :is(p, dl, dd, ul) {
+  margin: 0;
+}
+.card dt {
+  margin-top: 12px;
+  color: var(--sub);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 20px;
+}
+.card ul {
+  padding: 0;
+  list-style: none;
+}
+.card li {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.card li b {
+  display: block;
+}
+.card li:has(button) {
+  padding: 4px 0;
+}
+.card li button {
+  width: calc(100% + 16px);
+  margin: 0 -8px;
+  padding: 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--now);
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+.card article {
+  margin-top: 8px;
+  padding: 12px 16px;
+  border-radius: 8px;
+  background: var(--sunk);
+}
+.card article dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0 16px;
+  font-size: 14px;
+  line-height: 24px;
+}
+.card article dt {
+  margin: 0;
+  font-weight: 500;
+  line-height: 24px;
+}
+.card a {
+  color: var(--now);
+}
+.card a:hover {
+  background: var(--now-tint);
+  color: var(--now-ink);
+}
+/* メモを、カードの左に 2 列で並べる */
+#figure:has(.card) #notes {
+  right: 472px;
+  grid-template-columns: repeat(2, 1fr);
+}
+#figure:has(.card) #notes.beside {
+  right: max(472px, calc(45% + 16px));
+}
+
+/* 2 段のメモの上に置く */
+#figure:has(.note) .board.aside,
+#figure:has(.card) .board.noted {
+  bottom: 168px;
+}
+
+/* 図を押す、動かす */
+#map {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+#map.dragging {
+  cursor: grabbing;
+}
+#notes,
+.over,
+.token {
+  pointer-events: none;
+}
+.hit {
+  fill: none;
+  pointer-events: all;
+  cursor: pointer;
+}
+.hit:hover {
+  stroke: var(--now);
+  stroke-width: 3;
+}
+#map .mark {
+  cursor: pointer;
+}
+#map .mark .ring {
+  pointer-events: all;
+}
+#map .mark.opened > :first-child {
+  fill: var(--panel);
+  stroke: var(--rule-strong);
+}
+#map .mark.opened text {
+  fill: var(--sub);
+}
+#map .mark:hover > :first-child {
+  fill: var(--now-tint);
+  stroke: var(--now);
+}
+#map .mark:hover text {
+  fill: var(--now-ink);
+}
+@media (prefers-reduced-motion: reduce) {
+  body::before,
+  body::after {
+    animation: none;
+  }
+  .card,
+  .board,
+  .note {
+    translate: none !important;
+  }
+}
+#map {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.frame rect {
+  fill: var(--sunk);
+  stroke: var(--rule-strong);
+  stroke-width: 2;
+}
+.frame.nested rect {
+  stroke-width: 1.5;
+}
+.frame.white rect {
+  fill: var(--panel);
+}
+.frame text {
+  fill: var(--sub);
+  font-size: 18px;
+  font-weight: 700;
+}
+.line {
+  fill: none;
+  stroke: var(--rule-strong);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+.line.on {
+  stroke: var(--now);
+  stroke-width: 4;
+}
+.line-label {
+  fill: var(--ink);
+  font-size: 16px;
+}
+#arrow path {
+  fill: var(--rule-strong);
+}
+#arrow-on path {
+  fill: var(--now);
+}
+.lane rect {
+  fill: var(--sunk);
+}
+.lane.white rect {
+  fill: var(--panel);
+}
+.lane .head,
+.lane.white .head {
+  fill: var(--reason);
+}
+.lane text {
+  fill: var(--panel);
+  font-size: 18px;
+  font-weight: 700;
+  text-anchor: middle;
+}
+.node > rect {
+  fill: var(--panel);
+  stroke: var(--rule-strong);
+  stroke-width: 1.5;
+}
+.node.lit > rect {
+  stroke: var(--now);
+  stroke-width: 5;
+}
+.node.running > rect {
+  stroke: var(--now);
+  stroke-width: 3;
+}
+.node.stopped > rect {
+  fill: var(--stop-tint);
+  stroke: var(--stop);
+  stroke-width: 3;
+  stroke-dasharray: 8 6;
+}
+.node.stopped .icon,
+.node.stopped image {
+  opacity: 0.35;
+}
+.node.box text {
+  text-anchor: middle;
+}
+.node .icon {
+  width: 40px;
+  height: 40px;
+  stroke-width: 1.75;
+}
+.node .name {
+  fill: var(--ink);
+  font-size: 20px;
+  font-weight: 700;
+}
+.node .node-note {
+  fill: var(--sub);
+  font-size: 16px;
+}
+.veil {
+  fill: rgb(27 37 64 / 0.36);
+}
+.token circle {
+  fill: var(--now);
+  stroke: var(--panel);
+  stroke-width: 3;
+}
+.token {
+  color: var(--panel);
+}
+.token .icon {
+  width: 18px;
+  height: 18px;
+}
+.badge text,
+.mark text {
+  font-size: 16px;
+  font-weight: 700;
+  text-anchor: middle;
+}
+.badge text {
+  fill: var(--panel);
+}
+.badge.stopped rect {
+  fill: var(--stop);
+}
+.badge.running rect {
+  fill: var(--now);
+}
+.badge.count rect {
+  fill: var(--ink);
+}
+.badge.count text {
+  font-size: 18px;
+}
+.spawned {
+  color: var(--now);
+}
+.spawned rect {
+  fill: var(--panel);
+  stroke: var(--now);
+  stroke-width: 2;
+}
+.spawned .icon {
+  width: 16px;
+  height: 16px;
+}
+.spawned text {
+  fill: var(--now);
+  stroke: var(--panel);
+  stroke-width: 4;
+  paint-order: stroke;
+  font-size: 16px;
+  font-weight: 700;
+}
+.mark text {
+  fill: var(--ink);
+}
+.mark.reason > rect:first-child {
+  fill: var(--reason);
+  stroke: var(--panel);
+  stroke-width: 2;
+}
+.mark.reason text {
+  fill: var(--panel);
+}
+.mark.open-item > rect:first-child {
+  fill: var(--panel);
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-dasharray: 5 3;
+}
+.mark.risk path {
+  fill: var(--risk);
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.mark .ring {
+  fill: none;
+  stroke: var(--now);
+  stroke-width: 5;
+}
+
+.board {
+  position: absolute;
+  inset: 16px 16px 16px auto;
+  width: calc(45% - 16px);
+  padding: 24px;
+  border: 1.5px solid var(--rule-strong);
+  border-radius: 12px;
+  background: var(--panel);
+  overflow: auto;
+  word-break: auto-phrase;
+}
+.board.alone {
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: safe center;
+  width: auto;
+  padding: 40px max(40px, calc(50% - 440px));
+  border: 0;
+}
+.board.alone.noted {
+  bottom: 80px;
+}
+.board h2 {
+  margin: 0 0 16px;
+  font-size: 18px;
+  line-height: 28px;
+}
+.board table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.board th,
+.board td {
+  padding: 12px;
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+  vertical-align: top;
+}
+.board thead :is(th, td) {
+  border-bottom: 2px solid var(--ink);
+}
+.board thead td {
+  width: 28%;
+}
+.board thead .on {
+  border-radius: 8px 8px 0 0;
+  background: var(--ink);
+  color: var(--panel);
+}
+.board tbody > *,
+.bar-row {
+  background: color-mix(in srgb, var(--now-tint) calc(var(--on, 0) * 100%), transparent);
+}
+.board tbody .on,
+.bar-row.on {
+  color: var(--now-ink);
+  font-weight: 700;
+}
+.bar-rows {
+  display: grid;
+  grid-template-columns: 104px 1fr max-content;
+  gap: 0 12px;
+}
+.bar-row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  margin-bottom: 16px;
+  padding: 8px;
+  border-radius: 8px;
+}
+.bar-row > :first-child {
+  overflow-wrap: anywhere;
+}
+.bar-row > :last-child {
+  text-align: right;
+}
+.bars {
+  display: flex;
+  gap: 2px;
+  height: 28px;
+}
+.bars i:last-child {
+  border-radius: 0 4px 4px 0;
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 8px;
+  font-size: 13px;
+}
+.legend span {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.legend i {
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+}
+.line-chart {
+  display: block;
+  width: 100%;
+}
+.line-chart text {
+  fill: var(--sub);
+  font-size: 15px;
+}
+.line-chart .grid {
+  stroke: var(--rule);
+}
+.line-chart polyline {
+  fill: none;
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+.line-chart circle {
+  stroke: var(--panel);
+  stroke-width: 2;
+}
+.point .now,
+.point .value {
+  fill: var(--now);
+  opacity: var(--on, 0);
+}
+.point .value,
+.point.on text {
+  fill: var(--ink);
+  font-weight: 700;
+}
+
+#notes {
+  position: absolute;
+  inset: auto 16px 16px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.note {
+  height: 64px;
+  padding: 8px 12px;
+  border: 1.5px solid var(--rule-strong);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--sub);
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+#notes.beside {
+  right: calc(45% + 16px);
+  grid-template-columns: repeat(2, 1fr);
+}
+.note.stamp {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 3px solid var(--stop);
+  color: var(--stop);
+}
+.note.stamp .icon {
+  flex: none;
+}
+.note.stamp b {
+  color: inherit;
+  font-size: 18px;
+}
+.note b {
+  display: block;
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 24px;
+}
+
+/* 目次と操作 */
+:is(#toc, #top, #bar, #controls) button {
+  margin: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+:is(#toc, #top, #controls) button:hover {
+  background: var(--now-tint);
+  color: var(--now-ink);
+}
+
+#toc {
+  grid-row: 1 / -1;
+  padding: 16px 8px;
+  border-radius: 12px;
+  background: var(--panel);
+  overflow: auto;
+  word-break: auto-phrase;
+}
+#toc :is(h1, h2, h3) {
+  margin: 0;
+  padding: 0 8px;
+}
+#toc h1 {
+  font-size: 16px;
+  line-height: 24px;
+}
+#toc h2 {
+  margin-top: 24px;
+  font-size: 14px;
+}
+#toc h3 {
+  margin-top: 8px;
+  color: var(--sub);
+  font-size: 12px;
+  font-weight: 500;
+}
+#toc ul {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+#toc button {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  padding: 8px;
+  text-align: left;
+}
+#toc button > :nth-child(2) {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+#toc .icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  color: var(--rule-strong);
+}
+#toc [data-look="play"] {
+  background: var(--now-tint);
+  color: var(--now-ink);
+  font-weight: 700;
+}
+#toc :is([data-look="play"], [data-look="circle-check"]) .icon {
+  color: var(--now);
+}
+#toc [data-look="play"] .icon {
+  fill: currentColor;
+}
+#toc .guides button {
+  font-weight: 700;
+}
+#toc .guides [aria-pressed="true"],
+#options [aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--panel);
+}
+
+#top {
+  display: flex;
+  gap: 8px;
+}
+#top > * {
+  position: relative;
+  height: 36px;
+  border-radius: 8px;
+}
+#top > button {
+  padding: 0 16px;
+  background: var(--panel);
+}
+#options {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  background: var(--panel);
+}
+#top [hidden] {
+  display: none;
+}
+#options button {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 4px;
+}
+#open-items {
+  margin-left: auto !important;
+}
+/* 動きの pulse で光らせる輪 */
+#top > *::after {
+  content: "";
+  position: absolute;
+  inset: -11px;
+  border: 5px solid var(--now);
+  border-radius: 19px;
+  opacity: var(--pulse, 0);
+  pointer-events: none;
+}
+
+#bar {
+  --bar-sub: #b9c3da;
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px 12px 24px;
+  border-radius: 12px;
+  background: var(--bar);
+  color: var(--panel);
+}
+#bar :focus-visible {
+  outline-color: var(--panel);
+}
+#subtitle {
+  position: relative;
+  flex: 1;
+  margin-right: 8px;
+  font-size: 20px;
+  line-height: 32px;
+  font-weight: 700;
+  text-wrap: pretty;
+  word-break: auto-phrase;
+  pointer-events: none;
+}
+#subtitle p {
+  max-width: 46em;
+  margin: 0;
+}
+#bar .term {
+  padding: 0;
+  border-radius: 4px;
+  text-decoration: underline dotted 2px;
+  text-underline-offset: 6px;
+  pointer-events: auto;
+}
+#bar .term:hover {
+  text-decoration-style: solid;
+}
+.metan {
+  color: var(--metan);
+}
+.zundamon {
+  color: var(--zundamon);
+}
+#bar #all {
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+}
+#bar #all:disabled {
+  cursor: auto;
+}
+/* すべての文は、帯を上に伸ばして、図に重ねて出す */
+#bar.all {
+  align-self: end;
+  min-height: 88px;
+  max-height: calc(100vh - 84px);
+  overflow: auto;
+}
+#bar.all #subtitle {
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 28px;
+}
+#bar.all #all {
+  bottom: auto;
+  height: 100%;
+}
+#bar.all .now {
+  font-weight: 700;
+}
+#basis,
+#bar #ask,
+#bar #proof {
+  position: relative;
+  flex: none;
+  width: 72px;
+  height: 32px;
+  line-height: 32px;
+  text-align: center;
+}
+#basis {
+  border: 1.5px dashed var(--bar-sub);
+  border-radius: 4px;
+  line-height: 29px;
+}
+#bar #ask {
+  width: 32px;
+  background: var(--panel);
+  color: var(--ink);
+  font-weight: 700;
+}
+#bar #proof {
+  border: 1.5px solid var(--bar-sub);
+  line-height: 29px;
+}
+#bar :is(#ask, #proof):hover {
+  background: var(--now-tint);
+  color: var(--now-ink);
+}
+#bar #proof[hidden] {
+  display: none;
+}
+
+#controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#controls > button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+}
+#controls [aria-disabled="true"] {
+  background: none;
+  color: var(--rule-strong);
+  cursor: auto;
+}
+#controls > button .icon {
+  fill: currentColor;
+}
+#controls #play {
+  width: 64px;
+  background: var(--now);
+  color: var(--panel);
+}
+#controls #play:hover {
+  background: var(--ink);
+}
+#ticks {
+  display: flex;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+  margin: 0 8px;
+}
+#ticks button {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 36px;
+  padding: 14px 0;
+}
+#ticks i {
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+  background: linear-gradient(var(--now) 0 0) 0 / calc(var(--done) * 100%) no-repeat var(--panel);
+  box-shadow: inset 0 0 0 1px var(--rule-strong);
+}
+#speed {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+}
+#rate {
+  height: 36px;
+  margin: 0;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--panel);
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: inherit;
+  cursor: pointer;
+}
+#rate:hover {
+  background: var(--now-tint);
+  color: var(--now-ink);
+}
+#credits {
+  margin-left: 8px;
+  color: var(--reason);
+  font-size: 12px;
+  line-height: 16px;
+}
+/* 画像では、ほかの場面で変わるものを隠す。図の大きさはページと同じにする */
+.shot :is(#toc, #ticks) {
+  visibility: hidden;
+}

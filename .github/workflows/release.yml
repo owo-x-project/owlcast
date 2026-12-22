@@ -13,12 +13,12 @@ defaults:
   run:
     shell: bash
     # deno.json のある場所
-    working-directory: .
+    working-directory: project/engine
 env:
   VERSION: ${{ inputs.version }}
-  # dist/release と plugin の場所。アクションの引数には working-directory が効かない
-  RELEASE: dist/release
-  PLUGIN: plugin
+  # ルートからの場所。アクションの引数には working-directory が効かない
+  RELEASE: project/engine/dist/release
+  PLUGIN: plugin/owlcast
 
 jobs:
   build:
@@ -43,7 +43,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: plugin
-          # 共通の親の plugin/ からのパスで入る
+          # 共通の親の plugin/owlcast/ からのパスで入る
           path: |
             ${{ env.PLUGIN }}/bin/release.txt
             ${{ env.PLUGIN }}/.claude-plugin/plugin.json

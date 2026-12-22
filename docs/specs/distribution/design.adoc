@@ -13,12 +13,13 @@
 . プラグインに書いてあるチェックサムと照らし、合えば正しい名前に替えて起動する
 
 起動スクリプトは、Linux、macOS、Git Bash 向けの sh と、Windows 向けの cmd を用意する。
-どちらも `plugin/bin/` に置き、同じキャッシュの場所を使う。
+どちらも `plugin/owlcast/bin/` に置き、同じキャッシュの場所を使う。
 
-* リリースの場所、バージョン、環境ごとのチェックサムは、`plugin/bin/release.txt` の 1 か所に置く。1 行目はリリースの URL（`https://…/releases/download/v<バージョン>`）、2 行目からは `sha256sum` の形（`<チェックサム>  <ファイル名>`）で、リリースの作業が書き換える
+* リリースの場所、バージョン、環境ごとのチェックサムは、`plugin/owlcast/bin/release.txt` の 1 か所に置く。1 行目はリリースの URL（`https://…/releases/download/v<バージョン>`）、2 行目からは `sha256sum` の形（`<チェックサム>  <ファイル名>`）で、リリースの作業が書き換える
 * チェックサムがすべて 0 なら、まだリリースがないことを伝えて止まる
 * URL から取得できなければ、GitHub CLI（`gh`）の認証で同じリリースから取得する。見る権限の要るリポジトリのリリースは、URL だけでは取得できないため
 * 同時に 2 つ起動しても、それぞれが別の場所に取得し、先に置かれたものを使う
+* owlcast のリポジトリの中で sh を呼ぶと、手元のビルド（`project/engine/dist/owlcast`）があれば、取得せずにそれを起動する。ビルドがソースより古ければ、作り直すよう伝えて止まる。プラグインとして入れたものには `plugin/owlcast/` の中だけが入るので、使う人の手元では働かない
 
 満たす要件: xref:requirements.adoc#distribution.no-setup[使う人が入れるのは Claude Code だけ]、xref:requirements.adoc#distribution.platforms[Linux、macOS、Windows で動く]、xref:requirements.adoc#distribution.verified-download[取得したものは、チェックサムを確かめてから使う]
 

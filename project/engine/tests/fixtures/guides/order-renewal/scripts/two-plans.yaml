@@ -1,0 +1,98 @@
+title: 2 つの案の違い
+scenes:
+  - id: small
+    figure: plan
+    evidence: [renewal-request]
+    lines:
+      - zundamon: 注文システムを作り直すって、何を決めればいいのだ？
+        motion:
+          - pulse: [options, premises]
+      - metan: 1 台にまとめて置くか、役目ごとに分けて置くかよ。
+        motion:
+          - sequence:
+              - option: small
+              - wait: 1.2
+              - option: large
+      - metan: まとめて置くと、注文を受けた 1 台が、支払いの確認まで行う想定よ。
+        motion:
+          - option: small
+          - focus: [reception, orders, payment]
+          - spotlight: [reception, payment]
+          - sequence:
+              - {flow: user-reception, seconds: 0.6}
+              - {flow: reception-payment, token: key}
+          - note: {title: 1 台で済む, text: 置くものが少ない}
+        basis: estimate
+      - zundamon: 混んできたら、どうなるのだ？
+        motion:
+          - spotlight: [reception]
+          - spawn: {at: reception, count: 4, icon: parcel}
+          - count: {at: reception, to: 12, unit: 秒}
+          - pulse: reception-down
+      - metan: 支払いの返事を待つ間、受付も次の注文を受けられなくなるわ。
+        motion:
+          - stop: reception
+          - stamp: 受付が止まる
+        basis: estimate
+  - id: large
+    figure: plan
+    evidence: [queue-order]
+    lines:
+      - zundamon: 分けて置くと、混んだときはどうなるのだ？
+        motion:
+          - option: large
+          - focus: [reception, queue, worker]
+          - spotlight: [reception]
+      - metan: 受付は待ち行列にためるだけで、すぐに返事をする想定よ。
+        motion:
+          - spotlight: [reception, queue]
+          - flow: [user-reception, reception-queue]
+          - spawn: {at: queue, count: 3}
+          - note: {title: 止めずにためる, text: 受付はすぐに返事をする}
+        terms: [待ち行列]
+        basis: estimate
+      - zundamon: ためた注文は、だれが進めるのだ？
+        motion:
+          - spotlight: [worker]
+          - highlight: queue-worker
+          - pulse: [split-worker, double-order]
+        faq: queue-limit
+      - metan: 注文処理が 1 件ずつ取り出して、支払いを確かめるわ。
+        motion:
+          - spotlight: [queue, worker, payment]
+          - focus: [queue, worker, payment]
+          - flow: [queue-worker, worker-payment]
+          - remove: {at: queue, count: 1}
+        basis: estimate
+      - metan: 確かめた結果は、同じ道を戻ってくるの。
+        motion:
+          - sequence:
+              - {flow: worker-payment, reverse: true}
+              - flow: worker-orders
+              - clear: true
+        basis: estimate
+  - id: compare
+    figure: plan
+    evidence: [order-count, cost-sheet]
+    lines:
+      - zundamon: それで、どっちがいいのだ？
+        motion:
+          - show: compare
+      - metan: 何を大事にするかで変わるの。混んだときに強いのは、分けて置く方よ。
+        motion:
+          - option: large
+          - highlight: busy
+      - metan: 夜の 8 時に返事を待つ長さは、12 秒と 2 秒で、大きく違うわ。
+        motion:
+          - show: waiting
+          - highlight: evening
+        basis: estimate
+      - metan: その代わり、費用は月に 4 万円ほど増える見込みね。
+        motion:
+          - show: cost
+          - highlight: large
+        basis: estimate
+      - metan: この費用を払ってでも、取りこぼしを減らしたいかで選ぶのよ。
+        motion:
+          - show: plan
+          - spotlight: [queue]

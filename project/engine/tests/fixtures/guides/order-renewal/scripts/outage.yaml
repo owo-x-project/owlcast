@@ -1,0 +1,43 @@
+title: 処理が止まったら
+scenes:
+  - id: stop
+    figure: plan
+    lines:
+      - zundamon: 裏側が急に止まったら、注文はどうなるのだ？
+        motion:
+          - stop: [worker, orders]
+          - spotlight: [worker, orders]
+      - metan: どちらの案でも、予備を動かして記録を守る想定よ。
+        motion:
+          - sequence:
+              - together:
+                  - start: standby
+                  - spotlight: [orders, standby]
+              - flow: orders-standby
+              - note: {title: 記録は無事, text: 写しから続けられる}
+          - pulse: standby-place
+        terms: [予備]
+        open-items: [standby-place]
+        basis: estimate
+      - zundamon: 元に戻すときは、どうするのだ？
+        motion:
+          - spotlight: [worker, orders]
+      - metan: 止まった所を動かし直して、受付から順に、注文が通ることを確かめるの。
+        motion:
+          - run: recover
+        basis: estimate
+  - id: lost
+    figure: lost-orders
+    evidence: [cost-sheet]
+    lines:
+      - zundamon: 止まっている間に届いた注文は、どうなるのだ？
+        motion:
+          - highlight: small
+      - metan: まとめて置くと、1 時間で 14 件を失う見込みよ。
+        motion:
+          - note: {title: 14 件を失う, text: 1 時間止まったとき}
+        basis: estimate
+      - metan: 分けて置けば、1 時間止まっても、失う注文はない見込みよ。
+        motion:
+          - highlight: large
+        basis: estimate
