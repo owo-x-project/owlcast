@@ -11,6 +11,16 @@ export const FADE_SECONDS = 0.24;
 export const FLOW_SECONDS = 1.3; // 線 1 本あたり
 const SECONDS: Record<string, number> = { focus: 0.7, count: 1.6, pulse: 3, option: 0 };
 
+/** 入れ子の中も含めた、すべての動き */
+export const inside = (motions: Motion[]): Motion[] =>
+  motions.flatMap((m) =>
+    "sequence" in m
+      ? [m, ...inside(m.sequence)]
+      : "together" in m
+      ? [m, ...inside(m.together)]
+      : [m]
+  );
+
 /** 入れ子と名前を付けた組み合わせを開き、始まりの順に並べる。end は、すべて終わる時刻 */
 export function expand(
   motions: Motion[],
@@ -76,3 +86,31 @@ export const itemsIn = (
   : figure.type === "table"
   ? figure.rows.map(({ id }) => id)
   : figure.items.map(({ id }) => id));
+
+/** 図の中の名前を指す部品の、指すものの呼び方、名前、その図にあるか */
+export function targetsOf(
+  motion: Part,
+): [string, string[], (figure: Figure, id: string) => boolean] {
+  const node = (figure: Figure, id: string) =>
+    figure.type === "diagram" && figure.nodes.some((n) => n.id === id);
+  const line = (figure: Figure, id: string) =>
+    figure.type === "diagram" && itemsIn(figure).includes(id);
+  if ("focus" in motion) return ["ノード", motion.focus, node];
+  if ("spotlight" in motion) return ["ノード", motion.spotlight, node];
+  if ("spawn" in motion) return ["ノード", [motion.spawn.at], node];
+  if ("remove" in motion) return ["ノード", [motion.remove.at], node];
+  if ("count" in motion) return ["ノード", [motion.count.at], node];
+  if ("flow" in motion) return ["線", motion.flow, line];
+  if ("stop" in motion || "start" in motion) {
+    const ids = "stop" in motion ? motion.stop : motion.start;
+    return ["ノードか枠", ids, (figure, id) => nodesIn(figure, id).length > 0];
+  }
+  if ("highlight" in motion) {
+    return [
+      "線、表の行、グラフの項目",
+      motion.highlight,
+      (figure, id) => itemsIn(figure).includes(id),
+    ];
+  }
+  return ["", [], () => true];
+}

@@ -10,11 +10,10 @@ import {
   byStart,
   expand,
   figureKey,
+  inside,
   isBoard,
-  itemsIn,
-  nodesIn,
   optionsOf,
-  type Part,
+  targetsOf,
 } from "../timeline/events.ts";
 import { annotations, evidence } from "./annotations.ts";
 import { figure } from "./figure.ts";
@@ -188,7 +187,13 @@ export function loadGuide(
     const bytes = Deno.readFileSync(file);
     guide.images[stem] = `data:${IMAGES[extensionOf(file)]};base64,${bytes.toBase64()}`;
   }
-  // 読めなかった図や動きを使う場面は、姿を求められない
+  // 読めなかった台本は目次からも外し、読めなかった図や動きを使う場面は、姿を求められないので外す
+  const listed = (names: string[]) => names.filter((name) => Object.hasOwn(items, name));
+  guide.main = listed(guide.main);
+  guide["deep-dives"] = guide["deep-dives"]?.map(({ group, items }) => ({
+    group,
+    items: listed(items),
+  }));
   for (const item of Object.values(items)) {
     item.scenes = item.scenes.filter((scene) => readableScene(guide, scene));
   }
@@ -262,16 +267,6 @@ function versions(guide: Known, base: string): Figure[] | undefined {
   return figures.includes(undefined as never) ? undefined : figures;
 }
 
-/** 入れ子の中も含めた、すべての動き */
-const inside = (motions: Motion[]): Motion[] =>
-  motions.flatMap((m) =>
-    "sequence" in m
-      ? [m, ...inside(m.sequence)]
-      : "together" in m
-      ? [m, ...inside(m.together)]
-      : [m]
-  );
-
 /** 図のノードと、spawn で使うアイコン */
 export function usedIcons({ figures, items, motions }: Guide): Set<string> {
   const written = Object.values(items).flatMap(({ scenes }) =>
@@ -323,7 +318,7 @@ function nameProblems(guide: Guide): Problem[] {
           else [main, board] = [next, []];
           continue;
         }
-        const [what, ids, has] = targets(motion);
+        const [what, ids, has] = targetsOf(motion);
         for (const id of ids) {
           if ([...main, ...board].some((figure) => has(figure, id))) continue;
           const problem = problemAt(motion, `今の図に${what}が見つかりません：${id}`);
@@ -333,29 +328,4 @@ function nameProblems(guide: Guide): Problem[] {
     }
   }
   return [...found.values()];
-}
-
-function targets(motion: Part): [string, string[], (figure: Figure, id: string) => boolean] {
-  const node = (figure: Figure, id: string) =>
-    figure.type === "diagram" && figure.nodes.some((n) => n.id === id);
-  const line = (figure: Figure, id: string) =>
-    figure.type === "diagram" && itemsIn(figure).includes(id);
-  if ("focus" in motion) return ["ノード", motion.focus, node];
-  if ("spotlight" in motion) return ["ノード", motion.spotlight, node];
-  if ("spawn" in motion) return ["ノード", [motion.spawn.at], node];
-  if ("remove" in motion) return ["ノード", [motion.remove.at], node];
-  if ("count" in motion) return ["ノード", [motion.count.at], node];
-  if ("flow" in motion) return ["線", motion.flow, line];
-  if ("stop" in motion || "start" in motion) {
-    const ids = "stop" in motion ? motion.stop : motion.start;
-    return ["ノードか枠", ids, (figure, id) => nodesIn(figure, id).length > 0];
-  }
-  if ("highlight" in motion) {
-    return [
-      "線、表の行、グラフの項目",
-      motion.highlight,
-      (figure, id) => itemsIn(figure).includes(id),
-    ];
-  }
-  return ["", [], () => true];
 }

@@ -1,5 +1,5 @@
 // owldex-impl: guide.free-layout
-import { isMap, isSeq, type Node } from "yaml";
+import { isMap, isScalar, isSeq, type Node } from "yaml";
 import {
   distinct,
   filled,
@@ -63,8 +63,8 @@ const diagram = ({ icons, base: findBase }: Known): Parse<Diagram> => (node, sou
   };
   const read = object({ type: oneOf("図の種類", ["diagram"]), ...inherits ? {} : required }, {
     ...required,
-    // 値は、上で受け継ぐ図を探すときに確かめる
-    extends: () => "",
+    // 見つかるかは、上で受け継ぐ図を探すときに確かめる
+    extends: (node) => isScalar(node) ? `${node.value}` : "",
     "node-width": number,
     lanes: distinct(list(label)),
     frames: distinct(list(object({ id: name, box: list(number, 4), label: text }, {
@@ -77,13 +77,12 @@ const diagram = ({ icons, base: findBase }: Known): Parse<Diagram> => (node, sou
   })(node, source);
   if (!read) return;
 
-  const { extends: _, ...own } = read;
   const merged = {
     ...base,
-    ...own,
+    ...read,
     ...Object.fromEntries(
       (["lanes", "frames", "nodes", "lines"] as const)
-        .map((key) => [key, merge<{ id: string }>(base?.[key], own[key])]),
+        .map((key) => [key, merge<{ id: string }>(base?.[key], read[key])]),
     ),
   } as Diagram;
   source.place(merged, node!);

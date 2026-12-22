@@ -180,9 +180,11 @@ export const record =
   <T>(item: Parse<T>, key: Parse<string> = word): Parse<Record<string, T>> => (node, source) => {
     if (node === null) return {};
     if (!isMap(node)) return source.problem(node, "キーと値で書いてください");
-    const all = entries(node).map(([name, value, keyNode]) =>
-      [key(keyNode, source) ?? name, item(value, source)] as const
-    );
+    const all = entries(node).map(([name, valueNode, keyNode]) => {
+      const value = item(valueNode, source);
+      if (typeof value === "object" && value) source.place(value, keyNode);
+      return [key(keyNode, source) ?? name, value] as const;
+    });
     return Object.fromEntries(all.filter(([, value]) => value !== undefined)) as Record<string, T>;
   };
 

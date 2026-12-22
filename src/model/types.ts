@@ -64,6 +64,8 @@ export type DiagramLine = {
 
 export type Diagram = {
   type: "diagram";
+  /** 受け継いだ図の、ファイルの名前 */
+  extends?: string;
   size: number[];
   "node-width"?: number;
   lanes?: { id: string; label: string }[];

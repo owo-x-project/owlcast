@@ -43,11 +43,13 @@ const DENO_DIR = JSON.parse(
   ),
 ).denoDir;
 
-const silent = () => Promise.resolve({ speak: () => new Int16Array(24000), close: () => {} });
+/** どの文も同じ長さの、音のない声 */
+const silent = (seconds = 3) => () =>
+  Promise.resolve({ speak: () => new Int16Array(24000 * seconds), close: () => {} });
 
 Deno.test("export は、声がそろっていれば HTML を書く", async () => {
   await withProject(async (owlcast, dir, cache) => {
-    await makeClips(orderSystem(), cache, silent);
+    await makeClips(orderSystem(), cache, silent());
     const { code, text } = await owlcast("export", "order-system", "-o", "out.html");
     assert.equal(code, 0, text);
     assert.match(Deno.readTextFileSync(`${dir}/out.html`), /^<!DOCTYPE html>/);
@@ -59,6 +61,58 @@ Deno.test("export は、声のない文があれば、すべて挙げて、HTML 
     const { code, text } = await owlcast("export", "order-system", "-o", "out.html");
     assert.equal(code, 1);
     assert.match(text, /注文のボタンを[^]*受付が注文を[^]*そのあと注文処理が/);
+    assert.ok(!existsSync(`${dir}/out.html`));
+  });
+});
+
+// owldex-test: check.all-problems
+Deno.test("check は、声がなくても検査し、読み込みと図と動きの問題を、ファイルと行の順にすべて出す", async () => {
+  await withProject(async (owlcast, dir) => {
+    const clean = await owlcast("check", "order-system");
+    assert.equal(clean.code, 0, clean.text);
+    assert.match(clean.text, /問題はありません/);
+
+    const change = (file: string, from: string, to: string) => {
+      const path = `${dir}/docs/guides/order-system/${file}`;
+      const old = Deno.readTextFileSync(path);
+      assert.ok(old.includes(from));
+      Deno.writeTextFileSync(path, old.replace(from, to));
+    };
+    change("scripts/receive-order.yaml", "- flow: user-reception", "- clear: true");
+    change("figures/overview.yaml", "[40, 300]", "[30, 300]");
+    change("guide.yaml", "goal:", "gaol: x\ngoal:");
+    const { code, text } = await owlcast("check", "order-system");
+    assert.equal(code, 1);
+    const at = (place: string) => text.indexOf(`docs/guides/order-system/${place}: `);
+    const order = [
+      at("figures/overview.yaml:8"),
+      at("guide.yaml:4"),
+      at("scripts/receive-order.yaml:10"),
+    ];
+    assert.ok(order[0] >= 0 && order[0] < order[1] && order[1] < order[2], text);
+    assert.match(text, /3 件の問題/);
+  });
+});
+
+Deno.test("check は、声があれば、その長さで検査する", async () => {
+  await withProject(async (owlcast, _dir, cache) => {
+    await makeClips(orderSystem(), cache, silent(0.2));
+    const { code, text } = await owlcast("check", "order-system");
+    assert.equal(code, 1);
+    assert.match(text, /receive-order\.yaml:\d+: focus が途中で切れます/);
+  });
+});
+
+Deno.test("export は、実際の声の長さで検査し、声のない文とほかの問題を一度に出して、HTML を書かない", async () => {
+  await withProject(async (owlcast, dir, cache) => {
+    await makeClips(orderSystem(), cache, silent(0.2));
+    const script = `${dir}/docs/guides/order-system/scripts/receive-order.yaml`;
+    const old = Deno.readTextFileSync(script);
+    Deno.writeTextFileSync(script, old.replace("裏で何が起きるのだ", "裏で何が動くのだ"));
+    const { code, text } = await owlcast("export", "order-system", "-o", "out.html");
+    assert.equal(code, 1);
+    assert.match(text, /途中で切れます/);
+    assert.match(text, /声のない文[^]*裏で何が動くのだ/);
     assert.ok(!existsSync(`${dir}/out.html`));
   });
 });
