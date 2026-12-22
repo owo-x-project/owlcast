@@ -1,1 +1,2 @@
 {"id": "no-auto-layout", "about": "guide/requirements.adoc#guide.free-layout", "rejected": "図を D2 などの自動の配置で描く", "reason": "ユーザーが以前に作った解説で、自動の配置では一般的な構成図のように整わず見づらいと判断し、座標を決めて丁寧に描く方を選んだ"}
+{"id": "no-bare-icon-nodes", "about": "guide/design.adoc#figures", "rejected": "ノードを札に入れず、アイコンとラベルだけを置く", "reason": "ユーザーが以前に作った解説がこの形で、線がラベルの文字の間を通り、明るくする範囲の大きさもノードごとに変わり、ガタガタに見えると判断した"}

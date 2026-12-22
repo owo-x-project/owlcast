@@ -98,15 +98,18 @@ scenes:
 ----
 type: diagram
 size: [1600, 900]
+node-width: 240
 frames:
   - {id: site, box: [40, 40, 900, 700], label: 注文サイト}
 nodes:
   - {id: reception, at: [160, 300], icon: server, label: 受付, note: 注文を受け取る, in: site}
-  - {id: queue, at: [480, 300], icon: queue, label: 待ち行列, in: site}
+  - {id: queue, at: [480, 300], icon: inbox, label: 待ち行列, in: site}
 lines:
   - {id: reception-queue, from: reception, to: queue}
 ----
 
+* `at` はノードの左上の座標とする。ノードの大きさは同じ図の中で揃え、高さは 80、幅は `node-width`（省けば 240）とする。座標と幅は 20 の倍数で書く
+* `icon` には、使う側の `shared/icons/` に置いた画像の名前か、同梱のアイコン（Lucide）の名前を書く。両方にあれば `shared/icons/` を使う
 * ノードには、アイコンとラベルを並べる形と、文字の入った箱の形がある。最初から隠しておき、動きで出すノードには `hidden: true` を付ける
 * 線は縦と横だけで引く。曲げるときは、通る点を `via` に書く
 * 帯（`lanes`）は、登場するものごとに横に並べ、手順の箱を左から右へ置くのに使う
@@ -169,7 +172,7 @@ lines:
 |最後の数を、`clear` まで
 
 |`note`
-|図の左下に、題と短い行のメモを出す
+|図の下に、題と短い行のメモを左から並べる
 |`clear` まで。`stamp` と合わせて 4 つを超えたら、古いものから消す
 
 |`stamp`

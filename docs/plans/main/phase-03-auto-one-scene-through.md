@@ -16,7 +16,7 @@ docs/plans/main/phase-03-auto-one-scene-through.md を読み、superpowers の e
 
 全体に効く決まり
 
-- TypeScript と Deno 2.9.9。npm の依存は `yaml`（ISC）、`@evan/opus`（MIT）、`webm-muxer`（MIT）だけで始める
+- TypeScript と Deno 2.9.9。npm の依存は `yaml`（ISC）、`@evan/opus`（MIT）、`webm-muxer`（MIT）、`lucide-static`（ISC、一部 MIT。アイコン）だけで始める。HTML には、使うアイコンだけを入れる
 - コードとテストのデータは新しく書く。ほかのリポジトリのコード、台本、図を写さない
 - テストは実際の時間を待たない
 
