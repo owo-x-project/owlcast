@@ -1,6 +1,6 @@
 {
   "name": "owlcast",
   "description": "仕様書や解説を、ボイスとアニメーション付きの 1 つの HTML にする",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "license": "MIT OR Apache-2.0"
 }

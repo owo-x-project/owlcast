@@ -9,7 +9,7 @@
         "source": "git-subdir",
         "url": "https://github.com/owo-x-project/owlcast.git",
         "path": "plugin/owlcast",
-        "ref": "v0.1.1"
+        "ref": "v0.2.0"
       },
       "description": "仕様書や解説を、ボイスとアニメーション付きの 1 つの HTML にする"
     }
