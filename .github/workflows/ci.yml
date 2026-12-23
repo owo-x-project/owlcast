@@ -2,7 +2,7 @@
 name: CI
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
     # 結果に関わるものだけ。plugin の Markdown は、テストが読む
     paths: &paths
       - project/engine/**
