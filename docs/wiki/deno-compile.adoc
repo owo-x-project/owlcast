@@ -47,6 +47,10 @@
 ** `node:ffi` は 26.1.0 で入った実験的な機能で、変わることがある{empty}footnote:[https://nodejs.org/docs/v26.15.1/api/ffi.html[Node.js の FFI の文書]]。22 の LTS にはない
 ** 構造体の値渡しは書けない。VOICEVOX CORE に渡すものはどれも 8 バイト以下なので、同じ大きさの整数で渡せた
 ** 本体は、Linux x64 の tar.xz で 35 MB、tar.gz で 64 MB、Windows x64 の zip で 41 MB。展開すると、Linux x64 の `node` だけで約 154 MB
+* Node 22.22.3（LTS）でも、`node:ffi` の代わりに `koffi` 3.5.1（MIT）を使うと、同じく声と HTML まで作れ、HTML は一致した。Linux x64 のほかでは試していない
+** `koffi` のビルド済みの部品は、OS ごとの npm のパッケージ（`@koromix/koffi-linux-x64` など）に分かれていて、展開しても 1.5〜4 MB。Linux、macOS は x64 と arm64、Windows は x64 がある
+** 22 には `Uint8Array.fromBase64`、`Uint8Array.fromHex`、`RegExp.escape` がないので、`Buffer` などで補う
+* 2026 年 7 月にいちばん多くダウンロードされた Node は 24 で、次が 22{empty}footnote:[https://nodesource.com/blog/nodejs-downloads-2026-node-24-adoption[NodeSource の集計]]。`node:ffi` のある 26 は、まだ少ない
 * Deno の本体は、GitHub のリリースの zip で 40〜44 MB、展開すると Linux x64 で約 99 MB。npm の `@deno/linux-x64-glibc` などにも、同じ本体が tar で入っている
 
 == 中に入る部品のライセンス
