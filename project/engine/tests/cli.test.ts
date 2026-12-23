@@ -40,13 +40,18 @@ test("使い方が違えば、何が違うかを日本語で伝える", () => {
     [["export", "a", "-o", ""], /-o で/],
     [["export", "a", "-o", "--no"], /-o で/],
     [["voice", "x", "--no"], /知らないオプションです：--no/],
-    [["voice", "x", "--accept-voicevox-terms=1"], /--accept-voicevox-terms に値は/],
+    [["setup", "--accept-voicevox-terms=1"], /--accept-voicevox-terms に値は/],
+    [["voice", "x", "--accept-voicevox-terms"], /voice に --accept-voicevox-terms は/],
+    [["setup", "x"], /setup に解説の名前は/],
+    [["setup", "-o", "x"], /setup に -o は/],
   ];
   for (const [args, pattern] of wrong) {
     assert.match(mistake(parse(args)) ?? "", pattern, args.join(" "));
   }
   for (const args of [
     ["check", "a"],
+    ["setup"],
+    ["setup", "--accept-voicevox-terms"],
     ["export", "a", "b", "-o", "c"],
     ["shot", "a", "-o", "b"],
   ]) {

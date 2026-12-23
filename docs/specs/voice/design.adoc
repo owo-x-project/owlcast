@@ -30,7 +30,7 @@
 |===
 
 VOICEVOX CORE は、koffi（Node.js から C の動的ライブラリを呼び出す部品）で呼び出す。
-koffi は OS と CPU ごとのビルド済みのものを取得し、VOICEVOX と同じキャッシュに置く（xref:../distribution/design.adoc#voicevox[声に要るものは、初めて声を作るときに取得する]）。
+koffi は OS と CPU ごとのビルド済みのものを取得し、VOICEVOX と同じキャッシュに置く（xref:../distribution/design.adoc#voicevox[声に要るものは、同意を得てから取得する]）。
 
 満たす要件: xref:requirements.adoc#voice.two-speakers[解説は四国めたん、質問はずんだもんが話す]、xref:requirements.adoc#voice.base-speed[VOICEVOX の 1.5 倍速を等倍とする]、xref:requirements.adoc#voice.readings[字幕の書き方を変えずに、読み方だけを直せる]、xref:requirements.adoc#voice.no-extra-install[Docker、ffmpeg、VOICEVOX のアプリがなくても合成できる]
 

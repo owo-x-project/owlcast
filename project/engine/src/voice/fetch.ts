@@ -5,6 +5,7 @@ import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import process from "node:process";
+import { assets } from "../assets.ts";
 import { untar, unzip } from "./archive.ts";
 
 export type Package = {
@@ -88,7 +89,8 @@ export function voicevoxPackages({ platform: os, arch, glibc } = host()): Packag
     const libc = os === "linux" ? `（${glibc ? `glibc ${glibc}` : "glibc ではない"}）` : "";
     throw new Error(
       `声を作るのに要る VOICEVOX CORE が対応していない環境です：${os} ${arch}${libc}\n` +
-        "対応しているのは、Linux（glibc 2.34 以降）と macOS の x64 と arm64、Windows の x64 です。",
+        "対応しているのは、Linux（glibc 2.34 以降）と macOS の x64 と arm64、Windows の x64 です。" +
+        "ここでは check と shot まで使え、声付きの HTML は作れません。",
     );
   }
   const { core, onnxruntime, model, dictionary } = VERSIONS;
@@ -136,15 +138,6 @@ export function voicevoxPackages({ platform: os, arch, glibc } = host()): Packag
   ];
 }
 
-const CONSENT = `VOICEVOX を取得していません。取得するには、次の利用規約への同意が要ります。
-  音声モデルと、四国めたん、ずんだもんの声
-    https://github.com/VOICEVOX/voicevox_vvm/releases/download/${VERSIONS.model}/TERMS.txt
-    https://zunko.jp/con_ongen_kiyaku.html
-  VOICEVOX ONNX Runtime
-    https://github.com/VOICEVOX/onnxruntime-builder/releases/tag/voicevox_onnxruntime-${VERSIONS.onnxruntime}
-取得する量は約 92 MB です。公式の配布元から、このパソコンのキャッシュに置きます。
-同意するときは、--accept-voicevox-terms を付けて呼んでください。`;
-
 /** OS のキャッシュの場所の中の、owlcast のフォルダ */
 export function cacheDir(env: Record<string, string | undefined> = process.env): string {
   const { HOME, LOCALAPPDATA, XDG_CACHE_HOME } = env;
@@ -169,7 +162,7 @@ export async function fetchVoicevox(
 ): Promise<string> {
   const dir = `${cache}/voicevox`;
   const wanted = missing(packages, cache);
-  if (!accepted && wanted.some(({ free }) => !free)) throw new Error(CONSENT);
+  if (!accepted && wanted.some(({ free }) => !free)) throw new Error(assets.voicevox);
   if (wanted.length) await mkdir(dir, { recursive: true });
   for (const pack of wanted) {
     // 途中で止まっても使いかけが残らないよう、別の名前で置き終えてから替える

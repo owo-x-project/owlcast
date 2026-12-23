@@ -23,7 +23,7 @@ core: VOICEVOX CORE\n動的ライブラリ
 ai -> plugin.skill: 読む
 ai -> data: 書く
 ai -> plugin.launcher: 検査とエクスポートを頼む
-plugin.launcher -> node: 使えるか確かめ、なければ取得する
+plugin.launcher -> node: 使えるか確かめ、なければ同意を得て取得する
 node -> plugin.engine: 動かす
 plugin.engine.loader -> data: 読む
 plugin.engine.check -> plugin.engine.loader: 解説を受け取る

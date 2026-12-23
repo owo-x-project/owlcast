@@ -12,7 +12,13 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "vitest";
-import { fetchVoicevox, KOFFI, type Package, voicevoxPackages } from "../src/voice/fetch.ts";
+import {
+  fetchVoicevox,
+  KOFFI,
+  type Package,
+  VERSIONS,
+  voicevoxPackages,
+} from "../src/voice/fetch.ts";
 import { serve } from "./server.ts";
 
 const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
@@ -41,11 +47,14 @@ const BODY = new TextEncoder().encode("音声モデル");
 const fileIn = (dir: string) => `${dir}/model-1/0.vvm`;
 
 // owldex-test: distribution.voicevox-consent
-test("同意がなければ取得せず、規約の場所と大きさを伝える", async () => {
+test("同意がなければ取得せず、起動スクリプトと同じ案内を出す。規約は、取得する版のもの", async () => {
+  const guide = readFileSync("../../plugin/owlcast/bin/voicevox.txt", "utf8");
+  assert.ok(guide.includes(`/voicevox_vvm/releases/download/${VERSIONS.model}/TERMS.txt`));
+  assert.ok(guide.includes(`/tag/voicevox_onnxruntime-${VERSIONS.onnxruntime}\n`));
   await withServer(
     () => new Response(BODY),
     async (pack, cache, count) => {
-      await assert.rejects(fetchVoicevox(false, [pack], cache), /規約[^]*https:[^]*MB/);
+      await assert.rejects(fetchVoicevox(false, [pack], cache), { message: guide.trimEnd() });
       assert.equal(count(), 0);
     },
   );

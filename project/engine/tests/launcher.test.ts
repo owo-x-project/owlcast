@@ -1,8 +1,9 @@
 // owldex-test: distribution.no-setup
+// owldex-test: distribution.node
 // owldex-test: distribution.platforms
 // owldex-test: distribution.verified-download
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { once } from "node:events";
 import {
@@ -21,29 +22,56 @@ import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import process from "node:process";
 import { text } from "node:stream/consumers";
-import { test } from "vitest";
+import { afterAll, beforeAll, test } from "vitest";
 import { cacheDir } from "../src/voice/fetch.ts";
 import { serve } from "./server.ts";
 
 const windows = process.platform === "win32";
 const BIN = join(import.meta.dirname!, "../../../plugin/owlcast/bin");
-const VERSION = "v1.2.3";
-const FILE = `owlcast-${windows ? "windows" : process.platform}-${
-  process.arch === "x64" ? "x86_64" : "aarch64"
-}${windows ? ".exe" : ""}`;
+const VERSION = "v24.24.0";
+const NODE = windows ? "node.exe" : "node";
+const NAME = `node-${VERSION}-${windows ? "win" : process.platform}-${process.arch}`;
+const FILE = `${NAME}.${windows ? "zip" : "tar.gz"}`;
+const ARGS = ["check", "a b", "日本語"];
 
-/** 配る実行ファイルの代わり。ARGS で起動すると、残りの引数を 1 行ずつ出し、3 で終わる */
-const EXE = () =>
-  windows
-    ? readFileSync(process.execPath)
-    : new TextEncoder().encode(`#!/bin/sh\nshift 2\nprintf '%s\\n' "$@"\nexit 3\n`);
-const ARGS = [
-  "-e",
-  "for (const a of process.argv.slice(1)) console.log(a); process.exit(3)",
-  "a b",
-  "日本語",
-];
-const RAN = { code: 3, stdout: "a b\n日本語\n" };
+/** 見せかけの node。-p には答え、それ以外には、版と、エンジンのパスを除いた引数を 1 行ずつ返し、3 で終わる */
+const nodeSh = (version: string, arch: string = process.arch) =>
+  `if [ "$1" = -p ]; then echo "${version} ${arch}"; exit; fi\nshift\nprintf '%s\\n' ${version} "$@"\nexit 3`;
+const nodeCmd = (version: string, arch: string = process.arch) =>
+  [
+    "@echo off",
+    `if "%~1"=="-p" (echo ${version} ${arch}& exit /b 0)`,
+    `echo ${version}`,
+    ":next",
+    "shift",
+    'if "%~1"=="" exit /b 3',
+    "echo %~1",
+    "goto next",
+  ].join("\r\n");
+/** Windows で取得させるのは本物の node.exe なので、エンジンの代わりが、見せかけの node と同じことをする */
+const ENGINE = `console.log([process.versions.node, ...process.argv.slice(2)].join("\\n"));
+process.exitCode = 3;`;
+const ran = (version: string, args = ARGS) => ({
+  code: 3,
+  stdout: `${[version, ...args].join("\n")}\n`,
+});
+const FETCHED = ran(windows ? process.versions.node : VERSION.slice(1));
+
+/** 配布元のものと同じ並びの、見せかけの Node.js */
+let archive: Uint8Array<ArrayBuffer>;
+let made: string;
+beforeAll(() => {
+  made = mkdtempSync(join(tmpdir(), "owlcast-test-"));
+  const bin = join(made, NAME, windows ? "" : "bin");
+  mkdirSync(bin, { recursive: true });
+  if (windows) cpSync(process.execPath, join(bin, NODE));
+  else fake(bin, NODE, nodeSh(VERSION.slice(1)), "");
+  for (const extra of ["LICENSE", "README.md"]) writeFileSync(join(made, NAME, extra), extra);
+  const tar = windows ? join(process.env.SystemRoot!, "System32/tar.exe") : "tar";
+  execFileSync(tar, [windows ? "-acf" : "-czf", FILE, NAME], { cwd: made });
+  archive = new Uint8Array(readFileSync(join(made, FILE)));
+});
+afterAll(() => rmSync(made, { recursive: true }));
 
 /** 起動し、終わるまで待つ。引数に渡した文字は、cmd の決まりで書いてあるので、そのまま渡す */
 async function execute(file: string, args: string[], env: Record<string, string>) {
@@ -56,7 +84,8 @@ async function execute(file: string, args: string[], env: Record<string, string>
     text(child.stderr),
     once(child, "close"),
   ]);
-  return { code: code as number, stdout, stderr };
+  const unix = (output: string) => output.replaceAll("\r\n", "\n");
+  return { code: code as number, stdout: unix(stdout), stderr: unix(stderr) };
 }
 
 type Launcher = "sh" | "cmd";
@@ -64,19 +93,24 @@ const LAUNCHERS: Launcher[] = windows ? ["sh", "cmd"] : ["sh"];
 
 type Setup = {
   dir: string;
-  /** 起動スクリプトの置き場。前にある見せかけのコマンドが、本物より先に見つかる */
+  /** 起動スクリプトの置き場 */
+  bin: string;
+  /** PATH の先頭。始めは、起動できない node だけがある */
   fakes: string;
+  /** OS のキャッシュの場所の中の、owlcast のフォルダ */
   cache: string;
   requests: () => number;
-  run: (env?: Record<string, string>) => Promise<{ code: number; stdout: string; stderr: string }>;
+  run: (
+    args?: string[],
+    env?: Record<string, string>,
+  ) => Promise<{ code: number; stdout: string; stderr: string }>;
 };
 
 /** 空白と日本語を含む場所に起動スクリプトを写し、手元の HTTP サーバーから配る */
 async function withLauncher(
   launcher: Launcher,
-  respond: (count: number) => Response | Promise<Response>,
   check: (setup: Setup) => Promise<void>,
-  body = new Uint8Array(),
+  respond: (count: number) => Response | Promise<Response> = () => new Response(archive),
 ) {
   const dir = mkdtempSync(join(tmpdir(), "owlcast-test-"));
   const [bin, home, fakes] = ["プラグイン の場所", "ホーム の場所", "fakes"].map((name) =>
@@ -84,34 +118,27 @@ async function withLauncher(
   );
   cpSync(BIN, bin, { recursive: true });
   for (const made of [home, fakes]) mkdirSync(made);
+  writeFileSync(join(bin, "owlcast.mjs"), ENGINE);
+  fake(fakes, "node", "exit 1", "@exit /b 1");
   const server = await serve(respond);
-  const sha256 = createHash("sha256").update(body).digest("hex");
+  const sha256 = createHash("sha256").update(archive).digest("hex");
   writeFileSync(
-    join(bin, "release.txt"),
-    `http://localhost:${server.port}/shop/orders/releases/download/${VERSION}\n` +
-      `${"1".repeat(64)}  owlcast-other\n${sha256}  ${FILE}\n`,
+    join(bin, "node.txt"),
+    `http://localhost:${server.port}/dist/${VERSION}\n` +
+      `${"1".repeat(64)}  node-other\n${sha256}  ${FILE}\n`,
   );
-  // 手元の gh を呼ばせない
-  fake(fakes, "gh", "exit 1", "@exit /b 1");
   const own = { HOME: home, LOCALAPPDATA: home, XDG_CACHE_HOME: home };
-  const run = async (more: Record<string, string> = {}) => {
+  const run = (args = ARGS, more: Record<string, string> = {}) => {
     const env = { ...own, PATH: `${fakes}${delimiter}${process.env.PATH}`, ...more };
-    const quoted = [join(bin, "owlcast.cmd"), ...ARGS].map((arg) => `"${arg}"`).join(" ");
-    const { code, stdout, stderr } =
-      launcher === "cmd"
-        ? await execute("cmd.exe", ["/d", "/s", "/c", `"${quoted}"`], env)
-        : windows
-          ? await execute(
-              "C:\\Program Files\\Git\\bin\\bash.exe",
-              [join(bin, "owlcast"), ...ARGS],
-              env,
-            )
-          : await execute(join(bin, "owlcast"), ARGS, env);
-    const unix = (output: string) => output.replaceAll("\r\n", "\n");
-    return { code, stdout: unix(stdout), stderr: unix(stderr) };
+    const quoted = [join(bin, "owlcast.cmd"), ...args].map((arg) => `"${arg}"`).join(" ");
+    return launcher === "cmd"
+      ? execute("cmd.exe", ["/d", "/s", "/c", `"${quoted}"`], env)
+      : windows
+        ? execute("C:\\Program Files\\Git\\bin\\bash.exe", [join(bin, "owlcast"), ...args], env)
+        : execute(join(bin, "owlcast"), args, env);
   };
   try {
-    await check({ dir, fakes, cache: join(cacheDir(own), "bin"), requests: server.count, run });
+    await check({ dir, bin, fakes, cache: cacheDir(own), requests: server.count, run });
   } finally {
     server.close();
     rmSync(dir, { recursive: true });
@@ -129,156 +156,186 @@ const left = (cache: string) =>
     ? readdirSync(cache, { recursive: true, withFileTypes: true })
         .filter((entry) => !entry.isDirectory())
         .map(({ name }) => name)
+        .sort()
     : [];
+/** 前の owlcast が取得した Node.js */
+function placeOld(cache: string, version: string) {
+  const old = join(cache, "node", version);
+  mkdirSync(old, { recursive: true });
+  for (const file of [NODE, "LICENSE"]) writeFileSync(join(old, file), "前のもの");
+  return old;
+}
 
 for (const launcher of LAUNCHERS) {
   const name = (text: string) => `${launcher}：${text}`;
 
-  test(name("初回だけ取得し、引数と終了コードをそのまま渡す"), async () => {
-    const exe = EXE();
-    await withLauncher(
-      launcher,
-      () => new Response(exe),
-      async ({ run, requests, cache }) => {
-        const { stderr, ...first } = await run();
-        assert.deepEqual(first, RAN, stderr);
-        assert.ok(existsSync(join(cache, VERSION, FILE)));
-        assert.deepEqual(left(cache), [FILE]);
-        assert.deepEqual(await run(), { ...RAN, stderr: "" });
-        assert.equal(requests(), 1);
-      },
-      exe,
-    );
-  });
-
-  test(name("新しいバージョンを置けたら、前の実行ファイルを消し、取得中のものは残す"), async () => {
-    const exe = EXE();
-    const respond = (count: number) => new Response(exe, { status: count === 1 ? 500 : 200 });
-    await withLauncher(
-      launcher,
-      respond,
-      async ({ run, cache }) => {
-        const old = join(cache, "v1.0.0");
-        mkdirSync(join(old, ".part-1"), { recursive: true });
-        writeFileSync(join(old, FILE), "前のもの");
-        writeFileSync(join(old, ".part-1", "取得中"), "");
-        // 取得できなければ、前のものも残す
-        assert.equal((await run()).code, 1);
-        assert.deepEqual(left(cache).sort(), [FILE, "取得中"]);
-        const { stderr, ...result } = await run();
-        assert.deepEqual(result, RAN, stderr);
-        assert.ok(!existsSync(join(old, FILE)));
-        assert.deepEqual(left(cache).sort(), [FILE, "取得中"]);
-      },
-      exe,
-    );
-  });
-
-  test(name("同時に 2 つ起動しても、どちらも動く"), async () => {
-    const exe = EXE();
-    const both = Promise.withResolvers<void>();
-    const respond = async (count: number) => {
-      if (count === 2) both.resolve();
-      await both.promise;
-      return new Response(exe);
-    };
-    await withLauncher(
-      launcher,
-      respond,
-      async ({ run, requests, cache }) => {
-        for (const { stderr, ...result } of await Promise.all([run(), run()])) {
-          assert.deepEqual(result, RAN, stderr);
-        }
-        assert.equal(requests(), 2);
-        assert.deepEqual(left(cache), [FILE]);
-      },
-      exe,
-    );
-  });
-
-  test(name("チェックサムが違えば、消して止まり、何が合わなかったかを伝える"), async () => {
-    const respond = () => new Response("書き換えられたもの");
-    await withLauncher(launcher, respond, async ({ run, cache }) => {
-      const { code, stdout, stderr } = await run();
-      assert.deepEqual([code, stdout], [1, ""]);
-      assert.match(
-        stderr,
-        new RegExp(
-          `チェックサム[^]*${FILE}[^]*期待\\S*\\s+[0-9a-f]{64}\\s+実際\\S*\\s+[0-9a-f]{64}`,
-        ),
-      );
+  test(name("PATH の Node.js が使えれば、通信せずに使い、終了コードを返す"), async () => {
+    await withLauncher(launcher, async ({ fakes, run, requests, cache }) => {
+      const args = ["check", "a b"];
+      for (const version of ["22.21.0", "24.0.0", "26.0.0"]) {
+        fake(fakes, "node", nodeSh(version), nodeCmd(version));
+        assert.deepEqual(await run(args), { ...ran(version, args), stderr: "" });
+      }
+      const { code, stdout } = await run(["install-node"]);
+      assert.equal(code, 0);
+      assert.match(stdout, /使えます/);
+      assert.equal(requests(), 0);
       assert.deepEqual(left(cache), []);
     });
   });
 
-  test(name("途中で切れた取得は、残さずに止まり、もう一度呼べばやり直せる"), async () => {
-    const exe = EXE();
+  test(
+    name("使えない Node.js しかなければ、通信せずに、同意を得るための案内を出して止まる"),
+    async () => {
+      const other = process.arch === "x64" ? "arm64" : "x64";
+      const unusable = [
+        ["exit 1", "@exit /b 1"],
+        ["echo こわれている", "@echo broken"],
+        ...["22.20.0", "23.11.0", "8.17.0"].map((old) => [nodeSh(old), nodeCmd(old)]),
+        [nodeSh("24.0.0", other), nodeCmd("24.0.0", other)],
+      ];
+      await withLauncher(launcher, async ({ bin, fakes, run, requests, cache }) => {
+        const guide = ["install-node.txt", "voicevox.txt"].map((file) =>
+          readFileSync(join(bin, file), "utf8"),
+        );
+        for (const [sh, cmd] of unusable) {
+          fake(fakes, "node", sh, cmd);
+          assert.deepEqual(await run(), { code: 1, stdout: "", stderr: guide.join("") }, sh);
+        }
+        mkdirSync(join(cache, "voicevox"), { recursive: true });
+        assert.deepEqual(await run(), { code: 1, stdout: "", stderr: guide[0] });
+        assert.equal(requests(), 0);
+        assert.deepEqual(left(cache), []);
+      });
+    },
+  );
+
+  test(
+    name("install-node で取得し、次からは通信せずに、引数と終了コードをそのまま渡す"),
+    async () => {
+      await withLauncher(launcher, async ({ run, requests, cache }) => {
+        const { code, stderr } = await run(["install-node"]);
+        assert.equal(code, 0, stderr);
+        assert.ok(existsSync(join(cache, "node", VERSION, NODE)));
+        assert.deepEqual(left(cache), ["LICENSE", NODE]);
+        assert.deepEqual(await run(), { ...FETCHED, stderr: "" });
+        assert.equal(requests(), 1);
+      });
+    },
+  );
+
+  test(
+    name("前の版の Node.js があれば、聞かずに取得する。置けたら前の版を消し、取得中のものは残す"),
+    async () => {
+      const respond = (count: number) => new Response(archive, { status: count === 1 ? 500 : 200 });
+      await withLauncher(
+        launcher,
+        async ({ run, cache }) => {
+          const old = placeOld(cache, "v22.21.0");
+          mkdirSync(join(old, ".part-1"));
+          writeFileSync(join(old, ".part-1", "取得中"), "");
+          // 取得できなければ、前のものも残す
+          assert.equal((await run()).code, 1);
+          assert.deepEqual(left(cache), ["LICENSE", NODE, "取得中"]);
+          const { stderr, ...result } = await run();
+          assert.deepEqual(result, FETCHED, stderr);
+          assert.deepEqual(left(old), ["取得中"]);
+          assert.deepEqual(left(cache), ["LICENSE", NODE, "取得中"]);
+        },
+        respond,
+      );
+    },
+  );
+
+  test(name("取得した Node.js が壊れていれば、聞かずに取得し直す"), async () => {
+    await withLauncher(launcher, async ({ run, cache }) => {
+      placeOld(cache, VERSION);
+      const { stderr, ...result } = await run();
+      assert.deepEqual(result, FETCHED, stderr);
+    });
+  });
+
+  test(name("同時に 2 つ起動しても、どちらも動く"), async () => {
+    const both = Promise.withResolvers<void>();
+    const respond = async (count: number) => {
+      if (count === 2) both.resolve();
+      await both.promise;
+      return new Response(archive);
+    };
+    await withLauncher(
+      launcher,
+      async ({ run, requests, cache }) => {
+        placeOld(cache, "v22.21.0");
+        for (const { stderr, ...result } of await Promise.all([run(), run()])) {
+          assert.deepEqual(result, FETCHED, stderr);
+        }
+        assert.equal(requests(), 2);
+        assert.deepEqual(left(cache), ["LICENSE", NODE]);
+      },
+      respond,
+    );
+  });
+
+  test(name("チェックサムが違えば、消して止まり、期待した値と実際の値を伝える"), async () => {
+    const respond = () => new Response("書き換えられたもの");
+    await withLauncher(
+      launcher,
+      async ({ run, cache }) => {
+        const { code, stdout, stderr } = await run(["install-node"]);
+        assert.deepEqual([code, stdout], [1, ""]);
+        assert.match(
+          stderr,
+          new RegExp(
+            `チェックサム[^]*${FILE}[^]*期待\\S*\\s+[0-9a-f]{64}\\s+実際\\S*\\s+[0-9a-f]{64}`,
+          ),
+        );
+        assert.deepEqual(left(cache), []);
+      },
+      respond,
+    );
+  });
+
+  test(name("途中で切れた取得は残さず、もう一度呼べばやり直せる"), async () => {
     const cut = () =>
       new Response(
         new ReadableStream({
-          start: (c) => c.enqueue(exe.subarray(0, 4)),
+          start: (c) => c.enqueue(archive.subarray(0, 4)),
           pull: (c) => c.error(new Error("切断")),
         }),
       );
-    const respond = (count: number) => (count === 1 ? cut() : new Response(exe));
     await withLauncher(
       launcher,
-      respond,
       async ({ run, cache }) => {
-        const { code, stderr } = await run();
+        const { code, stderr } = await run(["install-node"]);
         assert.equal(code, 1);
         assert.match(stderr, /取得できませんでした/);
         assert.deepEqual(left(cache), []);
-        const again = await run();
-        assert.deepEqual([again.code, again.stdout], [RAN.code, RAN.stdout], again.stderr);
+        const again = await run(["install-node"]);
+        assert.equal(again.code, 0, again.stderr);
       },
-      exe,
+      (count) => (count === 1 ? cut() : new Response(archive)),
     );
   });
 
-  test(name("URL から取得できなければ、gh の認証で同じリリースから取得する"), async () => {
-    const exe = EXE();
-    const respond = () => new Response("ない", { status: 404 });
-    await withLauncher(
-      launcher,
-      respond,
-      async ({ dir, fakes, run }) => {
-        const env = { GH_LOG: join(dir, "gh.log"), GH_BODY: join(dir, "body"), GH_FILE: FILE };
-        writeFileSync(env.GH_BODY, exe);
-        fake(
-          fakes,
-          "gh",
-          `echo "$@" >"$GH_LOG"; cp "$GH_BODY" "$GH_FILE"`,
-          `@echo %*>"%GH_LOG%"\r\n@copy /y "%GH_BODY%" "%GH_FILE%" >nul`,
-        );
-        const { stderr, ...result } = await run(env);
-        assert.deepEqual(result, RAN, stderr);
-        assert.match(
-          readFileSync(env.GH_LOG, "utf8"),
-          new RegExp(
-            `^release download ${VERSION} --repo localhost:\\d+/shop/orders --pattern ${FILE} --output ${FILE} --clobber`,
-          ),
-        );
-      },
-      exe,
-    );
+  test(name("前の実行ファイルのフォルダがあれば消す"), async () => {
+    await withLauncher(launcher, async ({ fakes, run, cache }) => {
+      fake(fakes, "node", nodeSh("24.0.0"), nodeCmd("24.0.0"));
+      mkdirSync(join(cache, "bin/v0.1.1"), { recursive: true });
+      writeFileSync(join(cache, "bin/v0.1.1/owlcast-linux-x86_64"), "");
+      assert.equal((await run()).code, 3);
+      assert.ok(!existsSync(join(cache, "bin")));
+    });
   });
 
-  test(name("リリースの前の仮の値なら、通信せずに、そのことを伝える"), async () => {
-    await withLauncher(
-      launcher,
-      () => new Response(),
-      async ({ dir, run, requests, cache }) => {
-        const release = join(dir, "プラグイン の場所/release.txt");
-        const old = readFileSync(release, "utf8");
-        writeFileSync(release, old.replace(/^[0-9a-f]{64}/gm, "0".repeat(64)));
-        const { code, stderr } = await run();
-        assert.equal(code, 1);
-        assert.match(stderr, /まだリリースがありません/);
-        assert.equal(requests(), 0);
-        assert.deepEqual(left(cache), []);
-      },
-    );
+  test(name("owlcast.mjs がなければ、まだリリースがないことを伝え、通信せずに止まる"), async () => {
+    await withLauncher(launcher, async ({ bin, run, requests, cache }) => {
+      rmSync(join(bin, "owlcast.mjs"));
+      const { code, stderr } = await run(["install-node"]);
+      assert.equal(code, 1);
+      assert.match(stderr, /まだリリースがありません/);
+      assert.equal(requests(), 0);
+      assert.deepEqual(left(cache), []);
+    });
   });
 }
 
@@ -301,7 +358,12 @@ async function runInRepository({ newer, built = true }: { newer?: string; built?
   }
   const fakes = join(dir, "fakes");
   mkdirSync(fakes);
-  fake(fakes, "node", `echo "$@"\nexit 3`, "");
+  fake(
+    fakes,
+    "node",
+    `[ "$1" = -p ] && { echo "24.0.0 ${process.arch}"; exit; }\necho "$@"\nexit 3`,
+    "",
+  );
   for (const path of [".", ...(readdirSync(dir, { recursive: true }) as string[])]) {
     if (!path.endsWith("owlcast.mjs")) utimesSync(join(dir, path), old, old);
   }
@@ -338,6 +400,7 @@ test("sh：手元のビルドが、ソースや、消したファイルのあっ
     "project/engine/scripts/build.ts",
     "project/engine/package-lock.json",
     "mise.toml",
+    "plugin/owlcast/bin/voicevox.txt",
   ]) {
     const { code, stdout, stderr } = await runInRepository({ newer });
     assert.deepEqual([code, stdout], [1, ""], newer);
@@ -347,9 +410,9 @@ test("sh：手元のビルドが、ソースや、消したファイルのあっ
 
 /** 対応しない環境のとき、対応する環境を示し、通信せずに止まる */
 async function assertUnsupported({ run, requests }: Setup, env: Record<string, string>) {
-  const { code, stderr } = await run(env);
+  const { code, stderr } = await run(["install-node"], env);
   assert.equal(code, 1);
-  assert.match(stderr, /対応していない環境です[^]*Linux[^]*2\.34[^]*macOS[^]*Windows/);
+  assert.match(stderr, /対応していない環境です[^]*Linux[^]*2\.28[^]*macOS[^]*Windows/);
   assert.equal(requests(), 0);
 }
 
@@ -362,37 +425,29 @@ test("sh：対応しない OS、CPU、古い glibc では、対応する環境�
     ["Linux", "riscv64"],
     ["Linux", "x86_64"],
   ]) {
-    await withLauncher(
-      "sh",
-      () => new Response(),
-      async (setup) => {
-        fake(setup.fakes, "uname", `[ "$1" = -s ] && echo ${system} || echo ${cpu}`, "");
-        fake(setup.fakes, "getconf", "echo glibc 2.31", "");
-        await assertUnsupported(setup, {});
-      },
-    );
+    await withLauncher("sh", async (setup) => {
+      fake(setup.fakes, "uname", `[ "$1" = -s ] && echo ${system} || echo ${cpu}`, "");
+      fake(setup.fakes, "getconf", "echo glibc 2.27", "");
+      await assertUnsupported(setup, {});
+    });
   }
 });
 
 test("cmd：対応しない CPU では、対応する環境を示して止まる", { skip: !windows }, () =>
-  withLauncher(
-    "cmd",
-    () => new Response(),
-    (setup) => assertUnsupported(setup, { PROCESSOR_ARCHITEW6432: "ARM64" }),
-  ),
+  withLauncher("cmd", (setup) => assertUnsupported(setup, { PROCESSOR_ARCHITEW6432: "ARM64" })),
 );
 
-test("release.txt は、5 つの環境のチェックサムを、sha256sum の形で持つ", () => {
-  const [base, ...sums] = readFileSync(join(BIN, "release.txt"), "utf8").trimEnd().split("\n");
-  assert.match(base, /^https:\/\/github\.com\/[^/]+\/[^/]+\/releases\/download\/v\d+\.\d+\.\d+$/);
+test("node.txt は、5 つの環境のチェックサムを sha256sum の形で持ち、案内と同じ版を指す", () => {
+  const [base, ...sums] = readFileSync(join(BIN, "node.txt"), "utf8").trimEnd().split("\n");
+  assert.match(base, /^https:\/\/nodejs\.org\/dist\/v\d+\.\d+\.\d+$/);
+  const version = base.split("/").at(-1)!;
   assert.deepEqual(
     sums.map((line) => line.replace(/^[0-9a-f]{64} {2}/, "")),
-    [
-      "owlcast-linux-x86_64",
-      "owlcast-linux-aarch64",
-      "owlcast-darwin-x86_64",
-      "owlcast-darwin-aarch64",
-      "owlcast-windows-x86_64.exe",
-    ],
+    ["linux-x64.tar.gz", "linux-arm64.tar.gz", "darwin-x64.tar.gz", "darwin-arm64.tar.gz"]
+      .concat("win-x64.zip")
+      .map((end) => `node-${version}-${end}`),
   );
+  const guide = readFileSync(join(BIN, "install-node.txt"), "utf8");
+  assert.ok(guide.includes(`Node.js ${version}（`));
+  assert.ok(guide.includes(`：${base}\n`));
 });

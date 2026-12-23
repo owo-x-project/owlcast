@@ -39,7 +39,7 @@
 * MR の変更の解説をどう作るか: xref:authoring/design.adoc#change[変更の解説は、動きの変化から話し、見てほしい所で終える]
 * 決まっていないことをどこまで載せるか: xref:guide/requirements.adoc#guide.open-items[決まっていないことは一覧にするが、進み具合は管理しない]
 * 使う人が入れるもの: xref:distribution/requirements.adoc#distribution.no-setup[使う人が入れるのは Claude Code だけ]
-* 使える Node.js のバージョン: xref:distribution/requirements.adoc#distribution.node[Node.js 22 以降があればそれを使い、なければ公式のものを取得する]
+* 使える Node.js のバージョン: xref:distribution/requirements.adoc#distribution.node[Node.js 22 以降があればそれを使い、なければ同意を得て公式のものを取得する]
 * 使ってよい依存のライセンス: xref:distribution/requirements.adoc#distribution.permissive-only[配るものには制限の緩いライセンスの依存だけを入れる]
 
 == 文書

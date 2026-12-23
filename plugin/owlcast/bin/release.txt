@@ -1,6 +1,0 @@
-https://github.com/owo-x-project/owlcast/releases/download/v0.1.1
-5c53aee1c88e4f85607d5a077c01182878bf3d19e37f5ccc6b3d1b81dcb59406  owlcast-linux-x86_64
-d4647345373f31dcc094ce06320d0bd3a8276b0ec3c1de20ac15faf6d21a73de  owlcast-linux-aarch64
-1348e6b1acbfeb0fc58a9f481247a742b161085d66ad651803d74998baaccba9  owlcast-darwin-x86_64
-cee27c175c6f19c5a6a634d189bdae5ccc3aeb5cf680dd0f509a79c22c4c7f36  owlcast-darwin-aarch64
-59ccb9687c0a7ae769de7b7a08f4e8e97ce2116731e56a8eaa2589d2f6cdb52a  owlcast-windows-x86_64.exe

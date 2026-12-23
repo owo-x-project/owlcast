@@ -3,7 +3,7 @@
 :toc: left
 
 プラグインに、スキル、起動スクリプト、エンジンを入れて、リリースのタグから届ける。
-起動スクリプトが使える Node.js を選んで、エンジンを動かす。OS ごとに違うものは、要るときに公式の配布元から取得する。
+起動スクリプトが使える Node.js を選んで、エンジンを動かす。OS ごとに違うものは、同意を得て、公式の配布元から取得する。
 
 [#launcher]
 == 動くことを確かめた Node.js だけを使う
@@ -12,7 +12,7 @@
 
 . PATH にある `node`
 . 前に取得して、OS のキャッシュの場所に置いた、`node.txt` と同じバージョンの Node.js
-. Node.js の公式の配布元（`nodejs.org`）から取得したもの
+. Node.js の公式の配布元（`nodejs.org`）から取得したもの。取得には、下の xref:#setup[同意]が要る
 
 * 条件は、実際に起動でき、バージョンが 22.21 以降の 22 か、24 以降で、CPU の種類がパソコンと同じこと。バージョン管理のツールが置く `node` は、あっても起動できなかったり、古いバージョンを返したりするため、あることだけでは判断しない。CPU の種類が違うと、声を作る部品を読み込めないため
 * 起動スクリプトは、Linux、macOS、Git Bash 向けの sh と、Windows 向けの cmd を用意する。どちらも `plugin/owlcast/bin/` に置き、同じ順に探し、同じキャッシュの場所を使う
@@ -22,11 +22,37 @@
 * 一時的な名前で置いて、チェックサムを確かめ、展開し終えてから、正しい名前に替える。同時に 2 つ起動しても、それぞれが別の場所に取得し、先に置かれたものを使う
 * 新しいバージョンを置けたら、ほかのバージョンの Node.js をキャッシュから消す。取得している途中のものは消さない。動いているものは、Linux と macOS では消しても最後まで動き、Windows では消えずに残って、次の取得のときに消える
 * OS と CPU ごとの実行ファイルを置いていたフォルダ（キャッシュの場所の `owlcast/bin/`）が残っていれば、消す。約 76〜116 MB あり、もう使わないため
-* 対応していない環境なら、取得せずに、対応する環境を示して止まる
+* 対応していない環境なら、同意を求めずに、対応する環境を示して止まる
 * 取得のときは、環境変数 `HTTPS_PROXY` のプロキシを使う。エンジンの中からの取得でも使えるよう、`NODE_USE_ENV_PROXY=1` を付けてエンジンを動かす。画像を作るときのブラウザーとの接続がプロキシに送られないよう、`NO_PROXY` に `127.0.0.1` を足す
 * owlcast のリポジトリの中で sh を呼ぶと、手元のビルド（`project/engine/dist/owlcast.mjs`）を動かす。ビルドがないか、ソースより古ければ、作り直すよう伝えて止まる。プラグインとして入れたものには `plugin/owlcast/` の中だけが入るので、使う人の手元では働かない
 
-満たす要件: xref:requirements.adoc#distribution.no-setup[使う人が入れるのは Claude Code だけ]、xref:requirements.adoc#distribution.node[Node.js 22 以降があればそれを使い、なければ公式のものを取得する]、xref:requirements.adoc#distribution.one-build[エンジンは、どの環境でも同じファイルにする]、xref:requirements.adoc#distribution.platforms[Linux、macOS、Windows で動く]、xref:requirements.adoc#distribution.verified-download[取得したものは、チェックサムを確かめてから使う]
+満たす要件: xref:requirements.adoc#distribution.no-setup[使う人が入れるのは Claude Code だけ]、xref:requirements.adoc#distribution.node[Node.js 22 以降があればそれを使い、なければ同意を得て公式のものを取得する]、xref:requirements.adoc#distribution.one-build[エンジンは、どの環境でも同じファイルにする]、xref:requirements.adoc#distribution.platforms[Linux、macOS、Windows で動く]、xref:requirements.adoc#distribution.verified-download[取得したものは、チェックサムを確かめてから使う]
+
+[#setup]
+== 足りないものの案内は、コマンドが要るときにだけ出す
+
+取得するもの、大きさ、取得元、規約、人への聞き方、答えごとに次に呼ぶコマンドは、`plugin/owlcast/bin/` のテキストに書き、足りないときにコマンドが出す。
+スキルには、始めに `owlcast setup` を呼び、出た案内に従うことだけを書く。取得を終えた人の AI に、毎回読ませないため。
+
+[cols="2,2,3"]
+|===
+|足りないもの |案内 |同意を得た後に呼ぶコマンド
+
+|使える Node.js
+|`install-node.txt`
+|`owlcast install-node`（起動スクリプトが受け持つ）
+
+|VOICEVOX
+|`voicevox.txt`
+|`owlcast setup --accept-voicevox-terms`（エンジンが受け持つ）
+|===
+
+* 使える Node.js がなければ、起動スクリプトは、どのコマンドで呼ばれても、案内を出して終了コード 1 で止まる。エンジンが動かず VOICEVOX があるかを確かめられないので、VOICEVOX を置くフォルダがなければ、その案内も続けて出す。人への質問を 1 回にまとめるため
+* `setup` は、足りないものがなければ「準備はできています」と出す
+* `voice` も、VOICEVOX がなければ同じ案内を出して止まる。取得はしない
+* キャッシュに、前に取得した Node.js があれば、同意を得ているとみなす。バージョンが違っても、壊れていても、案内を出さずに取得する
+
+満たす要件: xref:requirements.adoc#distribution.node[Node.js 22 以降があればそれを使い、なければ同意を得て公式のものを取得する]、xref:requirements.adoc#distribution.voicevox-consent[VOICEVOX は同梱せず、同意を得てから公式の配布元から取得する]
 
 [#release]
 == プラグインは、リリースのタグから届ける
@@ -53,7 +79,7 @@
 満たす要件: xref:requirements.adoc#distribution.same-version[スキルとエンジンは、いつも同じバージョンのものが一緒に届く]、xref:requirements.adoc#distribution.one-build[エンジンは、どの環境でも同じファイルにする]、xref:requirements.adoc#distribution.platforms[Linux、macOS、Windows で動く]
 
 [#voicevox]
-== 声に要るものは、初めて声を作るときに取得する
+== 声に要るものは、同意を得てから取得する
 
 [cols="2,3,1"]
 |===
@@ -81,11 +107,10 @@
 |===
 
 * バージョン、URL、チェックサムはエンジンの中で固定する。合わせて約 90 MB になる
-* koffi は MIT で、同意の要る規約がないため、同意の対象にしない。VOICEVOX を取得してあって koffi だけが足りなければ、同意を求めずに取得する
-* 同意は、AI がスキルの案内に従って人から得て、同意を表す `--accept-voicevox-terms` を付けて、声を作るコマンド（`voice`）を呼ぶ。VOICEVOX の足りないものがあるのに引数がなければ、規約の場所と取得する量を出して止まる
+* koffi は MIT で、同意の要る規約がないため、同意の対象にしない。VOICEVOX を取得してあって koffi だけが足りなければ、同意を求めずに、`setup` か `voice` が取得する
 * Linux では、取得する前に glibc のバージョンを確かめ、2.34 より古いか、glibc でなければ、何も取得せずに止まる
 * 取得したものは OS のキャッシュの場所に置き、規約のファイルも一緒に残す。音声モデルの規約は、同じリリースから取得する
-* 2 つの `voice` が同時に取得したら、先に置かれたものをどちらも使う
+* 2 つのコマンドが同時に取得したら、先に置かれたものをどちらも使う
 
 満たす要件: xref:requirements.adoc#distribution.voicevox-consent[VOICEVOX は同梱せず、同意を得てから公式の配布元から取得する]、xref:requirements.adoc#distribution.platforms[Linux、macOS、Windows で動く]、xref:requirements.adoc#distribution.verified-download[取得したものは、チェックサムを確かめてから使う]
 

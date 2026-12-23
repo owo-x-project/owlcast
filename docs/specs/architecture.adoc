@@ -21,7 +21,7 @@ image::owlcast.component.d2[owlcast の構成要素]
 |方針の聞き取りから見直しまでの順序、図表の選び方、根拠の選び方を AI に案内する（xref:authoring/index.adoc[解説の作り方の案内]）
 
 |起動スクリプト
-|使える Node.js を探し、なければ取得して、エンジンを起動する（xref:distribution/index.adoc[配布とライセンス]）
+|使える Node.js を探して、エンジンを起動する。なければ、同意を得るための案内を出し、同意を得たら取得する（xref:distribution/index.adoc[配布とライセンス]）
 
 |データの読み込み
 |解説のデータを読み、形と参照を確かめ、再生と検査が使う形にする（xref:guide/index.adoc[解説のデータ]）
@@ -49,7 +49,7 @@ image::owlcast.component.d2[owlcast の構成要素]
 == エンジンとページは TypeScript で書き、どの環境でも同じファイルを Node.js で動かす
 
 再生と検査で同じコードを使うため、言語を 1 つにそろえる。ページはブラウザーで動くので、JavaScript になる言語を選ぶ。
-エンジンは、依存ごと 1 つの JavaScript のファイルにまとめる。OS と CPU による違いは、Node.js と、声を作るときに取得する部品だけが持つ。
+エンジンは、依存ごと 1 つの JavaScript のファイルにまとめる。OS と CPU による違いは、Node.js と、声を作るために取得する部品だけが持つ。
 
 * エンジンのコードでは、Node.js の標準の API だけを使う。テスト、整形、バンドルに使うツールの API は使わない
 * 開発のツールも、エンジンと同じ Node.js で動かし、npm で入れる。型の検査は TypeScript、テストは Vitest、バンドルは esbuild、整形と lint は Biome を使う。使う人のパソコンでは要らない

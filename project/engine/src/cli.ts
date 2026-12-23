@@ -18,10 +18,11 @@ import { webmSeconds } from "./voice/webm.ts";
 const GUIDES = "docs/guides";
 
 const USAGE = `使い方（解説は、${GUIDES}/ の下のフォルダの名前）
+  owlcast setup                                    足りないものを調べる。取得には同意が要る
   owlcast check <解説>                             問題を探し、長さを出す。声がなくてもよい
   owlcast shot <解説> -o <フォルダ> [<項目>/<場面> …]
       場面の見た目を画像にする。場面を書かなければ、前に作ったときから変わった場面だけを作る
-  owlcast voice <解説> [--accept-voicevox-terms]   声を作る
+  owlcast voice <解説>                             声を作る
   owlcast export <解説> [<解説> …] -o <ファイル>   1 つの HTML にする。並べた解説は 1 つにまとめる`;
 
 /** 使う人に伝えて止まる。スタックトレースは出さない */
@@ -124,8 +125,13 @@ async function shot(name: string, dir: string, scenes: string[]) {
   }
 }
 
-async function voice(name: string, accepted: boolean) {
-  const open = async () => openSynthesizer(await fetchVoicevox(accepted));
+async function setup(accepted: boolean) {
+  await fetchVoicevox(accepted);
+  console.log("準備はできています");
+}
+
+async function voice(name: string) {
+  const open = async () => openSynthesizer(await fetchVoicevox(false));
   const made = await makeClips(load(name), cacheDir(), open);
   console.log(`${made} 文の声を作りました`);
 }
@@ -163,7 +169,7 @@ const OPTIONS = {
   help: { type: "boolean", short: "h" },
   output: { type: "string", short: "o" },
 } as const;
-const COMMANDS = ["check", "shot", "voice", "export"];
+const COMMANDS = ["setup", "check", "shot", "voice", "export"];
 
 type Parsed = ReturnType<typeof parse>;
 /** 使い方の誤りは英語で返るので、parseArgs には確かめさせず、mistake で調べる */
@@ -176,12 +182,14 @@ export function mistake({
   positionals: [command, name, ...rest],
 }: Parsed): string | undefined {
   let output = false;
+  let accepted: string | undefined;
   for (const token of tokens) {
     if (token.kind !== "option") continue;
     const { name, rawName, value, inlineValue } = token;
     if (!Object.hasOwn(OPTIONS, name)) return `知らないオプションです：${rawName}`;
     if (name !== "output") {
       if (value !== undefined) return `${rawName} に値は付けられません`;
+      if (name === "accept-voicevox-terms") accepted = rawName;
     } else {
       // -o の次が別のオプションなら、書き忘れている
       if (!value || (!inlineValue && value.startsWith("-"))) return MISSING_OUTPUT;
@@ -190,6 +198,11 @@ export function mistake({
   }
   if (!command) return "コマンドを書いてください";
   if (!COMMANDS.includes(command)) return `知らないコマンドです：${command}`;
+  if (accepted && command !== "setup") return `${command} に ${accepted} は書けません`;
+  if (command === "setup") {
+    if (output) return "setup に -o は書けません";
+    return name && "setup に解説の名前は書けません";
+  }
   if (!name) return "解説の名前を書いてください";
   if (command === "shot" || command === "export") return output ? undefined : MISSING_OUTPUT;
   if (output) return `${command} に -o は書けません`;
@@ -207,7 +220,8 @@ export async function main(args: string[]) {
   const wrong = mistake(parsed);
   if (wrong) throw new Stop(`${wrong}\n\n${USAGE}`, 2);
   const output = `${values.output}`;
-  if (command === "voice") await voice(name, !!values["accept-voicevox-terms"]);
+  if (command === "setup") await setup(!!values["accept-voicevox-terms"]);
+  else if (command === "voice") await voice(name);
   else if (command === "check") check(name);
   else if (command === "shot") await shot(name, output, rest);
   else exportGuides([...new Set([name, ...rest])], output);

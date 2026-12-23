@@ -9,4 +9,6 @@ export const assets = json as unknown as {
   style: string;
   icons: Record<string, Icon>;
   notices: string;
+  /** VOICEVOX がないときの案内 */
+  voicevox: string;
 };

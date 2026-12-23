@@ -8,7 +8,7 @@ develop ブランチで docs/plans/main/phase-13-auto-launcher-and-release.md �
 
 ## 目的と前提
 
-**目的**：起動スクリプトが使える Node.js を選び、なければ公式のものを取得して、プラグインに入った `owlcast.mjs` を動かす。リリースを、1 回のビルドとタグだけで届ける形に替える。
+**目的**：起動スクリプトが使える Node.js を選び、なければ同意を得て公式のものを取得して、プラグインに入った `owlcast.mjs` を動かす。リリースを、1 回のビルドとタグだけで届ける形に替える。
 
 **従う正本**：[配布の要件](../../specs/distribution/requirements.adoc) と [配布の設計](../../specs/distribution/design.adoc) の「動くことを確かめた Node.js だけを使う」「プラグインは、リリースのタグから届ける」「依存のライセンスは、CI で許可した一覧と照らす」
 
@@ -52,14 +52,17 @@ a729e07b7a04780eaf657544ab0a6d6c25a64a06f835cbc4caf50d9fe4126e14  node-v24.24.0-
 
 ## 作業
 
-### 作業 1：使える Node.js を選び、なければ取得する
+### 作業 1：使える Node.js を選び、なければ同意を得て取得する
 
 **ファイル**
-- 作る：`plugin/owlcast/bin/node.txt`
+- 作る：`plugin/owlcast/bin/node.txt`、`plugin/owlcast/bin/install-node.txt`、`plugin/owlcast/bin/voicevox.txt`
 - 変える：`plugin/owlcast/bin/owlcast`、`plugin/owlcast/bin/owlcast.cmd`、`project/engine/tests/launcher.test.ts`
 - 消す：`plugin/owlcast/bin/release.txt`
 
 **決まり**
+- 使える Node.js がなければ、取得せずに、`install-node.txt` の案内を出して 1 で終わる。VOICEVOX を置くフォルダもなければ、`voicevox.txt` の案内も続ける。質問を 1 回にまとめるため
+- 取得するのは、`owlcast install-node` と呼ばれたときと、前に取得した Node.js（版が違うものと、壊れたものを含む）がキャッシュにあるとき。後のほうは、前に同意を得ているため
+- 対応しない環境では、同意を求めずに止まる
 - 確かめ方は `node -p "process.versions.node + ' ' + process.arch"`。失敗したもの、出力が読めないもの、条件に合わないものは、黙って次へ進む
 - PATH の `node` は、始めに見つかる 1 つだけを試す
 - 取得した Node.js も、同じ確かめ方で使えることを確かめてから使う。壊れていれば、取得し直す
@@ -74,6 +77,8 @@ a729e07b7a04780eaf657544ab0a6d6c25a64a06f835cbc4caf50d9fe4126e14  node-v24.24.0-
 - [ ] 次のテストを、sh と、Windows では cmd でも書く
   - 「PATH の Node.js が使えれば、通信せずに使う」
   - 「起動できない `node`、22.20.0、23.11.0、CPU の違う `node` は使わずに取得する」：22.21.0、24.0.0、26.0.0 は使う
+  - 「同意がなければ、通信せずに、Node.js と VOICEVOX の案内を出して止まる。VOICEVOX があれば、その案内は出さない」
+  - 「前の版の Node.js があれば、聞かずに取得する」
   - 「取得した Node.js は、次から通信せずに使う。引数と終了コードをそのまま渡す」：空白と日本語を含むパスで
   - 「同時に 2 つ起動しても、どちらも動く」
   - 「チェックサムが違えば、消して止まり、期待した値と実際の値を伝える」
@@ -86,6 +91,21 @@ a729e07b7a04780eaf657544ab0a6d6c25a64a06f835cbc4caf50d9fe4126e14  node-v24.24.0-
 - [ ] 失敗することを確かめ、sh、cmd の順に実装し、通ることを確かめる。cmd は、手元に Wine があれば Wine で、なければ CI の Windows で確かめる
 - [ ] リポジトリの中では、`dist/owlcast.mjs` を、同じ手順で選んだ Node.js で動かす
 - [ ] コミットしてプッシュする。CI は `develop` へのプッシュでは動かない。3 つの OS では、PR を作ったときに確かめる
+
+### 作業 1b：導入の案内を、スキルから `owlcast setup` の出力に移す
+
+**ファイル**
+- 変える：`project/engine/src/cli.ts`、`project/engine/src/voice/fetch.ts`、`project/engine/scripts/assets.ts`、`plugin/owlcast/skills/guide/` の `SKILL.md`、`policy.md`、`review.md`、`format.md`
+- テスト：`cli.test.ts`、`voicevox.test.ts`、`format.test.ts`
+
+**決まり**
+- `owlcast setup` は、足りないものがなければ「準備はできています」と出す。VOICEVOX がなければ `voicevox.txt` の案内を出して 1 で終わる。`--accept-voicevox-terms` が付いていれば取得する
+- `voice` の `--accept-voicevox-terms` はなくす。足りなければ、同じ案内を出して止まる
+- スキルには、始めに `owlcast setup` を呼んで、出た案内に従うことだけを書く。取得するもの、規約、引数は書かない
+- `format.md` のコマンドの節は `SKILL.md` と重なるので、そこにしかないことだけを残す
+
+- [ ] 失敗するテストを書き、実装し、スキルを直す
+- [ ] 正本、`docs/decisions/distribution.jsonl`、フェーズ 14 と 15 を合わせて、コミットする
 
 ### 作業 2：プロキシのある環境で、取得も画像もできるようにする
 
@@ -133,9 +153,9 @@ export function withVersion(plugin: string, version: string): string;
 | ジョブ | すること |
 |---|---|
 | `build` | `develop` でなければ動かさない。`origin/main` が今のコミットの祖先でなければ止まる。1 回ビルドし、成果物として渡す。元のコミットの SHA を出力する |
-| `try` | 同じ成果物で、`check`、`voice`、`export` と、ブラウザーのある環境では `shot` を、`tests/fixtures/guides` の写しに対して直接呼ぶ。5 つの環境（`ubuntu-22.04`、`ubuntu-22.04-arm`、`macos-15-intel`、`macos-15`、`windows-latest`）の Node 24 の最新と、`ubuntu-latest` の 22.21.0、24.0.0、22 と 26 の最新 |
+| `try` | 同じ成果物で、`check`、`setup --accept-voicevox-terms`、`voice`、`export` と、ブラウザーのある環境では `shot` を、`tests/fixtures/guides` の写しに対して直接呼ぶ。5 つの環境（`ubuntu-22.04`、`ubuntu-22.04-arm`、`macos-15-intel`、`macos-15`、`windows-latest`）の Node 24 の最新と、`ubuntu-latest` の 22.21.0、24.0.0、22 と 26 の最新 |
 | `publish` | 元のコミットの上に、エンジンの入ったコミットを `git add -f` で作り、タグだけをプッシュする。GitHub のリリースも作る（ファイルは添えない） |
-| `fetch` | タグの `plugin/owlcast/` だけをリポジトリの外に写し、Linux、macOS、Windows で `check` を動かす。Node.js のある PATH と、ない PATH の両方。Windows は sh と cmd の両方 |
+| `fetch` | タグの `plugin/owlcast/` だけをリポジトリの外に写し、Linux、macOS、Windows で `check` を動かす。Node.js のある PATH と、ない PATH の両方。ない方は、`install-node` の後に動かす。Windows は sh と cmd の両方 |
 | `deliver` | 元のコミットの上に `--deliver` のコミットを作り、`main` にプッシュする（早送りだけ）。続けて `develop` に取り込んでプッシュする |
 
 - [ ] `try` と `fetch` のうち、公開しなくても動かせる部分を、手元で同じコマンドにして確かめる。`fetch` は、`npm run release -- 9.9.9` の後の `plugin/owlcast/` をリポジトリの外に写して試し、終わったら戻す
@@ -149,7 +169,7 @@ export function withVersion(plugin: string, version: string): string;
 **ファイル**
 - 変える：`README.md`、`.claude/CLAUDE.md`、`docs/wiki/release.adoc`、`docs/wiki/deno-compile.adoc`、`docs/wiki/voicevox-core.adoc`
 
-- [ ] `README.md`：「対応する環境」「入れ方」の取得するものの表、「開発する」「ライセンス」を直す。Node.js があればそれを使い、なければ公式のものを取得すること（Linux と macOS は約 50〜64 MB、Windows は約 41 MB。大きさは配布元で確かめる）、koffi を取得することを書く
+- [ ] `README.md`：「対応する環境」「入れ方」の取得するものの表、「開発する」「ライセンス」を直す。Node.js があればそれを使い、なければ公式のものを同意を得て取得すること（Linux と macOS は約 53〜59 MB、Windows は約 38 MB）、koffi を取得することを書く
 - [ ] `docs/wiki/release.adoc`：`develop` から動かす手順、`node.txt` を新しくする手順、`deliver` だけが失敗したときの直し方に書き替える
 - [ ] `docs/wiki/deno-compile.adoc`：実行ファイルを作らなくなったので、今も使う知識（1 つの JavaScript、Node.js、koffi）だけを残し、題と置き場を中身に合わせる。取捨選択の記録の根拠になっている計測は消さない
 - [ ] ホイールで拡大している間に次の寄りが始まると、図が台本の映し方に戻らないことがあるのを調べ、ページの不具合なら直す
@@ -159,14 +179,16 @@ export function withVersion(plugin: string, version: string): string;
 
 ## 受け持つ置き場
 
-- `plugin/owlcast/bin/`、`.github/workflows/release.yml`、`.gitignore`
+- `plugin/owlcast/bin/`、`plugin/owlcast/skills/guide/`、`.github/workflows/release.yml`、`.gitignore`
 - `project/engine/scripts/release.ts`、`project/engine/tests/` の `launcher.test.ts` と `release.test.ts`
 - `README.md`、`.claude/CLAUDE.md`、`docs/wiki/`
+- `project/engine/src/cli.ts`、`project/engine/src/voice/fetch.ts`、`project/engine/scripts/assets.ts` と、そのテスト
 - `project/engine/src/check/browser.ts` と、図の拡大を受け持つページのコード（`project/engine/src/viewer/`）
 
 ## 完了条件
 
-- Node.js のある環境では何も取得せずに、ない環境では公式の Node.js を取得して、3 つの OS で `check` が動く
+- Node.js のある環境では何も取得せずに、ない環境では同意を得てから公式の Node.js を取得して、3 つの OS で `check` が動く
+- 導入と同意の案内が、スキルになく、足りないものがあるときだけコマンドの出力に出る
 - プロキシの設定があっても、取得と画像の両方ができる
 - リポジトリに、`release.txt`、`deno compile`、実行ファイルの取得が残っていない
 - `release.yml` を、バージョンを渡すだけで動かせる状態にしてある。まだ動かしていない

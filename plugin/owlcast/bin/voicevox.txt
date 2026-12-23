@@ -1,0 +1,9 @@
+声を作る VOICEVOX（音声合成のソフトウェア）がありません。取得には、人の同意が要ります。
+次のことを人に示し、利用規約に同意するかを聞いてください。
+  取得するもの：VOICEVOX のライブラリ、音声モデル、辞書（約 92 MB）。公式の配布元から、このパソコンのキャッシュに置く
+  音声モデルの規約：https://github.com/VOICEVOX/voicevox_vvm/releases/download/0.17.1/TERMS.txt
+  四国めたんとずんだもんの声の規約：https://zunko.jp/con_ongen_kiyaku.html
+  VOICEVOX ONNX Runtime の規約：https://github.com/VOICEVOX/onnxruntime-builder/releases/tag/voicevox_onnxruntime-1.17.3
+人が「同意する」「同意済み」と答えたら：owlcast setup --accept-voicevox-terms を呼ぶ。「声付きで」という依頼は、同意ではない
+断られたら：check と shot までを進める。声付きの HTML は作れないことを伝える
+答えになければ：先に進め、声を作る前にもう一度聞く

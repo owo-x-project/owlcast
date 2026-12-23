@@ -1,7 +1,7 @@
 // owldex-test: authoring.guided-steps
 // スキルの format.md と figures.md が、コードと食い違わないことを確かめる
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "vitest";
@@ -15,7 +15,8 @@ import { SCREEN_PARTS } from "../src/model/script.ts";
 import type { Problem } from "../src/model/types.ts";
 import { GUIDES } from "./guides.ts";
 
-const REFERENCES = "../../plugin/owlcast/skills/guide/references";
+const SKILL = "../../plugin/owlcast/skills/guide";
+const REFERENCES = `${SKILL}/references`;
 const FORMAT = readFileSync(`${REFERENCES}/format.md`, "utf8");
 const FIGURES = readFileSync(`${REFERENCES}/figures.md`, "utf8");
 
@@ -71,11 +72,12 @@ test("根拠の組み合わせの表は、検査と同じ", () => {
 
 test("コマンドと引数は、使い方に出るものをすべて示す", () => {
   const [, usage] = readFileSync("src/cli.ts", "utf8").match(/const USAGE = `([^`]*)`/)!;
-  const section = FORMAT.slice(FORMAT.indexOf("\n## コマンド"));
+  const skill = readFileSync(`${SKILL}/SKILL.md`, "utf8");
+  const section = skill.slice(skill.indexOf("\n## コマンド"), skill.indexOf("\n## 7 つの段階"));
   const commands = [...usage.matchAll(/owlcast ([a-z]+)/g)].map(([, command]) => command);
-  assert.ok(commands.length >= 4);
+  assert.ok(commands.length >= 5);
   assert.deepEqual(
-    commands.filter((command) => !section.includes(`owlcast ${command} `)),
+    commands.filter((command) => !section.includes(`\`owlcast ${command}`)),
     [],
   );
   const flags = [...usage.matchAll(/(?<=[ [])--?[a-z][a-z-]*/g)].map(([flag]) => flag);
@@ -83,6 +85,15 @@ test("コマンドと引数は、使い方に出るものをすべて示す", ()
     flags.filter((flag) => !section.includes(flag)),
     [],
   );
+});
+
+// owldex-test: authoring.setup-on-demand
+test("取得するものと規約の案内は、スキルには書かず、足りないときにコマンドが出す", () => {
+  const files = ["SKILL.md", ...readdirSync(REFERENCES).map((file) => `references/${file}`)];
+  for (const file of files) {
+    const text = readFileSync(`${SKILL}/${file}`, "utf8");
+    assert.doesNotMatch(text, /install-node|accept-voicevox-terms|TERMS\.txt| MB/, file);
+  }
 });
 
 // ---- 例

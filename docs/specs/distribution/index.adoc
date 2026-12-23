@@ -1,5 +1,5 @@
 = 配布とライセンス
-:description: プラグインとエンジンの届け方、Node.js とVOICEVOX の取得、公開するときに守るライセンスの決まり
+:description: プラグインとエンジンの届け方、Node.js と VOICEVOX の取得、公開するときに守るライセンスの決まり
 :toc: left
 
 owlcast を使う人の手元に届けることと、公開するものの権利を守ることを受け持つ。
@@ -8,6 +8,7 @@ owlcast を使う人の手元に届けることと、公開するものの権利
 
 * 対応する OS: xref:requirements.adoc#distribution.platforms[Linux、macOS、Windows で動く]
 * 使う Node.js の選び方: xref:design.adoc#launcher[動くことを確かめた Node.js だけを使う]
+* 足りないものを、いつ、どう人に聞いて取得するか: xref:design.adoc#setup[足りないものの案内は、コマンドが要るときにだけ出す]
 * VOICEVOX をリポジトリに入れてよいか: xref:requirements.adoc#distribution.voicevox-consent[VOICEVOX は同梱せず、同意を得てから公式の配布元から取得する]
 * 会社の案件の情報を例に使ってよいか: xref:requirements.adoc#distribution.no-private-content[公開するリポジトリに、特定の案件や会社の中身を入れない]
 
