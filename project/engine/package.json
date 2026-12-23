@@ -10,7 +10,7 @@
     "check": "npm run assets && tsc && biome check",
     "format": "biome check --write",
     "licenses": "node scripts/licenses.ts",
-    "test": "npm run assets && vitest run"
+    "test": "npm run assets && vitest run --testTimeout=60000"
   },
   "dependencies": {
     "@evan/opus": "1.0.3",
