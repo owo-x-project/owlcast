@@ -16,11 +16,12 @@
 
 | OS | CPU |
 |---|---|
-| Linux（glibc 2.34 以降） | x86_64、arm64 |
+| Linux（glibc 2.34 以降。声を作らず、検査と画像だけなら 2.28 以降） | x86_64、arm64 |
 | macOS | x86_64、arm64 |
 | Windows | x64 |
 
-- 入れておくものは Claude Code だけです。Node.js、Python、Docker、ffmpeg は要りません
+- 入れておくものは Claude Code だけです。Python、Docker、ffmpeg は要りません
+- Node.js（22.21 以降の 22 か、24 以降）が入っていれば、それを使います。なければ、確認してから、owlcast だけが使う場所に公式のものを取得します。今ある Node.js や PATH の設定は変えません
 - 見た目を画像で確かめるときだけ、パソコンに入っている Chrome、Chromium、Edge、Brave のどれかを使います
 - できた HTML は、PC の今の Chrome で再生できます。ほかのブラウザーでの再生は保証しません
 
@@ -33,14 +34,15 @@ Claude Code で、次の 2 つを順に実行します。
 /plugin install owlcast@owlcast
 ```
 
-足りないものは、初めて使うときに自動で取得し、OS のキャッシュの場所に置きます。
+足りないものは、初めて使うときに、確認してから取得し、OS のキャッシュの場所に置きます。
 
 | 取得するもの | 取得元 | 大きさ |
 |---|---|---|
-| owlcast の実行ファイル | このリポジトリのリリース | 約 80〜120 MB |
+| Node.js（使えるものがないときだけ） | Node.js の公式の配布元 | Linux と macOS は約 53〜59 MB、Windows は約 38 MB |
 | VOICEVOX のライブラリ、音声モデル、辞書 | それぞれの公式の配布元 | 約 92 MB |
+| koffi（VOICEVOX を呼び出す部品） | npm | 4 MB 以下 |
 
-VOICEVOX は、利用規約への同意を確かめてから取得します。同意しなくても、データの検査と、見た目の画像を作ることまではできます。
+VOICEVOX は、利用規約への同意も確かめます。同意しなくても、データの検査と、見た目の画像を作ることまではできます。
 
 キャッシュの場所は次のとおりです。使うのをやめるときは、このフォルダを消してください。
 
@@ -93,5 +95,5 @@ claude --plugin-dir plugin/owlcast
 ## ライセンス
 
 owlcast は、[MIT](LICENSE-MIT) と [Apache-2.0](LICENSE-APACHE) のどちらかを選んで使えます。
-実行ファイルに入っている依存の一覧とライセンスの文面は、リリースごとに `THIRD-PARTY-LICENSES.txt` として添えています。
-VOICEVOX のライブラリ、音声モデル、辞書は、owlcast には含まれません。
+配るものに入っている依存の一覧とライセンスの文面は、リリースのプラグインの中に `THIRD-PARTY-LICENSES.txt` として入れています。
+Node.js、koffi、VOICEVOX のライブラリ、音声モデル、辞書は、owlcast には含まれません。

@@ -1,0 +1,31 @@
+= 1 つの JavaScript にまとめて Node.js で動かす
+:description: エンジンを 1 つの JavaScript にまとめる方法、Node.js のバージョンと配布物の違い、単体の実行ファイルと比べた大きさと速さ
+:toc: left
+:wiki-type: reference
+:wiki-verified: 2026-12-24 ai
+:wiki-stale-after: 2027-06-30
+
+== まとめ方
+
+* esbuild で依存ごと 1 つの ES モジュールにすると、約 0.75 MB になる。依存の中の CommonJS が使う `require` と `__dirname` は、ES モジュールにはないので、先頭に足す
+* `@evan/opus` は、wasm を `__dirname` から読む。2 つの wasm（合わせて約 0.73 MB）を隣に置けば、base64 で埋め込まなくても動く
+* GitHub Actions の Linux x64、Intel の macOS、Windows x64 の Node 24.24.0 と、Linux x64 の 22.21.0、24.0.0、22 と 26 の最新で、koffi の取得、検査、声、HTML、画像まで作れた。arm64 の Linux と macOS では、koffi から声が出ることだけを確かめた
+* `koffi` のビルド済みの部品は、OS ごとの npm のパッケージ（`@koromix/koffi-linux-x64` など）に分かれていて、展開しても 1.5〜4 MB。Linux、macOS は x64 と arm64、Windows は x64 がある
+
+== Node.js のバージョンと配布物
+
+* 2026 年 7 月にいちばん多くダウンロードされた Node は 24 で、次が 22{empty}footnote:[https://nodesource.com/blog/nodejs-downloads-2026-node-24-adoption[NodeSource の集計]]
+* 22 には `Uint8Array.fromBase64`、`Uint8Array.fromHex`、`RegExp.escape` がないので、`Buffer` などで補う
+* 22.21.0 の Windows では、`fs.cpSync` で日本語のパスにフォルダを写すと、エラーにならないのに、写した先にフォルダができていなかった。`copyFileSync` で 1 つずつ写せば動く
+* `node:ffi`（標準の FFI）は 26.1.0 で入った実験的な機能で、変わることがある{empty}footnote:[https://nodejs.org/docs/v26.15.1/api/ffi.html[Node.js の FFI の文書]]。22 の LTS にはない。構造体の値渡しは書けないが、VOICEVOX CORE に渡すものはどれも 8 バイト以下なので、同じ大きさの整数で渡せた。26.15.1 で声と HTML まで作れた
+* 公式の配布物は、24.24.0 で、Linux と macOS の tar.gz が 53〜59 MB、Windows x64 の zip が 38 MB。展開すると、Linux x64 の `node` だけで約 127 MB。`node` 1 つだけを取り出しても動く
+* 公式の Linux 向けのものは、素の Debian 12 と Ubuntu 24.04 で、足りないライブラリなしに動いた。Alpine（musl）では動かない
+
+== 単体の実行ファイルと比べる
+
+次は、Linux x64 の Deno 2.9.9 で、同じ解説を使って確かめたこと。
+
+* `deno compile` の実行ファイルは、Linux が約 116 MB、macOS が約 76〜90 MB、Windows が約 89 MB
+* `--engine quickjs` を付けると、約 116 MB が約 69 MB になる。ただし、起動と検査が約 3 倍遅くなり、22 秒で終わる 33 文の声が 40 秒たっても終わらなかった
+* `--bundle --minify` では約 115 MB で、ほとんど減らない
+* 33 文の解説の検査は、実行ファイルの 116 ミリ秒に対して、Node 22.21.0 で 132 ミリ秒、24.24.0 と 26.15.1 で 127 ミリ秒（交互に 20 回ずつの中央値）

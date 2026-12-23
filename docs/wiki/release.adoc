@@ -1,25 +1,25 @@
 = owlcast をリリースする
-:description: 5 つの環境の実行ファイルを作って公開し、使う人のプラグインに届ける手順と、途中で止まったときの直し方
+:description: エンジンを 1 回ビルドしてタグで公開し、使う人のプラグインに届ける手順と、途中で止まったときの直し方、取得する Node.js の更新
 :toc: left
 :wiki-type: task
 
-満たす決まりは xref:../specs/distribution/design.adoc#release[リリースは、実行ファイルを公開してから、プラグインに知らせる] にある。
+満たす決まりは xref:../specs/distribution/design.adoc#release[プラグインは、リリースのタグから届ける] にある。
 
 == 前提
 
-* 出す中身が main にあり、CI が通っている
-* GitHub Actions が main にプッシュできる（ブランチの保護で止めていない）
-* `plugin/owlcast/bin/release.txt` の 1 行目が、リリースを置くリポジトリを指している
+* 出す中身が `develop` にあり、CI が通っている。CI は `develop` へのプッシュでは動かないので、`gh workflow run ci.yml --ref develop` で動かす
+* `main` の変更が、すべて `develop` に入っている。入っていなければ、ワークフローは始めずに止まる
+* GitHub Actions が `main` と `develop` にプッシュできる（ブランチの保護で止めていない）
 
 == 手順
 
-. GitHub の Actions の「リリース」を、main で、バージョン（`1.2.3` の形）を渡して動かす
+. 「リリース」のワークフローを、`develop` で、バージョン（`1.2.3` の形）を渡して動かす
 +
 [source,sh]
 ----
-gh workflow run release.yml -f version=1.2.3
+gh workflow run release.yml --ref develop -f version=1.2.3
 ----
-. 終わったら、`release.txt` と `plugin.json` のコミットが main に入ったことを確かめる
+. 終わったら、`main` の `marketplace.json` の `ref` が新しいタグになり、`main` が `develop` に取り込まれたことを確かめる
 
 == 途中で止まったとき
 
@@ -27,8 +27,26 @@ gh workflow run release.yml -f version=1.2.3
 * マシンが割り当てられずにジョブが `cancelled` になったら、`gh run rerun <番号> --failed` で、そのジョブから先だけをやり直す。タグを付けた後でも、タグは消さない
 * タグを付けた後、リリースを作る途中で止まったら（通信の失敗など）、リリースが残っていれば消し、タグも消してから、`gh run rerun <番号> --failed` でやり直す。タグが残っていると、同じ所で止まる
 * タグを付けた後に、作ったものの問題で止まったら、使う人にはまだ届いていない。リリースとタグを消してから、やり直す
-* 最後のプッシュだけに失敗したら、`git merge v1.2.3` で、タグのコミットを main に入れる
+* 最後の `deliver` だけが失敗したら、手元から同じことをする。`GITHUB_TOKEN` では、ワークフローのファイルが変わるプッシュを GitHub が断ることがある
++
+[source,sh]
+----
+git fetch origin
+git switch --detach <リリースの元のコミット>   # ワークフローを動かしたときの develop の先頭
+(cd project/engine && npm run release -- 1.2.3 --deliver)
+git commit -am "v1.2.3 を届ける"
+git push origin HEAD:main
+git switch develop && git pull && git merge origin/main && git push
+----
+** `main` へのプッシュまで済んでいて、`develop` への取り込みだけに失敗したら、最後の行だけを行う
+
+== 取得する Node.js を新しくする
+
+使える Node.js のない人に取得させるバージョンは、`plugin/owlcast/bin/node.txt` で決まる。
+
+. `https://nodejs.org/dist/v<バージョン>/SHASUMS256.txt` から、`node.txt` にある 5 つのファイルの行を写し、1 行目の URL も替える
+. `plugin/owlcast/bin/install-node.txt` の、バージョン、URL、大きさを合わせる。バージョンと URL が違えば、テストが落ちる
 
 == 結果
 
-使う人がプラグインを更新すると、次に `owlcast` を呼んだときに、新しい実行ファイルを取得する。
+使う人がプラグインを更新すると、スキルとエンジンが一緒に新しくなる。owlcast が取得した Node.js を使っている人は、`node.txt` が変わっていれば、次に `owlcast` を呼んだときに新しいものを取得する。
