@@ -43,6 +43,10 @@
 * `--engine quickjs` を付けると、約 116 MB が約 69 MB になる。`Deno.dlopen` で VOICEVOX CORE も呼び出せる。ただし、起動と検査が約 3 倍遅くなり、22 秒で終わる 33 文の声が 40 秒たっても終わらなかった
 * `--bundle --minify` では約 115 MB で、ほとんど減らない。`@evan/opus` が wasm を `__dirname` から読むため、そのままでは起動もしない
 * `deno bundle --minify --platform deno` で 1 つの JS にし、`@evan/opus` の wasm を base64 で埋め込むと、約 1.7 MB（gzip で約 0.63 MB）になる。何もキャッシュしていない `deno run` で、検査、画像、声、HTML まで作れ、HTML は実行ファイルで作ったものと一致した。速さも変わらない。Linux x64 のほかでは試していない
+* 同じ JS は、Node 26.15.1（LTS）でも動く。`Deno` の API を `node:fs` などに置き換える仮の層を挟み、VOICEVOX CORE は標準の `node:ffi` で呼び出した。声と HTML まで作れ、HTML は一致し、速さもほぼ同じだった。Linux x64 のほかでは試していない
+** `node:ffi` は 26.1.0 で入った実験的な機能で、変わることがある{empty}footnote:[https://nodejs.org/docs/v26.15.1/api/ffi.html[Node.js の FFI の文書]]。22 の LTS にはない
+** 構造体の値渡しは書けない。VOICEVOX CORE に渡すものはどれも 8 バイト以下なので、同じ大きさの整数で渡せた
+** 本体は、Linux x64 の tar.xz で 35 MB、tar.gz で 64 MB、Windows x64 の zip で 41 MB。展開すると、Linux x64 の `node` だけで約 154 MB
 * Deno の本体は、GitHub のリリースの zip で 40〜44 MB、展開すると Linux x64 で約 99 MB。npm の `@deno/linux-x64-glibc` などにも、同じ本体が tar で入っている
 
 == 中に入る部品のライセンス
