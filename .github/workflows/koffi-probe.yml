@@ -44,7 +44,9 @@ jobs:
           mkdir -p dist/koffi
           cd dist/koffi
           curl -fsSL -o koffi.tgz "https://registry.npmjs.org/@koromix/koffi-$NAME/-/koffi-$NAME-3.5.1.tgz"
-          echo "$SHA256  koffi.tgz" | shasum -a 256 -c -
+          # Windows には shasum が、macOS には sha256sum がないことがある
+          sum=$(sha256sum koffi.tgz 2>/dev/null || shasum -a 256 koffi.tgz)
+          [ "${sum%% *}" = "$SHA256" ]
           tar xzf koffi.tgz
         env:
           NAME: ${{ matrix.koffi }}
