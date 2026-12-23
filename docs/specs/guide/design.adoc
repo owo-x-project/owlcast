@@ -41,7 +41,7 @@ docs/guides/
 [source,yaml]
 ----
 title: 注文システムの現状
-kind: onboarding            # onboarding（現状整理）、planning（計画）、introduction（紹介）
+kind: onboarding            # onboarding（現状整理）、planning（計画）、introduction（紹介）、change（変更）
 audience: 来月から開発に加わるエンジニア
 goal: 注文が届いてから発送されるまでに、どこで何が動くかを説明できる
 withhold: 取引先の名前と、契約の金額

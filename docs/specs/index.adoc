@@ -6,10 +6,11 @@
 文章だけの資料では、どこの話か見失いやすく、情報が目からしか入らない。
 話している所を図の上で示しながら声で説明し、分からない言葉や判断の理由をその場で開けるようにして、前提知識や集中力に差があっても速く理解できるようにする。
 
-使う場面は主に次の 2 つ。
+使う場面は主に次の 3 つ。
 
 * 既存の案件に新しく入る人が、現状をつかむ
 * 見積もりの前に、要件をどう実現できそうかを図と動きで素早く確かめる
+* MR（マージリクエスト）をレビューする人が、差分を読む前に、何がどう変わり、どこを疑って読めばよいかをつかむ
 
 == 範囲
 
@@ -34,6 +35,7 @@
 * 解説をどんなファイルで持つか: xref:guide/design.adoc#files[解説は docs/guides/ の下に 1 つずつフォルダで持つ]
 * ソースコードを根拠にしてよいのはいつか: xref:authoring/requirements.adoc#authoring.evidence-by-claim[根拠は、言っていることの種類で選ぶ]
 * 話す速さの等倍はどの速さか: xref:voice/requirements.adoc#voice.base-speed[VOICEVOX の 1.5 倍速を等倍とする]
+* MR の変更の解説をどう作るか: xref:authoring/design.adoc#change[変更の解説は、動きの変化から話し、見てほしい所で終える]
 * 決まっていないことをどこまで載せるか: xref:guide/requirements.adoc#guide.open-items[決まっていないことは一覧にするが、進み具合は管理しない]
 * 使う人が入れるもの: xref:distribution/requirements.adoc#distribution.no-setup[使う人が入れるのは Claude Code だけ]
 * 使ってよい依存のライセンス: xref:distribution/requirements.adoc#distribution.permissive-only[配るものには制限の緩いライセンスの依存だけを入れる]

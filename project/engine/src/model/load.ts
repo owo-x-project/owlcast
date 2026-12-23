@@ -32,7 +32,7 @@ import type { Diagram, Figure, Guide, Motion, Problem, Scene } from "./types.ts"
 const guideFile = (item: Parse<string>) =>
   object({
     title: text,
-    kind: oneOf("解説の種類", ["onboarding", "planning", "introduction"]),
+    kind: oneOf("解説の種類", ["onboarding", "planning", "introduction", "change"]),
     audience: text,
     goal: text,
     "as-of": text,

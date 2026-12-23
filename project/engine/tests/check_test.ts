@@ -202,7 +202,7 @@ Deno.test("根拠の種類は、裏付けるものと解説の種類の、表の
   const notInIntroduction = ["current code", "requirement agreement"];
   const sources = "code observation record official pricing agreement calculation".split(" ");
   const supports = "current reason technology requirement estimate".split(" ");
-  for (const kind of ["onboarding", "planning", "introduction"]) {
+  for (const kind of ["onboarding", "planning", "introduction", "change"]) {
     for (const s of supports) {
       for (const source of sources) {
         const pair = `${s} ${source}`;

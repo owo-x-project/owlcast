@@ -59,7 +59,7 @@ docs/guides/
 | キー | 必須 | 書くもの |
 |---|---|---|
 | `title` | 必須 | 解説の題 |
-| `kind` | 必須 | `onboarding`（現状整理）、`planning`（計画）、`introduction`（紹介） |
+| `kind` | 必須 | `onboarding`（現状整理）、`planning`（計画）、`introduction`（紹介）、`change`（変更） |
 | `audience` | 必須 | 見る人 |
 | `goal` | 必須 | 見た人ができるようになること |
 | `withhold` | 省ける | 見せてはいけないこと。画面には出ない |
@@ -502,7 +502,7 @@ split-meeting:
 
 | `supports` | 使える `source` | 紹介（`introduction`）では使えない `source` |
 |---|---|---|
-| `current`（今の動き） | `code`（コードと設定）、`observation`（実際の動作や計測） | `code` |
+| `current`（今の動き。`code` なら、示したコミットの時点の動き） | `code`（コードと設定）、`observation`（実際の動作や計測） | `code` |
 | `reason`（選んだ理由） | `record`（判断の記録、議事録）、`official`（提供元の公式の文書）、`pricing`（料金表）、`observation` | — |
 | `technology`（製品や技術の性質） | `official` | — |
 | `requirement`（これから作るもの、要件） | `agreement`（要件の資料、合意、仕様書） | `agreement` |

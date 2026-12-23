@@ -53,6 +53,15 @@ Deno.test("架空の注文システムを読める", () => {
   });
 });
 
+Deno.test("解説の種類は、現状整理、計画、紹介、変更の 4 つ", () => {
+  for (const kind of ["onboarding", "planning", "introduction", "change"]) {
+    const text = small("guide.yaml").replace("kind: planning", `kind: ${kind}`);
+    const { guide, problems } = loadFiles({ "demo/guide.yaml": text });
+    assert.deepEqual(problems, []);
+    assert.equal(guide?.kind, kind);
+  }
+});
+
 Deno.test("知らないキーは、その行の問題になる", () => {
   only({ [GUIDE]: (t) => t.replace("premises:", "premise:") }, GUIDE, 7, "premise");
   only({ [FIGURE]: (t) => t.replace("label: 受付, note", "label: 受付, nota") }, FIGURE, 9, "nota");
