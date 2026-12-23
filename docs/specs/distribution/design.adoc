@@ -27,7 +27,7 @@
 * Node.js は、プロキシの値が URL でないと起動もできない。`http://` のない値には、curl と同じように補う。`http` と `https` のほかの種類なら、`NODE_USE_ENV_PROXY` を付けない
 * owlcast のリポジトリの中で sh を呼ぶと、手元のビルド（`project/engine/dist/owlcast.mjs`）を動かす。ビルドがないか、ソースより古ければ、作り直すよう伝えて止まる。プラグインとして入れたものには `plugin/owlcast/` の中だけが入るので、使う人の手元では働かない
 
-満たす要件: xref:requirements.adoc#distribution.no-setup[使う人が入れるのは Claude Code だけ]、xref:requirements.adoc#distribution.node[Node.js 22 以降があればそれを使い、なければ同意を得て公式のものを取得する]、xref:requirements.adoc#distribution.one-build[エンジンは、どの環境でも同じファイルにする]、xref:requirements.adoc#distribution.platforms[Linux、macOS、Windows で動く]、xref:requirements.adoc#distribution.verified-download[取得したものは、チェックサムを確かめてから使う]
+満たす要件: xref:requirements.adoc#distribution.no-setup[使う人が入れるのは Claude Code だけ]、xref:requirements.adoc#distribution.node[Node.js 22 以降があればそれを使い、なければ同意を得て公式のものを取得する]、xref:requirements.adoc#distribution.one-build[エンジンは、どの環境でも同じファイルにする]、xref:requirements.adoc#distribution.platforms[動作を保証するのは Linux だけで、macOS と Windows でも動くように作る]、xref:requirements.adoc#distribution.verified-download[取得したものは、チェックサムを確かめてから使う]
 
 [#setup]
 == 足りないものの案内は、コマンドが要るときにだけ出す
@@ -77,7 +77,7 @@
 
 * バージョンは `plugin.json` にだけ書く。Claude Code は、この値が変わったときに、入れてあるプラグインを更新する。`marketplace.json` にも書くと、`plugin.json` の値が優先され、書いた値は使われないため
 
-満たす要件: xref:requirements.adoc#distribution.same-version[スキルとエンジンは、いつも同じバージョンのものが一緒に届く]、xref:requirements.adoc#distribution.one-build[エンジンは、どの環境でも同じファイルにする]、xref:requirements.adoc#distribution.platforms[Linux、macOS、Windows で動く]
+満たす要件: xref:requirements.adoc#distribution.same-version[スキルとエンジンは、いつも同じバージョンのものが一緒に届く]、xref:requirements.adoc#distribution.one-build[エンジンは、どの環境でも同じファイルにする]、xref:requirements.adoc#distribution.platforms[動作を保証するのは Linux だけで、macOS と Windows でも動くように作る]
 
 [#voicevox]
 == 声に要るものは、同意を得てから取得する
@@ -113,7 +113,7 @@
 * 取得したものは OS のキャッシュの場所に置き、規約のファイルも一緒に残す。音声モデルの規約は、同じリリースから取得する
 * 2 つのコマンドが同時に取得したら、先に置かれたものをどちらも使う
 
-満たす要件: xref:requirements.adoc#distribution.voicevox-consent[VOICEVOX は同梱せず、同意を得てから公式の配布元から取得する]、xref:requirements.adoc#distribution.platforms[Linux、macOS、Windows で動く]、xref:requirements.adoc#distribution.verified-download[取得したものは、チェックサムを確かめてから使う]
+満たす要件: xref:requirements.adoc#distribution.voicevox-consent[VOICEVOX は同梱せず、同意を得てから公式の配布元から取得する]、xref:requirements.adoc#distribution.platforms[動作を保証するのは Linux だけで、macOS と Windows でも動くように作る]、xref:requirements.adoc#distribution.verified-download[取得したものは、チェックサムを確かめてから使う]
 
 [#license-gate]
 == 依存のライセンスは、CI で許可した一覧と照らす
