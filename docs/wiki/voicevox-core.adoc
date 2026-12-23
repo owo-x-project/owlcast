@@ -2,7 +2,7 @@
 :description: Docker なしで VOICEVOX の声を作るのに要る配布物、利用条件、呼び出し方、試して分かったこと
 :toc: left
 :wiki-type: reference
-:wiki-verified: 2026-12-22 ai
+:wiki-verified: 2026-12-24 ai
 :wiki-stale-after: 2027-06-30
 
 VOICEVOX CORE は、VOICEVOX の音声合成の部分を C の動的ライブラリとして配っているもの{empty}footnote:[https://github.com/VOICEVOX/voicevox_core[VOICEVOX/voicevox_core]]。
@@ -52,6 +52,10 @@ Docker で動かす VOICEVOX ENGINE（配布物は約 1.9 GB）を使わずに�
 
 * Linux（x64、arm64）、macOS（x64、arm64）、Windows x64 のどれでも、GitHub Actions の環境で声を作れた
 * Deno 2.9.9 の `Deno.dlopen` から呼び出せる。構造体の値渡しは `{ struct: [...] }` で書ける
+* Node.js からは、koffi（C の動的ライブラリを呼び出す部品）3.5.1 で呼び出せる。Node 22.21.0 で、Linux（x64、arm64）、macOS（x64、arm64）、Windows x64 のどれでも、GitHub Actions の環境で声を作れた
+** OS と CPU ごとの npm のパッケージ（`@koromix/koffi-linux-x64` など）の `koffi.node` を、`createRequire` で直接読み込める。本体の `koffi` は要らない。Deno 2.9.9 からも、同じように読み込んで合成できる
+** 構造体の値渡しは、`koffi.struct({ acceleration_mode: "int32_t", cpu_num_threads: "uint16_t" })` のように、C のヘッダーのとおりに書ける。名前を付けなければ、同じプロセスで何度定義してもよい
+** C の側が作った文字列と音は、`void *` で受け取り、`koffi.decode(<ポインター>, "char", -1)` や、`koffi.array("int16_t", <数>, "Typed")` で写し取ってから解放する
 * 初期化の設定は `{ struct: ['i32', 'u16'] }` で渡す。試したのは、1 つ目が 1（CPU を使う）、2 つ目が 0（スレッドの数を任せる）
 * CORE 0.17.1 では、`voicevox_json_free` と `voicevox_wav_free` が非推奨になっている。`voicevox_string_free` と `voicevox_bytes_free` を使う
 * 合成した結果は WAV で返る。先頭の 44 バイトを除くと、24 kHz、16 ビット、モノラルの音声になる

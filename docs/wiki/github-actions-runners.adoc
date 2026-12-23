@@ -2,7 +2,7 @@
 :description: OS と CPU ごとの Chrome の有無、CPU の数、マシンが割り当てられないときのこと
 :toc: left
 :wiki-type: reference
-:wiki-verified: 2026-12-22 ai
+:wiki-verified: 2026-12-24 ai
 :wiki-stale-after: 2027-06-30
 
 環境に入っているものは、イメージごとの一覧{empty}footnote:[https://github.com/actions/runner-images[actions/runner-images]]に載っている。
@@ -10,6 +10,7 @@
 * `ubuntu-latest`、`ubuntu-22.04`、`windows-latest`、`macos-latest`（arm64）、`macos-15`（arm64）、`macos-15-intel` には、Chrome がある
 * `ubuntu-22.04-arm`、`ubuntu-24.04-arm` には、Chrome がない
 * `windows-latest` の Chrome は、`prefers-reduced-motion: reduce`（動きを減らす設定）でページを開く。2026-12-22 に、動きのテストが失敗して分かった
+* `windows-latest` の Git Bash には、`shasum` がない。`sha256sum` はある
 * CPU は、private のリポジトリでは Linux と Windows が 2 コアで、公開すると 4 コアになる{empty}footnote:[https://docs.github.com/en/actions/reference/runners/github-hosted-runners[GitHub-hosted runners]]
 * arm64 の macOS（`macos-latest`、`macos-15`）は、マシンが割り当てられないことが多い。15 分待つと、手順を 1 つも動かさないまま `cancelled` になり、注釈に `The job was not acquired by Runner of type hosted` と出る。2026-12-23 は、`macos-latest` で 2 回中 2 回、`macos-15` で、続けて頼んだ 7 回中 5 回起きた。`gh run rerun <番号> --failed` で、そのジョブだけをやり直せる
 * `macos-15-intel` は、同じ日に頼んだ 10 台すべてが割り当てられた。待ちは、長いときで 5 分ほど。CI の 1 回は 4〜7 分で、arm64 は 4 分前後
