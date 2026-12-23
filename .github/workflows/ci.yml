@@ -22,19 +22,13 @@ concurrency:
 
 jobs:
   test:
-    strategy:
-      fail-fast: false
-      matrix:
-        # arm64 の macOS は、マシンが割り当てられないことが多い。arm64 は、リリースで確かめる
-        os: [ubuntu-latest, macos-15-intel, windows-latest]
-    runs-on: ${{ matrix.os }}
+    # エンジンはどの OS でも同じ JavaScript なので、1 つで確かめる
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # Node.js のバージョンは mise.toml で決める
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
-      # どの OS でも結果が同じものは、1 つで確かめる
-      - if: runner.os == 'Linux'
-        run: mise run check && mise run licenses
+      - run: mise run check && mise run licenses
       - run: mise run build
       - run: mise run test
