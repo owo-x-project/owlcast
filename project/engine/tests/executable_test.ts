@@ -25,10 +25,12 @@ async function withProject(test: (owlcast: Run, dir: string, spawn: Spawn) => Pr
   const temporary = join(dir, "t");
   Deno.mkdirSync(temporary);
   cpSync(GUIDES, join(dir, "docs/guides"), { recursive: true });
+  // 利用者の名前が日本語のパソコンでも、声を作れるようにする
+  const home = join(dir, "ホーム の場所");
   const env = {
-    HOME: dir,
-    LOCALAPPDATA: dir,
-    XDG_CACHE_HOME: dir,
+    HOME: home,
+    LOCALAPPDATA: home,
+    XDG_CACHE_HOME: home,
     TMPDIR: temporary,
     TEMP: temporary,
     TMP: temporary,
