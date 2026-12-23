@@ -146,7 +146,8 @@ download() {
   if command -v curl >/dev/null; then
     curl -fsSL -o "$file" "$url"
   else
-    wget -q -O "$file" "$url"
+    # wget は、小文字の名前だけを見る
+    https_proxy=${https_proxy:-${HTTPS_PROXY:-}} wget -q -O "$file" "$url"
   fi
 }
 
@@ -161,4 +162,8 @@ if [ -n "$install" ]; then
   echo "Node.js を使えます：$node"
   exit
 fi
+# エンジンの中からの取得も、環境変数のプロキシを通す。画像を作るときのブラウザーとの接続だけは通さない
+no_proxy=${no_proxy:-${NO_PROXY:-}}
+if [ "$no_proxy" != '*' ]; then no_proxy=${no_proxy:+$no_proxy,}127.0.0.1; fi
+export no_proxy NO_PROXY="$no_proxy" NODE_USE_ENV_PROXY=1
 exec "$node" "$main" "$@"

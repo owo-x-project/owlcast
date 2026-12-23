@@ -41,6 +41,11 @@ if defined install (
   call :in_utf8 :installed
   exit /b 0
 )
+rem The names of environment variables are case-insensitive, so NO_PROXY also covers no_proxy
+set "NODE_USE_ENV_PROXY=1"
+if not defined NO_PROXY (
+  set "NO_PROXY=127.0.0.1"
+) else if not "%NO_PROXY%"=="*" set "NO_PROXY=%NO_PROXY%,127.0.0.1"
 rem call would expand percent signs and carets in the arguments again, so use it only for batch files
 if /i "%node:~-4%"==".exe" (
   "%node%" "%main%" %*

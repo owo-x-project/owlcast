@@ -18,6 +18,8 @@ import {
   utimesSync,
   writeFileSync,
 } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import process from "node:process";
@@ -336,6 +338,53 @@ for (const launcher of LAUNCHERS) {
       assert.equal(requests(), 0);
       assert.deepEqual(left(cache), []);
     });
+  });
+}
+
+for (const launcher of LAUNCHERS) {
+  const name = (text: string) => `${launcher}：${text}`;
+
+  test(name("使う人の NO_PROXY を残して、127.0.0.1 を足す"), async () => {
+    await withLauncher(launcher, async ({ fakes, run }) => {
+      fake(
+        fakes,
+        "node",
+        `[ "$1" = -p ] && { echo "24.0.0 ${process.arch}"; exit; }\necho "$NODE_USE_ENV_PROXY $NO_PROXY $no_proxy"`,
+        `@if "%~1"=="-p" (echo 24.0.0 ${process.arch}& exit /b 0)\r\n@echo %NODE_USE_ENV_PROXY% %NO_PROXY% %no_proxy%`,
+      );
+      const cases: [Record<string, string>, string][] = [
+        [{}, "127.0.0.1"],
+        [{ NO_PROXY: "example.com" }, "example.com,127.0.0.1"],
+        [{ no_proxy: "example.com" }, "example.com,127.0.0.1"],
+        [{ NO_PROXY: "*" }, "*"],
+      ];
+      for (const [env, value] of cases) {
+        const { stdout, stderr } = await run(["check"], env);
+        assert.equal(stdout, `1 ${value} ${value}\n`, stderr);
+      }
+    });
+  });
+
+  test(name("HTTPS_PROXY を通して取得する"), async () => {
+    const asked: string[] = [];
+    const proxy = createServer().on("connect", ({ url }, socket) => {
+      asked.push(url!);
+      socket.end("HTTP/1.1 502 Bad Gateway\r\n\r\n");
+    });
+    await once(proxy.listen(0), "listening");
+    try {
+      await withLauncher(launcher, async ({ bin, run }) => {
+        const file = join(bin, "node.txt");
+        const list = readFileSync(file, "utf8");
+        writeFileSync(file, list.replace(/^\S+/, `https://nodejs.invalid/dist/${VERSION}`));
+        const { port } = proxy.address() as AddressInfo;
+        const { code } = await run(["install-node"], { HTTPS_PROXY: `http://localhost:${port}` });
+        assert.equal(code, 1);
+      });
+    } finally {
+      proxy.close();
+    }
+    assert.deepEqual(asked, ["nodejs.invalid:443"]);
   });
 }
 
