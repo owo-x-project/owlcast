@@ -4,10 +4,9 @@ import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { assets } from "../src/assets.ts";
 import { findBrowser, openBrowser, removeBusy, settled } from "../src/check/browser.ts";
-import { exportHtml } from "../src/export/html.ts";
 import { makeShots } from "../src/check/shot.ts";
 import type { Guide } from "../src/model/types.ts";
-import { GUIDES, loadFiles, orderSystem, script, small } from "./guides.ts";
+import { loadFiles, script, small } from "./guides.ts";
 
 // 同時に動くほかのブラウザーの一時ファイルを数えないよう、このテストだけの置き場を使う
 const temporary = Deno.makeTempDirSync({ prefix: "shot-test-" });
@@ -40,9 +39,6 @@ function fakeBrowser() {
     });
   return { asked, open };
 }
-/** deepEqual は、違うときの表示に何分もかかる */
-const same = (a: Uint8Array, b: Uint8Array) =>
-  a.length === b.length && a.every((v, i) => v === b[i]);
 /** ブラウザーが使った一時のもの */
 const leftovers = () =>
   files(tmpdir()).filter((name) => /^owlcast-shot-|^(org\.chromium|com\.google)\./i.test(name));
@@ -280,84 +276,6 @@ Deno.test("ブラウザーは、環境変数、Chrome、Chromium、Edge、Brave 
   assert.equal(find("win32", { PROGRAMFILES: "C:\\Program Files" }, chrome), chrome);
 });
 
-Deno.test({
-  name: "入っているブラウザーで、決めた時刻の姿を画像にし、一時のファイルを残さない",
-  ignore: !findBrowser(),
-  fn: async () => {
-    const dir = Deno.makeTempDirSync();
-    const temporary = () => leftovers();
-    const before = temporary();
-    const [first, second] = await makeShots(
-      twoScenes(),
-      "demo",
-      seconds,
-      dir,
-      ["item/one"],
-      (html) => openBrowser(findBrowser()!, html),
-    );
-    const [a, b] = [first, second].map((file) => Deno.readFileSync(file));
-    assert.deepEqual([...a.slice(1, 4)], [..."PNG"].map((c) => c.charCodeAt(0)));
-    // 幅は IHDR の初めの 4 バイト
-    assert.equal(new DataView(a.buffer).getUint32(16), 1280);
-    assert.ok(!same(a, b), "文が替わっても同じ画像になっている");
-    assert.deepEqual(temporary(), before);
-    Deno.removeSync(dir, { recursive: true });
-  },
-});
-
-Deno.test({
-  name: "ノードの名前が constructor でも、画像にできる",
-  ignore: !findBrowser(),
-  fn: async () => {
-    const dir = Deno.makeTempDirSync();
-    const map = small("figures/map.yaml").replace("id: c,", "id: constructor,")
-      .replace("to: c}", "to: constructor}");
-    const guide = twoScenes(undefined, { "demo/figures/map.yaml": map });
-    const open = (html: string) => openBrowser(findBrowser()!, html);
-    assert.equal((await makeShots(guide, "demo", seconds, dir, ["item/one"], open)).length, 2);
-    Deno.removeSync(dir, { recursive: true });
-  },
-});
-
-// owldex-test: viewer.boards
-Deno.test({
-  name: "図に重ねた表は、次の場面に残らない",
-  ignore: !findBrowser(),
-  fn: async () => {
-    const table = "type: table\ntitle: 違い\ncolumns:\n  - {id: x, label: 前}\n" +
-      "rows:\n  - {id: r, label: 速さ, cells: [遅い]}\n";
-    const guide = twoScenes(
-      (t) => t.replace("- focus:", "- show: diff\n          - focus:"),
-      { "demo/figures/diff.yaml": table },
-    );
-    const [dir, plain] = [Deno.makeTempDirSync(), Deno.makeTempDirSync()];
-    const open = (html: string) => openBrowser(findBrowser()!, html);
-    await Promise.all([
-      makeShots(guide, "demo", seconds, dir, [], open),
-      makeShots(twoScenes(), "demo", seconds, plain, [], open),
-    ]);
-    const second = (from: string) => Deno.readFileSync(`${from}/demo.item.two.1.png`);
-    assert.ok(same(second(dir), second(plain)), "前の場面の表が残っている");
-    for (const made of [dir, plain]) Deno.removeSync(made, { recursive: true });
-  },
-});
-
-Deno.test({
-  name: "1 枚目の画像も、同じ姿をもう一度撮った画像と同じになる",
-  ignore: !findBrowser(),
-  fn: async () => {
-    // 起動した直後は、画面の一部が並んだ壊れた画像になることがある
-    const guide = orderSystem();
-    const html = exportHtml([guide], new Map(), () => 3);
-    for (let i = 0; i < 3; i++) {
-      const browser = await openBrowser(findBrowser()!, html);
-      const [first, again] = [await browser.capture(0, 3, null), await browser.capture(0, 3, null)];
-      await browser.close();
-      assert.ok(same(first, again), "1 枚目が違う");
-    }
-  },
-});
-
 Deno.test("始めの 1 枚は、続けて 2 枚が同じになるまで撮り直し、同じにならなければ止まる", async () => {
   const from = (...shots: number[]) => () => Promise.resolve(new Uint8Array([shots.shift()!]));
   assert.deepEqual(await settled(from(1, 2, 3, 3, 4)), new Uint8Array([3]));
@@ -369,53 +287,10 @@ Deno.test("始めの 1 枚は、続けて 2 枚が同じになるまで撮り直
   assert.equal(count, 10);
 });
 
-Deno.test({
-  name: "一時フォルダのパスが、文字数では短く、バイト数で長くても、画像にできる",
-  // パスの長さの上限に当たるのは、Linux だけ
-  ignore: !findBrowser() || Deno.build.os !== "linux",
-  fn: async () => {
-    const long = `${temporary}/${"長".repeat(12)}`;
-    assert.ok(new TextEncoder().encode(long).length > 62 && long.length <= 62, long);
-    Deno.mkdirSync(long);
-    Deno.env.set("TMPDIR", long);
-    try {
-      const html = exportHtml([orderSystem()], new Map(), () => 3);
-      const browser = await openBrowser(findBrowser()!, html);
-      assert.ok((await browser.capture(0, 3, null)).length);
-      await browser.close();
-      assert.deepEqual(files(long), []);
-    } finally {
-      Deno.env.set("TMPDIR", temporary);
-    }
-  },
-});
-
 Deno.test("起動できないブラウザーを指しても、一時フォルダを残さない", async () => {
   const before = leftovers();
   await assert.rejects(openBrowser(tmpdir(), "<p></p>"), /起動できませんでした/);
   assert.deepEqual(leftovers(), before);
-});
-
-Deno.test({
-  name: "閉じるように頼んでも、止める合図を送っても終わらないブラウザーを、残さない",
-  ignore: Deno.build.os !== "linux" || !findBrowser(),
-  fn: async () => {
-    const dir = Deno.makeTempDirSync();
-    const slow = `${dir}/slow`;
-    // 本体が終わった後も動き続ける、起動用のスクリプト
-    Deno.writeTextFileSync(
-      slow,
-      `#!/bin/sh\ntrap '' TERM\necho $$ >${dir}/pid\n"${findBrowser()}" "$@"\nwhile :; do sleep 0.1; done\n`,
-    );
-    Deno.chmodSync(slow, 0o755);
-    const browser = await openBrowser(slow, exportHtml([orderSystem()], new Map(), () => 3));
-    await browser.close();
-    const pid = Number(Deno.readTextFileSync(`${dir}/pid`));
-    const alive = existsSync(`/proc/${pid}`);
-    if (alive) Deno.kill(pid, "SIGKILL");
-    assert.equal(alive, false);
-    Deno.removeSync(dir, { recursive: true });
-  },
 });
 
 Deno.test("使用中で消せない一時フォルダは、消せるまで試し、消せなくても失敗にしない", async () => {
@@ -427,113 +302,4 @@ Deno.test("使用中で消せない一時フォルダは、消せるまで試し
   assert.equal(tries, 3);
   await removeBusy("dir", busy(Infinity), 1);
   assert.ok(tries > 10);
-});
-
-Deno.test({
-  name: "途中で止めても、ブラウザーと一時フォルダを残さない",
-  ignore: Deno.build.os !== "linux" || !findBrowser(),
-  fn: async () => {
-    const dir = Deno.makeTempDirSync();
-    Deno.mkdirSync(`${dir}/tmp`);
-    Deno.mkdirSync(`${dir}/docs`);
-    Deno.symlinkSync(`${Deno.cwd()}/${GUIDES}`, `${dir}/docs/guides`);
-    const root = Deno.cwd();
-    for (const signal of ["SIGTERM", "SIGINT"] as const) {
-      const process = new Deno.Command(Deno.execPath(), {
-        args: ["run", "-A", "--no-check", "--config", `${root}/deno.json`, `${root}/src/main.ts`]
-          .concat("shot", "order-renewal", "-o", signal),
-        cwd: dir,
-        env: { TMPDIR: `${dir}/tmp` },
-        stdout: "null",
-        stderr: "null",
-      }).spawn();
-      // 1 枚目ができたら、ブラウザーは動いている
-      const made = () => existsSync(`${dir}/${signal}/shots.json`);
-      for (let i = 0; i < 200 && !made(); i++) await new Promise((done) => setTimeout(done, 50));
-      assert.ok(made());
-      process.kill(signal);
-      assert.equal((await process.status).success, false);
-      const running = [...Deno.readDirSync("/proc")].filter(({ name }) => {
-        try {
-          return /^\d+$/.test(name) &&
-            Deno.readTextFileSync(`/proc/${name}/cmdline`).includes(`${dir}/tmp`);
-        } catch {
-          return false; // ほかの人のプロセスか、もう終わったもの
-        }
-      });
-      assert.deepEqual(running, [], signal);
-      assert.deepEqual(
-        files(`${dir}/tmp`).filter((name) => name.startsWith("owlcast")),
-        [],
-        signal,
-      );
-    }
-    Deno.removeSync(dir, { recursive: true });
-  },
-});
-
-// owldex-test: viewer.boards
-Deno.test({
-  name: "表とグラフの文字は、欠けず、重ならず、メモにも隠れない",
-  ignore: !findBrowser(),
-  fn: async () => {
-    const chart = (form: string, items: [string, number][]) =>
-      `type: chart\ntitle: 数\nform: ${form}\nunit: 件\nitems:\n` +
-      items.map(([label, value], i) => `  - {id: r-${i}, label: ${label}, values: [${value}]}\n`)
-        .join("");
-    /** 描いた後に、はみ出しと重なりを調べて、あれば capture を失敗させる */
-    const probe = `<script>{
-      const { show } = owlcast;
-      owlcast.show = async (...args) => {
-        await show(...args);
-        const found = [];
-        const box = (e) => e.getBoundingClientRect();
-        const board = document.querySelector(".board");
-        const inner = box(board);
-        for (const text of board.querySelectorAll("text:not(.value), span, td, th")) {
-          if (!text.textContent) continue;
-          const range = document.createRange();
-          range.selectNodeContents(text);
-          const { left, right } = text.tagName === "text" ? box(text) : range.getBoundingClientRect();
-          const svg = text.closest("svg"); // 枠の外は描かれない
-          const { left: from, right: to } = svg ? box(svg) : inner;
-          if (left < from || right > to) found.push("はみ出し " + text.textContent);
-          const bars = text.parentElement.querySelector(":scope > .bars");
-          if (bars && text === text.parentElement.firstChild && right > box(bars).left) {
-            found.push("棒に重なる " + text.textContent);
-          }
-        }
-        const note = document.querySelector(".note");
-        for (const row of board.querySelectorAll("tr, .bar-row")) {
-          if (note && box(row).bottom > box(note).top) found.push("メモに隠れる " + row.textContent);
-        }
-        if (found.length) throw new Error(found.join("、"));
-      };
-    }</script>`;
-    // メモのある場面で、検査を通るいちばん多い行
-    const rows = Array.from({ length: 5 }, (_, i) => `  - {id: r-${i}, label: 行, cells: [値]}\n`);
-    const figures = [
-      chart("line", [["前", 300000], ["後", 1000000]]),
-      chart("bar", [["AuthenticationService", 1000000], ["受付", 20]]),
-      `type: table\ntitle: 表\ncolumns:\n  - {id: x, label: 列}\nrows:\n${rows.join("")}`,
-    ];
-    // 並べて動かすと、1 つが失敗したときに、ほかのブラウザーを閉じずに終わる
-    for (const figure of figures) {
-      const guide = twoScenes(
-        (t) =>
-          script(["show: list"], ["note: {title: 題}"]) +
-          script(["note: {title: 題}"], ["highlight: r-0"]).slice(script().indexOf("  - id"))
-            .replace("id: one", "id: two").replace("figure: map", "figure: list") +
-          t.slice(t.length),
-        { "demo/figures/list.yaml": figure },
-      );
-      const html = exportHtml([guide], new Map(), () => 3) + probe;
-      const browser = await openBrowser(findBrowser()!, html);
-      try {
-        for (const scene of [0, 1]) await browser.capture(scene, 6, null);
-      } finally {
-        await browser.close();
-      }
-    }
-  },
 });

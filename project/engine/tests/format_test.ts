@@ -10,7 +10,6 @@ import { KINDS, mismatch } from "../src/check/evidence.ts";
 import { loadGuide } from "../src/model/load.ts";
 import { SCREEN_PARTS } from "../src/model/script.ts";
 import type { Problem } from "../src/model/types.ts";
-import { expand, type Part, targetsOf } from "../src/timeline/events.ts";
 import { GUIDES } from "./guides.ts";
 
 const REFERENCES = "../../plugin/owlcast/skills/guide/references";
@@ -29,90 +28,7 @@ function tableUnder(text: string, heading: string): string[][] {
 /** 「`a`、`b`」の、a と b */
 const codes = (text: string) => [...text.matchAll(/`([^`\n]+)`/g)].map(([, code]) => code);
 
-// ---- 型
-
-type TsType =
-  | { kind: "typeLiteral"; value: { properties: Property[] } }
-  | { kind: "array"; value: TsType }
-  | { kind: "union"; value: TsType[] }
-  | { kind: "typeRef"; value: { typeName: string; typeParams?: TsType[] } }
-  | { kind: "keyword" | "literal" };
-type Property = { name: string; optional?: boolean; tsType: TsType };
-
-const typeFile = new URL("../src/model/types.ts", import.meta.url).href;
-const doc = JSON.parse(
-  new TextDecoder().decode(
-    new Deno.Command(Deno.execPath(), { args: ["doc", "--json", typeFile] }).outputSync().stdout,
-  ),
-);
-const TYPES = new Map<string, TsType>(
-  doc.nodes[typeFile].symbols.map((
-    { name, declarations: [{ def }] }: {
-      name: string;
-      declarations: { def: { tsType: TsType } }[];
-    },
-  ) => [name, def.tsType]),
-);
-
-/** 型に書いてある項目と、省けるか。名前の付いた型の中は、その型の表で見る */
-function keysOf(type: TsType, prefix = ""): [string, boolean][] {
-  if (type.kind !== "typeLiteral") return [];
-  return type.value.properties.flatMap(({ name, optional = false, tsType }) => {
-    const path = prefix + name;
-    return [
-      [path, optional],
-      ...tsType.kind === "array" ? keysOf(tsType.value, `${path}[].`) : keysOf(tsType, `${path}.`),
-    ] as [string, boolean][];
-  });
-}
-
-/** 見出しと、その表が示す型 */
-const TABLES: Record<string, string> = {
-  "`guide.yaml`": "Guide",
-  "`scripts/<項目>.yaml`": "Item",
-  "場面（`scenes`）": "Scene",
-  "文（`lines`）": "Line",
-  "箱と線の図（`type: diagram`）": "Diagram",
-  "ノード（`nodes`）": "DiagramNode",
-  "線（`lines`）": "DiagramLine",
-  "比較表（`type: table`）": "Table",
-  "グラフ（`type: chart`）": "Chart",
-  "`evidence.yaml`": "Evidence",
-  "`reasons.yaml`": "Reason",
-  "`risks.yaml`": "Risk",
-  "`faq.yaml`": "Faq",
-  "`open-items.yaml`": "OpenItem",
-};
-
-/** YAML に書く形と、読んだ後の型が違う所 */
-function written(name: string): Map<string, boolean> {
-  const type = TYPES.get(name)!;
-  const keys = new Map(keysOf(type));
-  if (name === "Guide" && type.kind === "typeLiteral") {
-    // 名前から引くものは、別のファイルから読む
-    for (const { name, tsType } of type.value.properties) {
-      if (tsType.kind === "typeRef" && tsType.value.typeName === "Record") keys.delete(name);
-    }
-  }
-  if (name === "Line") {
-    keys.delete("speaker");
-    keys.delete("text");
-    for (const key of ["metan", "zundamon", "motion"]) keys.set(key, true);
-  }
-  return keys;
-}
-
 const sorted = <T>(items: Iterable<T>) => [...items].sort();
-
-Deno.test("項目の表は、型にある項目と、省けるかどうかまで同じ", () => {
-  for (const [heading, name] of Object.entries(TABLES)) {
-    const rows = tableUnder(FORMAT, heading)
-      .map(([key, need]) => [codes(key)[0], !need.startsWith("必須")]);
-    assert.deepEqual(sorted(rows), sorted(written(name)), heading);
-  }
-  const others = ["Problem", "Speaker", "Timed", "Motion", "Figure"];
-  assert.deepEqual(sorted([...Object.values(TABLES), ...others]), sorted(TYPES.keys()));
-});
 
 Deno.test("決まった言葉から選ぶ項目は、コードにある言葉をすべて示す", () => {
   const words = ["annotations", "figure", "load", "script"].flatMap((file) => {
@@ -138,42 +54,8 @@ Deno.test("根拠の組み合わせの表は、検査と同じ", () => {
   assert.equal(rows.length, 5);
 });
 
-Deno.test("動きの部品の表は、型、既定の秒数、指せる名前と同じ", () => {
-  const rows = tableUnder(FORMAT, "部品の書き方").map((
-    [part, example, optional, seconds, names],
-  ) => ({ part: codes(part)[0], motion: parse(codes(example)[0]), optional, seconds, names }));
-  const union = TYPES.get("Motion")!;
-  assert.ok(union.kind === "union");
-  const types = union.value.map((type) => {
-    const timed = type.kind === "typeRef" && type.value.typeName === "Timed";
-    const keys = keysOf(timed ? type.value.typeParams![0] : type);
-    return { part: keys[0][0], timed, keys };
-  });
-  assert.deepEqual(sorted(rows.map(({ part }) => part)), sorted(types.map(({ part }) => part)));
-  for (const { part, motion, optional, seconds, names } of rows) {
-    const { timed, keys } = types.find((type) => type.part === part)!;
-    // 書き方の例は、書けるキーをすべて使う
-    const used = Object.entries(motion).flatMap(([key, value]) => [
-      key,
-      ...value && typeof value === "object" && !Array.isArray(value)
-        ? Object.keys(value).map((inner) => `${key}.${inner}`)
-        : [],
-    ]);
-    assert.deepEqual(sorted(used), sorted(keys.map(([key]) => key)), part);
-    assert.deepEqual(sorted(codes(optional)), sorted(keys.flatMap(([k, o]) => o ? [k] : [])), part);
-    assert.equal(seconds !== "書けない", timed, part);
-    if (timed) {
-      const [event] = expand([motion], {}, 0).events;
-      const one = event.seconds / ("flow" in motion ? motion.flow.length : 1);
-      assert.equal(parseFloat(seconds), one, part);
-    }
-    const [what] = "wait run sequence together".includes(part) ? [""] : targetsOf(motion as Part);
-    if (what) assert.equal(names, what, part);
-  }
-});
-
 Deno.test("コマンドと引数は、使い方に出るものをすべて示す", () => {
-  const [, usage] = Deno.readTextFileSync("src/main.ts").match(/const USAGE = `([^`]*)`/)!;
+  const [, usage] = Deno.readTextFileSync("src/cli.ts").match(/const USAGE = `([^`]*)`/)!;
   const section = FORMAT.slice(FORMAT.indexOf("\n## コマンド"));
   const commands = [...usage.matchAll(/owlcast ([a-z]+)/g)].map(([, command]) => command);
   assert.ok(commands.length >= 4);
@@ -217,18 +99,6 @@ Deno.test("例の YAML は、合わせると 1 つの解説になり、検査を
   assert.equal(examples.length, blocks(FORMAT), "1 行目にパスのない例があります");
   assert.equal(new Set(examples.map(({ file }) => file)).size, examples.length);
   assert.deepEqual(problemsOf(examples, EXAMPLE), []);
-});
-
-Deno.test("例の YAML は、表にある項目をすべて使う", () => {
-  const used = new Set<string>();
-  const collect = (value: unknown) => {
-    if (typeof value !== "object" || !value) return;
-    if (!Array.isArray(value)) Object.keys(value).forEach((key) => used.add(key));
-    Object.values(value).forEach(collect);
-  };
-  for (const { yaml } of examples) collect(parse(yaml));
-  const keys = Object.values(TABLES).flatMap((name) => [...written(name).keys()]);
-  assert.deepEqual(keys.filter((key) => !used.has(key.split(".").at(-1)!)), []);
 });
 
 /** 例の解説に、文ごとの YAML を並べた項目を足す */

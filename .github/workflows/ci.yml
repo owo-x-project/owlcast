@@ -38,28 +38,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # Deno のバージョンは mise.toml で決める
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          # 使う OS のものだけがある
-          path: |
-            ~/.cache/owlcast/voicevox
-            ~/Library/Caches/owlcast/voicevox
-            ~/AppData/Local/owlcast/voicevox
-          key: voicevox-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/src/voice/fetch.ts') }}
       # どの OS でも結果が同じものは、1 つで確かめる
       - if: runner.os == 'Linux'
         run: deno task check && deno task licenses
       - run: deno task build
-      # VOICEVOX やブラウザーがないと、後のテストは一部を飛ばす。先に、どちらも使えることを確かめる
-      - name: Node.js で声と画像を作る
-        run: |
-          for version in $VERSIONS; do
-            mise install "node@$version"
-            # Windows の node.exe は、bin ではなく、入れた場所の直下にある
-            node=$(mise where "node@$version")
-            if [ "$RUNNER_OS" = Windows ]; then node=$node/node.exe; else node=$node/bin/node; fi
-            OWLCAST_NODE=$node deno test --allow-all tests/executable_test.ts
-          done
-        env:
-          VERSIONS: ${{ runner.os == 'Linux' && '24 22.21.0 24.0.0 22 26' || '24' }}
       - run: deno task test

@@ -7,8 +7,6 @@ import { KOFFI, VERSIONS } from "./fetch.ts";
 export type Synthesizer = {
   /** 24 kHz、モノラルの音を返す */
   speak(text: string, speaker: Speaker): Int16Array;
-  /** speak が返す音の数。合成しないので、ずっと速い */
-  samples(text: string, speaker: Speaker): number;
   close(): void;
 };
 
@@ -87,23 +85,6 @@ const FILES = {
   win32: ["voicevox_core.dll", "voicevox_onnxruntime.dll"],
 };
 
-type Mora = { consonant_length: number | null; vowel_length: number; pitch: number };
-type Query = typeof QUERY & {
-  accent_phrases: { moras: Mora[]; pause_mora: Mora | null; is_interrogative: boolean }[];
-};
-/** VOICEVOX は、音ごとに 256 サンプルのコマの数へ丸めてから合成する。声のある疑問の句には 0.15 秒を足す */
-function samplesOf(query: Query): number {
-  const lengths = query.accent_phrases.flatMap(({ moras, pause_mora, is_interrogative }) => [
-    ...moras.flatMap((mora) => [mora.consonant_length ?? 0, mora.vowel_length]),
-    is_interrogative && moras.at(-1)!.pitch > 0 ? 0.15 : 0,
-    pause_mora?.vowel_length ?? 0,
-  ]);
-  return 256 *
-    [query.prePhonemeLength, ...lengths, query.postPhonemeLength]
-      .map((length) => Math.round(Math.round(length * 24000 / 256) / query.speedScale))
-      .reduce((sum, frames) => sum + frames);
-}
-
 /**
  * dir は fetchVoicevox が返した場所。
  */
@@ -177,7 +158,6 @@ export function openSynthesizer(dir: string): Synthesizer {
       c.freeBytes(wav);
       return pcm;
     },
-    samples: (text, speaker) => samplesOf(queryOf(text, speaker)),
     close() {
       c.deleteSynthesizer(synthesizer);
       c.deleteDictionary(dictionary);

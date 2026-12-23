@@ -156,10 +156,6 @@ export function cacheDir(env: Record<string, string | undefined> = process.env):
 const missing = (packages: Package[], cache: string) =>
   packages.filter(({ name }) => !existsSync(`${cache}/voicevox/${name}`));
 
-export function voicevoxReady(): boolean {
-  return missing(voicevoxPackages(), cacheDir()).length === 0;
-}
-
 /** 足りない配布物だけを取得し、置いた場所を返す。同意は、要るものが足りないときだけ確かめる */
 export async function fetchVoicevox(
   accepted: boolean,

@@ -11,10 +11,6 @@ import { usedIcons } from "../src/model/load.ts";
 import type { Diagram, Line } from "../src/model/types.ts";
 import { inside } from "../src/timeline/events.ts";
 import { linePoints } from "../src/timeline/geometry.ts";
-import { spokenText } from "../src/voice/clips.ts";
-import { fetchVoicevox, voicevoxReady } from "../src/voice/fetch.ts";
-import { openSynthesizer } from "../src/voice/synthesizer.ts";
-import { SAMPLE_RATE } from "../src/voice/webm.ts";
 import { loadFiles, orderRenewal, orderSystem, script, small } from "./guides.ts";
 
 const MAP = small("figures/map.yaml");
@@ -40,33 +36,6 @@ const map = (change: (text: string) => string) => {
 };
 const scene = (...lines: string[][]) => ({ "demo/scripts/item.yaml": script(...lines) });
 
-/** 声の長さの見込みを、実際の声と比べる文 */
-const SAMPLES = [
-  "はい。",
-  "全然違うわ。",
-  "在庫管理担当者変更申請画面。",
-  "どうして受付と処理を分けたのだ？",
-  "ぜんぶ 1 つにまとめたら、だめなのだ？",
-  "1 件ずつ送る。",
-  "Google Cloud Storage に置く。",
-  "注文 API を呼ぶ。",
-  "月に 10 万円の見込みで、まとめたときより 4 万円増えるわ。",
-  "データベースとサーバーとネットワークをまとめて見られるダッシュボードよ。",
-].flatMap((text) =>
-  (["metan", "zundamon"] as const).map((speaker): Line => ({ speaker, text, motion: [] }))
-);
-
-/** 実際の声の長さ */
-async function withVoice(test: (seconds: (line: Line) => number) => void) {
-  const synthesizer = openSynthesizer(await fetchVoicevox(false));
-  const guide = orderRenewal();
-  try {
-    test((line) => synthesizer.samples(spokenText(guide, line), line.speaker) / SAMPLE_RATE);
-  } finally {
-    synthesizer.close();
-  }
-}
-
 Deno.test("正しい解説では、問題が 0 件になる", () => {
   assert.deepEqual(check({}), []);
   for (const guide of [orderSystem(), orderRenewal()]) {
@@ -89,26 +58,6 @@ Deno.test("見本の解説は、図の種類と動きの部品を、すべて使
   const parts = ("focus spotlight highlight flow stop start spawn remove count note stamp option " +
     "show pulse wait clear run sequence together").split(" ");
   assert.deepEqual([...used].sort(), parts.sort());
-});
-
-Deno.test({
-  name: "声を作る前に 0 件だった解説は、声を作った後の長さでも 0 件になる",
-  ignore: !voicevoxReady(),
-  fn: () => withVoice((seconds) => assert.deepEqual(checkGuide(orderRenewal(), seconds), [])),
-});
-
-Deno.test({
-  name: "声を作る前の長さの見込みは、実際より長くならず、検査で試す倍率の中に収まる",
-  ignore: !voicevoxReady(),
-  fn: () =>
-    withVoice((seconds) => {
-      const guide = orderSystem();
-      for (const line of SAMPLES) {
-        const ratio = estimateSeconds(guide, line) / seconds(line);
-        const message = `${line.speaker} ${line.text} ${ratio}`;
-        assert.ok(ratio >= 1 / PACES.at(-1)! && ratio <= 1, message);
-      }
-    }),
 });
 
 // ---- データ

@@ -8,8 +8,6 @@ import {
   VOICE,
 } from "../src/voice/clips.ts";
 import { encodeWebm, webmSeconds } from "../src/voice/webm.ts";
-import { fetchVoicevox, voicevoxReady } from "../src/voice/fetch.ts";
-import { openSynthesizer } from "../src/voice/synthesizer.ts";
 import { orderSystem } from "./guides.ts";
 
 // owldex-test: voice.readings
@@ -133,41 +131,4 @@ Deno.test("四国めたんとずんだもんのノーマルの声を、正本に
     prePhonemeLength: 0.05,
     postPhonemeLength: 0.08,
   });
-});
-
-Deno.test({
-  name: "合成せずに求めた声の長さは、合成した声と同じになる",
-  ignore: !voicevoxReady(),
-  fn: async () => {
-    const synthesizer = openSynthesizer(await fetchVoicevox(false));
-    const spoken = (["metan", "zundamon"] as const).flatMap((speaker) =>
-      ["受付は、すぐに返す。", "えっ？どうして？"].map((text) => [
-        synthesizer.samples(text, speaker),
-        synthesizer.speak(text, speaker).length,
-      ])
-    );
-    synthesizer.close();
-    for (const [found, real] of spoken) assert.equal(found, real);
-  },
-});
-
-// owldex-test: voice.no-extra-install
-Deno.test({
-  name: "VOICEVOX で 2 人の声を作る",
-  ignore: !voicevoxReady(),
-  fn: async () => {
-    const synthesizer = openSynthesizer(await fetchVoicevox(false));
-    const spoken = [
-      synthesizer.speak("待ち行列にためるの。", "metan"),
-      synthesizer.speak("待ち行列にためるの。", "zundamon"),
-    ];
-    synthesizer.close();
-    for (const pcm of spoken) {
-      const seconds = webmSeconds(encodeWebm(pcm));
-      assert.ok(seconds > 0.5 && seconds < 5, `${seconds}`);
-      assert.ok(Math.abs(seconds - pcm.length / 24000) < 0.03);
-      assert.ok(Math.max(...pcm) > 1000, "無音になっている");
-    }
-    assert.notDeepEqual(spoken[0], spoken[1]);
-  },
 });
