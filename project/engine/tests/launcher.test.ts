@@ -8,7 +8,7 @@ import { createHash } from "node:crypto";
 import { once } from "node:events";
 import {
   chmodSync,
-  cpSync,
+  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -66,7 +66,7 @@ beforeAll(() => {
   made = mkdtempSync(join(tmpdir(), "owlcast-test-"));
   const bin = join(made, NAME, windows ? "" : "bin");
   mkdirSync(bin, { recursive: true });
-  if (windows) cpSync(process.execPath, join(bin, NODE));
+  if (windows) copyFileSync(process.execPath, join(bin, NODE));
   else fake(bin, NODE, nodeSh(VERSION.slice(1)), "");
   for (const extra of ["LICENSE", "README.md"]) writeFileSync(join(made, NAME, extra), extra);
   const tar = windows ? join(process.env.SystemRoot!, "System32/tar.exe") : "tar";
@@ -118,7 +118,7 @@ async function withLauncher(
   const [bin, home, fakes] = ["プラグイン の場所", "ホーム の場所", "fakes"].map((name) =>
     join(dir, name),
   );
-  cpSync(BIN, bin, { recursive: true });
+  copyBin(bin);
   for (const made of [home, fakes]) mkdirSync(made);
   writeFileSync(join(bin, "owlcast.mjs"), ENGINE);
   fake(fakes, "node", "exit 1", "@exit /b 1");
@@ -151,6 +151,11 @@ function fake(dir: string, name: string, sh: string, cmd: string) {
   writeFileSync(join(dir, name), `#!/bin/sh\n${sh}\n`);
   if (windows) writeFileSync(join(dir, `${name}.cmd`), `${cmd}\r\n`);
   else chmodSync(join(dir, name), 0o755);
+}
+/** Windows の Node 22 の cpSync は、日本語のパスにフォルダを写せない */
+function copyBin(dir: string) {
+  mkdirSync(dir, { recursive: true });
+  for (const file of readdirSync(BIN)) copyFileSync(join(BIN, file), join(dir, file));
 }
 /** キャッシュに残ったファイル。フォルダは数えない */
 const left = (cache: string) =>
@@ -393,7 +398,7 @@ async function runInRepository({ newer, built = true }: { newer?: string; built?
   const dir = mkdtempSync(join(tmpdir(), "owlcast-test-"));
   const bin = join(dir, "plugin/owlcast/bin");
   const engine = join(dir, "project/engine");
-  cpSync(BIN, bin, { recursive: true });
+  copyBin(bin);
   const old = new Date(Date.now() - 60_000);
   const sources = ["src/check/check.ts", "scripts/assets.ts", "scripts/build.ts"];
   for (const file of [...sources, "package.json", "package-lock.json"]) {
