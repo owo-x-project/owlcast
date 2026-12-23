@@ -2,7 +2,7 @@
 :description: Linux の 1 台で 5 つの環境の実行ファイルを作ったときの大きさと署名、中に入る部品のライセンスの集め方
 :toc: left
 :wiki-type: reference
-:wiki-verified: 2026-12-23 ai
+:wiki-verified: 2026-12-24 ai
 :wiki-stale-after: 2027-06-30
 
 `deno compile --target` で、ほかの OS と CPU の実行ファイルを作れる{empty}footnote:[https://docs.deno.com/runtime/reference/cli/compile/[deno compile]]。
@@ -47,7 +47,10 @@
 ** `node:ffi` は 26.1.0 で入った実験的な機能で、変わることがある{empty}footnote:[https://nodejs.org/docs/v26.15.1/api/ffi.html[Node.js の FFI の文書]]。22 の LTS にはない
 ** 構造体の値渡しは書けない。VOICEVOX CORE に渡すものはどれも 8 バイト以下なので、同じ大きさの整数で渡せた
 ** 本体は、Linux x64 の tar.xz で 35 MB、tar.gz で 64 MB、Windows x64 の zip で 41 MB。展開すると、Linux x64 の `node` だけで約 154 MB
-* Node 22.22.3（LTS）でも、`node:ffi` の代わりに `koffi` 3.5.1（MIT）を使うと、同じく声と HTML まで作れ、HTML は一致した。Linux x64 のほかでは試していない
+* Node 22.22.3（LTS）でも、`node:ffi` の代わりに `koffi` 3.5.1（MIT）を使うと、同じく声と HTML まで作れ、HTML は一致した
+** Deno の API を使わずに書いたものは、GitHub Actions の Linux x64、Intel の macOS、Windows x64 の Node 24.24.0 と、Linux x64 の 22.21.0、24.0.0、22 と 26 の最新で、koffi の取得、検査、声、HTML、画像まで作れた。arm64 の Linux と macOS では、koffi から声が出ることだけを確かめた
+** JS の先頭に `const __dirname = import.meta.dirname;` を足し、`@evan/opus` の 2 つの wasm を隣に置くと、base64 で埋め込まなくても動く。JS は約 0.75 MB、wasm は合わせて約 0.73 MB
+** 33 文の解説の検査は、実行ファイルの 116 ミリ秒に対して、Node 22.21.0 で 132 ミリ秒、24.24.0 と 26.15.1 で 127 ミリ秒（交互に 20 回ずつの中央値）
 ** `koffi` のビルド済みの部品は、OS ごとの npm のパッケージ（`@koromix/koffi-linux-x64` など）に分かれていて、展開しても 1.5〜4 MB。Linux、macOS は x64 と arm64、Windows は x64 がある
 ** 22 には `Uint8Array.fromBase64`、`Uint8Array.fromHex`、`RegExp.escape` がないので、`Buffer` などで補う
 * 2026 年 7 月にいちばん多くダウンロードされた Node は 24 で、次が 22{empty}footnote:[https://nodesource.com/blog/nodejs-downloads-2026-node-24-adoption[NodeSource の集計]]。`node:ffi` のある 26 は、まだ少ない

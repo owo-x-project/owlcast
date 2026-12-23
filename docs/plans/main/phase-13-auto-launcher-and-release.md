@@ -44,6 +44,11 @@ a729e07b7a04780eaf657544ab0a6d6c25a64a06f835cbc4caf50d9fe4126e14  node-v24.24.0-
 4. 使う人が `NO_PROXY=*` や、小文字の `no_proxy` を設定している（作業 2）
 5. リリースしている間に `develop` が進むと、まだ出していないものが `main` に入る（作業 4）
 
+### 分かっていること
+
+- `mise x node@<版> -- deno test …` では、PATH の並びによって、指定と違う `node` が動くことがある。`OWLCAST_NODE` には `$(mise where node@<版>)/bin/node` を渡す。`executable_test.ts` は、動かした版を始めに出す
+- `figure_test.ts` の「ホイールの拡大は、少しずつ進み、次の寄りが始まるとやめる」は、ファイル全体を流すと、ときどき失敗する（図が、台本の映し方に戻らない）。エンジンを Node.js に替える前から同じ
+
 ## 作業
 
 ### 作業 1：使える Node.js を選び、なければ取得する
@@ -150,6 +155,8 @@ export function withVersion(plugin: string, version: string): string;
 - [ ] `README.md`：「対応する環境」「入れ方」の取得するものの表、「開発する」「ライセンス」を直す。Node.js があればそれを使い、なければ公式のものを取得すること（Linux と macOS は約 50〜64 MB、Windows は約 41 MB。大きさは配布元で確かめる）、koffi を取得することを書く
 - [ ] `docs/wiki/release.adoc`：`develop` から動かす手順、`node.txt` を新しくする手順、`deliver` だけが失敗したときの直し方に書き替える
 - [ ] `docs/wiki/deno-compile.adoc`：実行ファイルを作らなくなったので、今も使う知識（1 つの JavaScript、Node.js、koffi）だけを残し、題と置き場を中身に合わせる。取捨選択の記録の根拠になっている計測は消さない
+- [ ] `figure_test.ts` のときどき失敗するテストの原因を調べて直す。ページの不具合なら、テストではなくページを直す
+- [ ] `browser.ts` の `spawn` がその場で例外を投げたとき（Windows で `OWLCAST_BROWSER` に `.cmd` を書いたときなど）も、「ブラウザーを起動できませんでした」と伝える
 - [ ] このフェーズの差分全体のレビューを、サブエージェントに 1 回だけ頼み、指摘を確かめて直す
 - [ ] owldex の検査を通し、このファイルを消して、コミットしてプッシュする
 
@@ -158,6 +165,7 @@ export function withVersion(plugin: string, version: string): string;
 - `plugin/owlcast/bin/`、`.github/workflows/release.yml`、`.gitignore`
 - `project/engine/scripts/` の `release.ts` と `licenses.ts`、`project/engine/tests/` の `launcher_test.ts`、`release_test.ts`、`licenses_test.ts`
 - `README.md`、`.claude/CLAUDE.md`、`docs/wiki/`
+- `project/engine/src/check/browser.ts`、`project/engine/tests/figure_test.ts` と、その原因になっているページのコード
 
 ## 完了条件
 
