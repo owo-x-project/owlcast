@@ -1,5 +1,5 @@
 = owlcast をリリースする
-:description: エンジンを 1 回ビルドしてタグで公開し、使う人のプラグインに届ける手順と、途中で止まったときの直し方、取得する Node.js の更新
+:description: エンジンを 1 回ビルドしてタグで公開し、使う人のプラグインに届ける手順と、届いたことの確かめ方、途中で止まったときの直し方、取得する Node.js の更新
 :toc: left
 :wiki-type: task
 
@@ -20,6 +20,21 @@
 gh workflow run release.yml --ref develop -f version=1.2.3
 ----
 . 終わったら、`main` の `marketplace.json` の `ref` が新しいタグになり、`main` が `develop` に取り込まれたことを確かめる
+
+== 使う人に届いたことを確かめる
+
+ふだんの設定と取得済みのものに触れないよう、設定（`CLAUDE_CONFIG_DIR`）とキャッシュ（`XDG_CACHE_HOME`）を一時のフォルダに向ける。リポジトリの外で動かす。中では手元のビルドが動く。
+
+[source,sh]
+----
+export CLAUDE_CONFIG_DIR=<一時のフォルダ>/config XDG_CACHE_HOME=<一時のフォルダ>/cache
+claude plugin marketplace add owo-x-project/owlcast && claude plugin install owlcast@owlcast
+claude plugin list   # 新しいバージョンになっている
+----
+
+* 更新を確かめるには、リリースの前に上のとおり入れておき、後で `claude plugin marketplace update owlcast` と `claude plugin update owlcast@owlcast` を動かす。キャッシュは、前のバージョンに取得させる。ふだんのキャッシュを写すと、前のバージョンにはなかった部品も入り、足りないものを取得する所を確かめられない
+* 一時の設定にはログインがない。解説を作らせるときは `CLAUDE_CONFIG_DIR` を外し、`XDG_CACHE_HOME` は残して、入れたものを `--plugin-dir <一時のフォルダ>/config/plugins/cache/owlcast/owlcast/<バージョン>` で読む。`--setting-sources project` を付けると、ふだん入れているプラグインは読まれない
+* 取得の同意の聞き方を確かめるには、キャッシュを空にし、`node` のない `PATH` で動かす
 
 == 途中で止まったとき
 
