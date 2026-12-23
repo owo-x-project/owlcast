@@ -1,6 +1,8 @@
 // owldex-impl: voice.no-extra-install
+import { createRequire } from "node:module";
+import process from "node:process";
 import type { Speaker } from "../model/types.ts";
-import { VERSIONS } from "./fetch.ts";
+import { KOFFI, VERSIONS } from "./fetch.ts";
 
 export type Synthesizer = {
   /** 24 kHz、モノラルの音を返す */
@@ -19,41 +21,70 @@ export const QUERY = {
   postPhonemeLength: 0.08,
 };
 
-const SYMBOLS = {
-  voicevox_onnxruntime_load_once: {
-    parameters: [{ struct: ["pointer"] }, "buffer"],
-    result: "i32",
-  },
-  voicevox_open_jtalk_rc_new: { parameters: ["buffer", "buffer"], result: "i32" },
-  voicevox_open_jtalk_rc_delete: { parameters: ["pointer"], result: "void" },
-  voicevox_synthesizer_new: {
-    parameters: ["pointer", "pointer", { struct: ["i32", "u16"] }, "buffer"],
-    result: "i32",
-  },
-  voicevox_synthesizer_delete: { parameters: ["pointer"], result: "void" },
-  voicevox_voice_model_file_open: { parameters: ["buffer", "buffer"], result: "i32" },
-  voicevox_voice_model_file_delete: { parameters: ["pointer"], result: "void" },
-  voicevox_synthesizer_load_voice_model: {
-    parameters: ["pointer", "pointer", { struct: ["i32"] }],
-    result: "i32",
-  },
-  voicevox_synthesizer_create_audio_query: {
-    parameters: ["pointer", "buffer", "u32", "buffer"],
-    result: "i32",
-  },
-  voicevox_synthesizer_synthesis: {
-    parameters: ["pointer", "buffer", "u32", { struct: ["bool"] }, "buffer", "buffer"],
-    result: "i32",
-  },
-  voicevox_string_free: { parameters: ["pointer"], result: "void" },
-  voicevox_bytes_free: { parameters: ["pointer"], result: "void" },
-  voicevox_error_result_to_message: { parameters: ["i32"], result: "pointer" },
-} as const;
+/** koffi（C の動的ライブラリを呼び出す部品）のうち、使うもの */
+type Koffi = {
+  load(file: string): {
+    // deno-lint-ignore no-explicit-any -- 引数と結果の形は、C の関数ごとに違う
+    func(name: string, result: string, parameters: unknown[]): (...args: unknown[]) => any;
+  };
+  struct(fields: Record<string, string>): unknown;
+  pointer(type: string): unknown;
+  out(type: unknown): unknown;
+  array(type: string, length: number, hint: "Typed"): unknown;
+  decode(pointer: unknown, type: "char", length: -1): string;
+  decode(pointer: unknown, offset: number, type: unknown): Int16Array;
+};
+/** C の側が書き込む場所。1 つ目の要素に入って返る */
+type Slot<T = unknown> = [T];
+
+/** VOICEVOX CORE の関数。引数の形は、配布物の include/voicevox_core.h に合わせる */
+function bind(koffi: Koffi, file: string) {
+  const library = koffi.load(file);
+  const code = (name: string, ...parameters: unknown[]) =>
+    library.func(name, "int32_t", parameters) as (...args: unknown[]) => number;
+  const free = (name: string) => library.func(name, "void", ["void *"]);
+  const slot = koffi.out(koffi.pointer("void *"));
+  const size = koffi.out(koffi.pointer("uintptr_t"));
+  return {
+    loadRuntime: code("voicevox_onnxruntime_load_once", koffi.struct({ filename: "str" }), slot),
+    newDictionary: code("voicevox_open_jtalk_rc_new", "str", slot),
+    deleteDictionary: free("voicevox_open_jtalk_rc_delete"),
+    newSynthesizer: code(
+      "voicevox_synthesizer_new",
+      "void *",
+      "void *",
+      koffi.struct({ acceleration_mode: "int32_t", cpu_num_threads: "uint16_t" }),
+      slot,
+    ),
+    deleteSynthesizer: free("voicevox_synthesizer_delete"),
+    openModel: code("voicevox_voice_model_file_open", "str", slot),
+    deleteModel: free("voicevox_voice_model_file_delete"),
+    loadModel: code(
+      "voicevox_synthesizer_load_voice_model",
+      "void *",
+      "void *",
+      koffi.struct({ on_existing: "int32_t" }),
+    ),
+    createQuery: code("voicevox_synthesizer_create_audio_query", "void *", "str", "uint32_t", slot),
+    synthesize: code(
+      "voicevox_synthesizer_synthesis",
+      "void *",
+      "str",
+      "uint32_t",
+      koffi.struct({ enable_interrogative_upspeak: "bool" }),
+      size,
+      slot,
+    ),
+    freeString: free("voicevox_string_free"),
+    freeBytes: free("voicevox_bytes_free"),
+    messageOf: library.func("voicevox_error_result_to_message", "str", ["int32_t"]),
+  };
+}
 
 const FILES = {
   linux: ["libvoicevox_core.so", `libvoicevox_onnxruntime.so.${VERSIONS.onnxruntime}`],
   darwin: ["libvoicevox_core.dylib", `libvoicevox_onnxruntime.${VERSIONS.onnxruntime}.dylib`],
-  windows: ["voicevox_core.dll", "voicevox_onnxruntime.dll"],
+  win32: ["voicevox_core.dll", "voicevox_onnxruntime.dll"],
 };
 
 type Mora = { consonant_length: number | null; vowel_length: number; pitch: number };
@@ -73,106 +104,84 @@ function samplesOf(query: Query): number {
       .reduce((sum, frames) => sum + frames);
 }
 
-const cString = (text: string) => new TextEncoder().encode(`${text}\0`);
-
 /**
  * dir は fetchVoicevox が返した場所。
  */
 export function openSynthesizer(dir: string): Synthesizer {
-  const [core, onnxruntime] = FILES[Deno.build.os as keyof typeof FILES];
-  const library = Deno.dlopen(`${dir}/core-${VERSIONS.core}/lib/${core}`, SYMBOLS);
-  const c = library.symbols;
+  const koffi: Koffi = createRequire(import.meta.url)(
+    `${dir}/koffi-${KOFFI}/${process.platform}_${process.arch}/koffi.node`,
+  );
+  const [core, onnxruntime] = FILES[process.platform as keyof typeof FILES];
+  const c = bind(koffi, `${dir}/core-${VERSIONS.core}/lib/${core}`);
 
   function check(code: number, doing: string) {
     if (code === 0) return;
-    const message = c.voicevox_error_result_to_message(code);
-    throw new Error(
-      `VOICEVOX で${doing}できませんでした：${
-        message ? Deno.UnsafePointerView.getCString(message) : code
-      }`,
-    );
+    throw new Error(`VOICEVOX で${doing}できませんでした：${c.messageOf(code) ?? code}`);
   }
   /** C の側が書き込むポインター 1 つ分の場所を渡し、書き込まれたものを返す */
-  function out(doing: string, call: (slot: BigUint64Array<ArrayBuffer>) => number) {
-    const slot = new BigUint64Array(1);
+  function out(doing: string, call: (slot: Slot) => number) {
+    const slot: Slot = [null];
     check(call(slot), doing);
-    return Deno.UnsafePointer.create(slot[0]);
+    return slot[0];
   }
 
-  const runtime = out("ONNX Runtime を用意", (slot) => {
-    const path = cString(`${dir}/onnxruntime-${VERSIONS.onnxruntime}/lib/${onnxruntime}`);
-    const options = BigUint64Array.of(Deno.UnsafePointer.value(Deno.UnsafePointer.of(path)));
-    return c.voicevox_onnxruntime_load_once(options, slot);
-  });
+  const runtime = out("ONNX Runtime を用意", (slot) =>
+    c.loadRuntime(
+      { filename: `${dir}/onnxruntime-${VERSIONS.onnxruntime}/lib/${onnxruntime}` },
+      slot,
+    ));
   const dictionary = out(
     "辞書を用意",
-    (slot) =>
-      c.voicevox_open_jtalk_rc_new(cString(`${dir}/dictionary-${VERSIONS.dictionary}`), slot),
+    (slot) => c.newDictionary(`${dir}/dictionary-${VERSIONS.dictionary}`, slot),
   );
   // 1 は CPU を使う。0 はスレッドの数を任せる。数を変えると、波形がわずかに変わる
+  const options = { acceleration_mode: 1, cpu_num_threads: 0 };
   const synthesizer = out(
     "音声合成を用意",
-    (slot) =>
-      c.voicevox_synthesizer_new(
-        runtime,
-        dictionary,
-        new Uint8Array(Int32Array.of(1, 0).buffer),
-        slot,
-      ),
+    (slot) => c.newSynthesizer(runtime, dictionary, options, slot),
   );
   const model = out(
     "音声モデルを用意",
-    (slot) =>
-      c.voicevox_voice_model_file_open(cString(`${dir}/model-${VERSIONS.model}/0.vvm`), slot),
+    (slot) => c.openModel(`${dir}/model-${VERSIONS.model}/0.vvm`, slot),
   );
-  check(
-    c.voicevox_synthesizer_load_voice_model(synthesizer, model, Int32Array.of(0)),
-    "音声モデルを用意",
-  );
-  c.voicevox_voice_model_file_delete(model);
+  check(c.loadModel(synthesizer, model, { on_existing: 0 }), "音声モデルを用意");
+  c.deleteModel(model);
 
   /** 合成の設計図。それぞれの音の長さと高さが入っている */
   function queryOf(text: string, speaker: Speaker) {
     const json = out(
       `「${text}」の読み上げを用意`,
-      (slot) =>
-        c.voicevox_synthesizer_create_audio_query(
-          synthesizer,
-          cString(text),
-          STYLES[speaker],
-          slot,
-        ),
-    )!;
-    const query = JSON.parse(Deno.UnsafePointerView.getCString(json));
-    c.voicevox_string_free(json);
+      (slot) => c.createQuery(synthesizer, text, STYLES[speaker], slot),
+    );
+    const query = JSON.parse(koffi.decode(json, "char", -1));
+    c.freeString(json);
     return { ...query, ...QUERY };
   }
 
   return {
     speak(text, speaker) {
-      const query = queryOf(text, speaker);
-      const size = new BigUint64Array(1);
+      const query = JSON.stringify(queryOf(text, speaker));
+      const size: Slot<number | bigint> = [0];
       const wav = out(`「${text}」を合成`, (slot) =>
-        c.voicevox_synthesizer_synthesis(
+        c.synthesize(
           synthesizer,
-          cString(JSON.stringify(query)),
+          query,
           STYLES[speaker],
-          Uint8Array.of(1), // 疑問文の終わりを上げる
+          { enable_interrogative_upspeak: true },
           size,
           slot,
-        ))!;
+        ));
       // 先頭の 44 バイトは WAV の見出し
-      const pcm = new Int16Array(
-        Deno.UnsafePointerView.getArrayBuffer(wav, Number(size[0]) - 44, 44).slice(0),
-      );
-      c.voicevox_bytes_free(wav);
+      const samples = (Number(size[0]) - 44) / 2;
+      const pcm = koffi.decode(wav, 44, koffi.array("int16_t", samples, "Typed"));
+      c.freeBytes(wav);
       return pcm;
     },
     samples: (text, speaker) => samplesOf(queryOf(text, speaker)),
     close() {
-      c.voicevox_synthesizer_delete(synthesizer);
-      c.voicevox_open_jtalk_rc_delete(dictionary);
-      library.close();
+      c.deleteSynthesizer(synthesizer);
+      c.deleteDictionary(dictionary);
+      // ライブラリは閉じない。この直後に、プロセスごと終わる
     },
   };
 }

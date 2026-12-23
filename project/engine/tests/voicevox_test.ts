@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { fetchVoicevox, type Package } from "../src/voice/fetch.ts";
+import { fetchVoicevox, KOFFI, type Package, voicevoxPackages } from "../src/voice/fetch.ts";
 
 const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 
@@ -38,6 +38,51 @@ Deno.test("同意がなければ取得せず、規約の場所と大きさを伝
     await assert.rejects(fetchVoicevox(false, [pack], cache), /規約[^]*https:[^]*MB/);
     assert.equal(count(), 0);
   });
+});
+
+// owldex-test: distribution.voicevox-consent
+Deno.test("VOICEVOX があって koffi だけがなければ、同意なしで取得する", async () => {
+  await withServer(() => new Response(BODY), async (pack, cache, count) => {
+    await fetchVoicevox(true, [pack], cache);
+    const koffi = { ...pack, name: "koffi-1", free: true as const };
+    const dir = await fetchVoicevox(false, [pack, koffi], cache);
+    assert.deepEqual(await Deno.readFile(`${dir}/koffi-1/0.vvm`), BODY);
+    assert.equal(count(), 2);
+  });
+});
+
+// owldex-test: distribution.voicevox-consent
+Deno.test("同意の要るものも足りなければ、koffi も取得せずに、同意を求めて止まる", async () => {
+  await withServer(() => new Response(BODY), async (pack, cache, count) => {
+    const koffi = { ...pack, name: "koffi-1", free: true as const };
+    await assert.rejects(fetchVoicevox(false, [koffi, pack], cache), /規約/);
+    assert.equal(count(), 0);
+    assert.ok(!existsSync(`${cache}/voicevox`));
+  });
+});
+
+// owldex-test: distribution.platforms
+Deno.test("glibc 2.34 より古い環境と、musl や、対応しない OS と CPU では、対応する環境を示して止まる", () => {
+  const linux = { platform: "linux", arch: "x64" };
+  const others = [{ platform: "freebsd", arch: "x64" }, { platform: "win32", arch: "arm64" }];
+  for (const on of [{ ...linux, glibc: "2.31" }, linux, ...others]) {
+    assert.throws(() => voicevoxPackages(on), /対応していない[^]*glibc 2\.34[^]*macOS[^]*Windows/);
+  }
+  for (const glibc of ["2.34", "2.100"]) voicevoxPackages({ ...linux, glibc });
+});
+
+// owldex-test: distribution.platforms
+Deno.test("5 つの環境のどれでも、koffi を含む 6 つを返す。同意の要らないものは koffi だけ", () => {
+  for (const key of ["linux-x64", "linux-arm64", "darwin-x64", "darwin-arm64", "win32-x64"]) {
+    const [platform, arch] = key.split("-");
+    const packages = voicevoxPackages({ platform, arch, glibc: "2.34" });
+    assert.equal(packages.length, 6);
+    for (const { sha256 } of packages) assert.match(sha256, /^[0-9a-f]{64}$/);
+    assert.deepEqual(packages.filter(({ free }) => free).map(({ name, url }) => [name, url]), [[
+      `koffi-${KOFFI}`,
+      `https://registry.npmjs.org/@koromix/koffi-${key}/-/koffi-${key}-${KOFFI}.tgz`,
+    ]]);
+  }
 });
 
 // owldex-test: distribution.verified-download

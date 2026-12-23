@@ -74,6 +74,14 @@ Deno.test("クリップの名前は、文、話す人、声の設定、バージ
   assert.match(keys[0], /^[0-9a-f]{64}$/);
 });
 
+// owldex-test: voice.incremental
+Deno.test("声の設定が同じなら、前のバージョンで作ったクリップを使い続ける", () => {
+  assert.equal(
+    clipKey("注文を受け付けます", "metan"),
+    "1b1dc11ebc92b122d16f64ffb3c1d3f4a9d05f4c62165bdc47001b4258caecb7",
+  );
+});
+
 /** 1 秒の 440 Hz の音 */
 const tone = Int16Array.from(
   { length: 24000 },

@@ -2,7 +2,9 @@
 // owldex-impl: distribution.verified-download
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
+import { mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
+import process from "node:process";
 import { untar, unzip } from "./archive.ts";
 
 export type Package = {
@@ -10,7 +12,11 @@ export type Package = {
   name: string;
   url: string;
   sha256: string;
+  /** 規約への同意なしで取得してよいもの */
+  free?: true;
 };
+
+export type Host = { platform: string; arch: string; glibc?: string };
 
 export const VERSIONS = {
   core: "0.17.1",
@@ -19,37 +25,72 @@ export const VERSIONS = {
   dictionary: "1.11",
 };
 
-/** VOICEVOX CORE と ONNX Runtime は OS ごとに違う。[配布物の名前, チェックサム] */
-const PLATFORMS: Record<string, { core: [string, string]; onnxruntime: [string, string] }> = {
-  "linux-x86_64": {
+/**
+ * VOICEVOX CORE を呼び出す部品のバージョン。
+ * クリップの名前は VERSIONS のすべてから決まるので、声を変えないこれは、VERSIONS に入れない
+ */
+export const KOFFI = "3.5.1";
+
+/**
+ * VOICEVOX CORE、ONNX Runtime、koffi は、OS と CPU ごとに違う。
+ * koffi はチェックサム、ほかは [配布物の名前, チェックサム]
+ */
+const PLATFORMS: Record<
+  string,
+  { koffi: string; core: [string, string]; onnxruntime: [string, string] }
+> = {
+  "linux-x64": {
+    koffi: "fd06114d060c7ad5856c12d7562787073d8ed56675c57dd485c87cfbaf2e0f25",
     core: ["linux-x64", "844b49ce48040ecd85c8b2baaf75f77855277a0f92f6e87ea7ec45c820943323"],
     onnxruntime: ["linux-x64", "72b5287fdd48dc833a9929f6e9e3826e793b54ce1202181be93f63823a222f58"],
   },
-  "linux-aarch64": {
+  "linux-arm64": {
+    koffi: "b1686e32bafbcf58869c09bffec082accb4008621e881c84e505883f731a8c3a",
     core: ["linux-arm64", "3a5e9876df26fdece0ddb8de9be09f438b4c884dfd0b58d248b27c91e0e6c807"],
     onnxruntime: [
       "linux-arm64",
       "276eedc007b694324f59bc35c2cf9041724eb786608437a649f096edea3943a9",
     ],
   },
-  "darwin-x86_64": {
+  "darwin-x64": {
+    koffi: "4851b1affc7b298b7366e653e3af42815930f68e2da5fc66ae63ab9fdd72dabb",
     core: ["osx-x64", "8bbf3c7ff790a787b8cf6db1f654ec39155b1401831ff46051448a8a670e89ce"],
     onnxruntime: ["osx-x86_64", "59edc860252dbb7f64cc2eb72bd4b2904a6df7c35f33dc8082435b9f15a505df"],
   },
-  "darwin-aarch64": {
+  "darwin-arm64": {
+    koffi: "6ecf86348be5302bb2edc6c1defc03daffb392e7212ee0512715485ffaae2040",
     core: ["osx-arm64", "b3959b18d64f0039e402b4f70f14291a182910bd739eeb6130d1a0324742644d"],
     onnxruntime: ["osx-arm64", "96d7ea1928a0a15485492d37621387df50f40a792e2a6817d4df73ecd18571f2"],
   },
-  "windows-x86_64": {
+  "win32-x64": {
+    koffi: "1261fef8911fd2507733bab0d1d3e4a975beb936e5b86f116fdd55630cdd2ecb",
     core: ["windows-x64", "7e6a4f6d39c0a083e694a9191289df3b09725abfa676027228a72c01a2ae565b"],
     onnxruntime: ["win-x64", "32b07e7c6c59030434b54eb0255912510942faf193c7a14e0e1a168db5796265"],
   },
 };
 
-function voicevoxPackages(): Package[] {
-  const { os, arch } = Deno.build;
-  const platform = PLATFORMS[`${os}-${arch}`];
-  if (!platform) throw new Error(`VOICEVOX CORE が対応していない環境です：${os} ${arch}`);
+/** 今のパソコン。glibc は、Linux のほかと、glibc でない Linux（musl）では undefined */
+export function host(): Host {
+  const { platform, arch } = process;
+  if (platform !== "linux") return { platform, arch };
+  // 付けないと、開いている接続の相手の名前を調べるのを待つことがある。Deno の型にはない
+  Object.assign(process.report, { excludeNetwork: true });
+  const { header } = process.report.getReport() as { header: { glibcVersionRuntime?: string } };
+  return { platform, arch, glibc: header.glibcVersionRuntime };
+}
+
+// owldex-impl: distribution.platforms
+/** 対応しない環境なら、対応する環境を示して投げる */
+export function voicevoxPackages({ platform: os, arch, glibc } = host()): Package[] {
+  const key = `${os}-${arch}`;
+  const platform = PLATFORMS[key];
+  if (!platform || os === "linux" && !(Number(glibc?.split(".")[1]) >= 34)) {
+    const libc = os === "linux" ? `（${glibc ? `glibc ${glibc}` : "glibc ではない"}）` : "";
+    throw new Error(
+      `声を作るのに要る VOICEVOX CORE が対応していない環境です：${os} ${arch}${libc}\n` +
+        "対応しているのは、Linux（glibc 2.34 以降）と macOS の x64 と arm64、Windows の x64 です。",
+    );
+  }
   const { core, onnxruntime, model, dictionary } = VERSIONS;
   const github = "https://github.com";
   const models = `${github}/VOICEVOX/voicevox_vvm/releases/download/${model}`;
@@ -83,6 +124,12 @@ function voicevoxPackages(): Package[] {
         `open_jtalk_dic_utf_8-${dictionary}.tar.gz`,
       sha256: "fe6ba0e43542cef98339abdffd903e062008ea170b04e7e2a35da805902f382a",
     },
+    {
+      name: `koffi-${KOFFI}`,
+      url: `https://registry.npmjs.org/@koromix/koffi-${key}/-/koffi-${key}-${KOFFI}.tgz`,
+      sha256: platform.koffi,
+      free: true,
+    },
   ];
 }
 
@@ -96,12 +143,12 @@ const CONSENT = `VOICEVOX を取得していません。取得するには、次
 同意するときは、--accept-voicevox-terms を付けて呼んでください。`;
 
 /** OS のキャッシュの場所の中の、owlcast のフォルダ */
-export function cacheDir(env: Record<string, string | undefined> = Deno.env.toObject()): string {
+export function cacheDir(env: Record<string, string | undefined> = process.env): string {
   const { HOME, LOCALAPPDATA, XDG_CACHE_HOME } = env;
   const base = {
-    windows: LOCALAPPDATA,
+    win32: LOCALAPPDATA,
     darwin: HOME && `${HOME}/Library/Caches`,
-  }[Deno.build.os as string] ?? (XDG_CACHE_HOME || HOME && `${HOME}/.cache`);
+  }[process.platform as string] ?? (XDG_CACHE_HOME || HOME && `${HOME}/.cache`);
   if (!base) throw new Error("キャッシュの場所が分かりません（HOME か LOCALAPPDATA がない）");
   return `${base}/owlcast`;
 }
@@ -113,7 +160,7 @@ export function voicevoxReady(): boolean {
   return missing(voicevoxPackages(), cacheDir()).length === 0;
 }
 
-/** 足りない配布物だけを取得し、置いた場所を返す。 */
+/** 足りない配布物だけを取得し、置いた場所を返す。同意は、要るものが足りないときだけ確かめる */
 export async function fetchVoicevox(
   accepted: boolean,
   packages = voicevoxPackages(),
@@ -121,19 +168,19 @@ export async function fetchVoicevox(
 ): Promise<string> {
   const dir = `${cache}/voicevox`;
   const wanted = missing(packages, cache);
-  if (wanted.length && !accepted) throw new Error(CONSENT);
-  if (wanted.length) await Deno.mkdir(dir, { recursive: true });
+  if (!accepted && wanted.some(({ free }) => !free)) throw new Error(CONSENT);
+  if (wanted.length) await mkdir(dir, { recursive: true });
   for (const pack of wanted) {
     // 途中で止まっても使いかけが残らないよう、別の名前で置き終えてから替える
-    const temporary = await Deno.makeTempDir({ dir, prefix: ".part-" });
+    const temporary = await mkdtemp(`${dir}/.part-`);
     try {
       await unpack(pack.url, await download(pack), temporary);
-      await Deno.rename(temporary, `${dir}/${pack.name}`).catch((error) => {
+      await rename(temporary, `${dir}/${pack.name}`).catch((error) => {
         // 取得している間に、ほかの voice が先に置いた
         if (!existsSync(`${dir}/${pack.name}`)) throw error;
       });
     } finally {
-      if (existsSync(temporary)) await Deno.remove(temporary, { recursive: true });
+      await rm(temporary, { recursive: true, force: true });
     }
   }
   return dir;
@@ -145,7 +192,7 @@ async function download({ url, sha256 }: Package): Promise<Uint8Array<ArrayBuffe
     await response.body?.cancel();
     throw new Error(`取得できませんでした（${response.status}）：${url}`);
   }
-  const bytes = await response.bytes();
+  const bytes = new Uint8Array(await response.arrayBuffer());
   const actual = createHash("sha256").update(bytes).digest("hex");
   if (actual !== sha256) {
     throw new Error(
@@ -157,8 +204,8 @@ async function download({ url, sha256 }: Package): Promise<Uint8Array<ArrayBuffe
 
 async function unpack(url: string, bytes: Uint8Array<ArrayBuffer>, dir: string) {
   const write = async (path: string, body: Uint8Array) => {
-    await Deno.mkdir(dirname(`${dir}/${path}`), { recursive: true });
-    await Deno.writeFile(`${dir}/${path}`, body);
+    await mkdir(dirname(`${dir}/${path}`), { recursive: true });
+    await writeFile(`${dir}/${path}`, body);
   };
   const files = url.endsWith(".zip")
     ? unzip(bytes)
