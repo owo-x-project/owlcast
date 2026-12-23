@@ -118,6 +118,27 @@ const PINCH = 0.01;
 /** Ctrl を押したままのホイールも、ピンチとして届く。1 回で動きすぎないようにする */
 const MAX_PINCH = 25;
 
+/** これより間の空いたホイールは、別の操作とみなす */
+const WHEEL_GAP = 200;
+
+/** 寄りをまたいで続くホイールを見分ける。効かせると、台本の映し方に戻る動きを打ち消してしまう */
+export class Wheeling {
+  #last = -Infinity;
+  #stale = false;
+
+  /** 寄りが始まった。間が空くまで、続きのホイールを効かせない */
+  cut() {
+    this.#stale = true;
+  }
+
+  /** ミリ秒の時刻 now に届いたホイールを、効かせるか */
+  takes(now: number): boolean {
+    if (now - this.#last > WHEEL_GAP) this.#stale = false;
+    this.#last = now;
+    return !this.#stale;
+  }
+}
+
 /** 図 1 枚を描く。姿が変わっても作り直さず、show で変わる所だけを動かす。 */
 export class FigureView {
   readonly element: SVGElement;
@@ -137,6 +158,7 @@ export class FigureView {
   #moved: Look["moved"] = { count: 0, passed: 1 };
   /** ホイールで向かっている倍率と、動かさない所。向かっていなければ null */
   #zooming: { to: number; x: number; y: number } | null = null;
+  #wheeling = new Wheeling();
 
   /** marks は、この図のノードに付くもの。at はノードの名前にしておく */
   constructor(
@@ -264,6 +286,7 @@ export class FigureView {
       "wheel",
       (event) => {
         event.preventDefault();
+        if (!this.#wheeling.takes(performance.now())) return;
         const lines = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1;
         const amount = event.ctrlKey
           ? Math.min(MAX_PINCH, Math.max(-MAX_PINCH, event.deltaY)) * PINCH
@@ -385,6 +408,7 @@ export class FigureView {
       this.#own = this.#ownNow();
       this.#returning = true;
       this.#zooming = null;
+      this.#wheeling.cut();
     }
     this.#moved = state.moved;
     const seenBy = this.#ownNow();

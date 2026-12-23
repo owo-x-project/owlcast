@@ -305,6 +305,8 @@ test("始めの 1 枚は、続けて 2 枚が同じになるまで撮り直し�
 test("起動できないブラウザーを指しても、一時フォルダを残さない", async () => {
   const before = leftovers();
   await assert.rejects(openBrowser(tmpdir(), "<p></p>"), /起動できませんでした/);
+  // Windows で .cmd を渡したときと同じく、spawn がその場で投げる
+  await assert.rejects(openBrowser("\0", "<p></p>"), /起動できませんでした/);
   assert.deepEqual(leftovers(), before);
 });
 

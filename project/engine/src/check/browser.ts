@@ -109,6 +109,17 @@ export async function removeBusy(
   console.error(`一時フォルダを消せませんでした：${dir}（${(reason as Error).message}）`);
 }
 
+const notStarted = (reason: string) => new Error(`ブラウザーを起動できませんでした。\n${reason}`);
+
+/** Windows の .cmd などは、error で届かず、spawn がその場で投げる */
+function start(...args: Parameters<typeof spawn>): ChildProcess {
+  try {
+    return spawn(...args);
+  } catch (error) {
+    throw notStarted((error as Error).message);
+  }
+}
+
 /** ヘッドレスのブラウザーを 1 つ起動し、エクスポートと同じページを開く。call は、ページへの命令を送る */
 export async function openBrowser(
   file: string,
@@ -148,7 +159,7 @@ export async function openBrowser(
   const stop = () => quit().finally(() => process.exit(1));
   for (const signal of SIGNALS) process.on(signal, stop);
   try {
-    child = spawn(
+    child = start(
       file,
       [
         "--headless=new",
@@ -167,8 +178,7 @@ export async function openBrowser(
       },
     );
     const listening = Promise.withResolvers<string>();
-    const failed = (reason: string) =>
-      listening.reject(new Error(`ブラウザーを起動できませんでした。\n${reason}`));
+    const failed = (reason: string) => listening.reject(notStarted(reason));
     // 起動できなかったことは、例外ではなく error で届く
     child.on("error", ({ message }) => failed(message));
     // ブラウザーは、標準エラーに接続先の URL を出す。後の出力も、詰まらないよう読み続ける
