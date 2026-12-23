@@ -49,18 +49,23 @@ export function findBrowser(
     if (exists(own)) return own;
     throw new Error(`環境変数 OWLCAST_BROWSER のファイルが見つかりません：${own}`);
   }
-  const files = os === "win32"
-    ? APPS.win32.flatMap((app) =>
-      [env.PROGRAMFILES, env["PROGRAMFILES(X86)"], env.LOCALAPPDATA]
-        .flatMap((dir) => dir ? [`${dir}\\${app}`] : [])
-    )
-    : os === "darwin"
-    ? APPS.darwin.flatMap((app) =>
-      ["", env.HOME].map((dir) => `${dir}/Applications/${app}.app/Contents/MacOS/${app}`)
-    )
-    : APPS.linux.flatMap((app) =>
-      (env.PATH ?? "").split(":").filter(Boolean).map((dir) => `${dir}/${app}`)
-    );
+  const files =
+    os === "win32"
+      ? APPS.win32.flatMap((app) =>
+          [env.PROGRAMFILES, env["PROGRAMFILES(X86)"], env.LOCALAPPDATA].flatMap((dir) =>
+            dir ? [`${dir}\\${app}`] : [],
+          ),
+        )
+      : os === "darwin"
+        ? APPS.darwin.flatMap((app) =>
+            ["", env.HOME].map((dir) => `${dir}/Applications/${app}.app/Contents/MacOS/${app}`),
+          )
+        : APPS.linux.flatMap((app) =>
+            (env.PATH ?? "")
+              .split(":")
+              .filter(Boolean)
+              .map((dir) => `${dir}/${app}`),
+          );
   return files.find(exists);
 }
 
@@ -85,7 +90,6 @@ export async function settled(shoot: () => Promise<Uint8Array>): Promise<Uint8Ar
 
 /**
  * Windows では、ブラウザーが終わった直後のファイルをまだ消せないことがあるので、消せるまで試す。
- * テストを動かす Deno では、rmSync の maxRetries が効かないので、使わない。
  */
 export async function removeBusy(
   dir: string,
@@ -113,20 +117,22 @@ export async function openBrowser(
   // ユーザーの使っているブラウザーの設定に触らないよう、設定の置き場も一時のものにする
   const dir = await mkdtemp(join(tmpdir(), "owlcast-shot-"));
   await writeFile(`${dir}/page.html`, html);
-  const long = process.platform === "linux" &&
-    new TextEncoder().encode(tmpdir()).length > MAX_TEMP_BYTES;
+  const long =
+    process.platform === "linux" && new TextEncoder().encode(tmpdir()).length > MAX_TEMP_BYTES;
   let child: ChildProcess | undefined;
   let ended: Promise<unknown> | undefined;
   let connecting: Promise<Send> | undefined;
   const close = async () => {
     // ファイルが起動用のスクリプトだと、それを止めても本体が残る。つながってから、本体に閉じさせる
-    const closed = connecting?.then((send) => send("Browser.close"))
-      .then(() => ended);
+    const closed = connecting?.then((send) => send("Browser.close")).then(() => ended);
     const limit = () => delay(CLOSE_SECONDS * 1000, null, { ref: false });
     // Ctrl+C はブラウザーにも届く。接続が切れても、自分の一時フォルダを片付け終えるのを待つ
     await Promise.race([closed?.catch(() => ended), limit()]);
     // 接続や標準エラーが残ると、owlcast が終われない
-    connecting?.then((send) => send.close(), () => {});
+    connecting?.then(
+      (send) => send.close(),
+      () => {},
+    );
     child?.stderr?.destroy();
     child?.kill();
     await Promise.race([ended, limit()]);
@@ -137,25 +143,29 @@ export async function openBrowser(
   let closing: Promise<void> | undefined;
   const quit = () => {
     for (const signal of SIGNALS) process.off(signal, stop);
-    return closing ??= close();
+    return (closing ??= close());
   };
   const stop = () => quit().finally(() => process.exit(1));
   for (const signal of SIGNALS) process.on(signal, stop);
   try {
-    child = spawn(file, [
-      "--headless=new",
-      "--remote-debugging-port=0",
-      `--user-data-dir=${dir}/profile`,
-      "--no-first-run",
-      "--no-default-browser-check",
-      // 更新を取りに行き、一時フォルダに残していく
-      "--disable-component-update",
-      "--hide-scrollbars",
-      "about:blank",
-    ], {
-      env: long ? { ...process.env, TMPDIR: "/tmp" } : process.env,
-      stdio: ["ignore", "ignore", "pipe"],
-    });
+    child = spawn(
+      file,
+      [
+        "--headless=new",
+        "--remote-debugging-port=0",
+        `--user-data-dir=${dir}/profile`,
+        "--no-first-run",
+        "--no-default-browser-check",
+        // 更新を取りに行き、一時フォルダに残していく
+        "--disable-component-update",
+        "--hide-scrollbars",
+        "about:blank",
+      ],
+      {
+        env: long ? { ...process.env, TMPDIR: "/tmp" } : process.env,
+        stdio: ["ignore", "ignore", "pipe"],
+      },
+    );
     const listening = Promise.withResolvers<string>();
     const failed = (reason: string) =>
       listening.reject(new Error(`ブラウザーを起動できませんでした。\n${reason}`));
@@ -183,7 +193,7 @@ export async function openBrowser(
       return targetInfos.find((target: { type: string }) => target.type === "page");
     };
     let page = await findPage();
-    for (const end = Date.now() + START_SECONDS * 1000; !page && Date.now() < end;) {
+    for (const end = Date.now() + START_SECONDS * 1000; !page && Date.now() < end; ) {
       await delay(50);
       page = await findPage();
     }
@@ -201,16 +211,24 @@ export async function openBrowser(
         throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
       }
     };
-    await call("Emulation.setDeviceMetricsOverride", {
-      width: WIDTH,
-      height: HEIGHT,
-      deviceScaleFactor: 1,
-      mobile: false,
-    }, sessionId);
+    await call(
+      "Emulation.setDeviceMetricsOverride",
+      {
+        width: WIDTH,
+        height: HEIGHT,
+        deviceScaleFactor: 1,
+        mobile: false,
+      },
+      sessionId,
+    );
     // 動きを減らす設定のパソコンでも、同じ見た目で撮る
-    await call("Emulation.setEmulatedMedia", {
-      features: [{ name: "prefers-reduced-motion", value: "no-preference" }],
-    }, sessionId);
+    await call(
+      "Emulation.setEmulatedMedia",
+      {
+        features: [{ name: "prefers-reduced-motion", value: "no-preference" }],
+      },
+      sessionId,
+    );
     await call("Page.enable", {}, sessionId);
     // 一緒に待つ。別々に待つと、途中で接続が切れたときに、片方の失敗でプロセスごと落ちる
     await Promise.all([
@@ -244,7 +262,7 @@ export async function openBrowser(
   }
 }
 
-// deno-lint-ignore no-explicit-any -- 応答の形は、命令ごとに違う
+// biome-ignore lint/suspicious/noExplicitAny: 応答の形は、命令ごとに違う
 type Reply = any;
 type Send = {
   (method: string, params?: object, sessionId?: string): Promise<Reply>;

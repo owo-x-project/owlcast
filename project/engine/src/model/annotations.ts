@@ -1,8 +1,8 @@
 // owldex-impl: guide.open-items
 import { isMap, isScalar, type Node } from "yaml";
+import { KINDS } from "../check/evidence.ts";
 import { distinct, filled, list, object, oneOf, oneOrMore, type Parse, text } from "./parse.ts";
 import type { Evidence, Faq, OpenItem, Reason, Risk } from "./types.ts";
-import { KINDS } from "../check/evidence.ts";
 
 const url: Parse<string> = (node, source) => {
   const value = text(node, source);
@@ -19,7 +19,7 @@ const lineRange: Parse<string> = (node, source) => {
     : source.problem(node, "行を 10 か 10-42 の形で書いてください");
 };
 
-const value = (node: Node | null, key: string) => isMap(node) ? node.get(key) : undefined;
+const value = (node: Node | null, key: string) => (isMap(node) ? node.get(key) : undefined);
 
 export const evidence: Parse<Evidence> = (node, source) => {
   const required = {
@@ -46,10 +46,13 @@ export const annotations = (evidence: string[] | undefined, at: Parse<string>) =
   const proof = { evidence: distinct(list(oneOf("根拠", evidence))) };
   // 理由とリスクは、マークからしか開けない
   const marked = { at: filled(oneOrMore(at)) };
-  const reason: Parse<Reason> = object({ title: text, criteria: text, ...marked }, {
-    rejected: list(object({ name: text, why: text })),
-    ...proof,
-  });
+  const reason: Parse<Reason> = object(
+    { title: text, criteria: text, ...marked },
+    {
+      rejected: list(object({ name: text, why: text })),
+      ...proof,
+    },
+  );
   const risk: Parse<Risk> = object({ title: text, text, ...marked }, proof);
   const faq: Parse<Faq> = object({ question: text, answer: text }, proof);
   const openItem: Parse<OpenItem> = (node, source) => {
@@ -60,8 +63,8 @@ export const annotations = (evidence: string[] | undefined, at: Parse<string>) =
     return value(node, "when") === "blocking"
       ? object({ ...common, ...choice }, { ...time, ...more })(node, source)
       : value(node, "when") === "later"
-      ? object({ ...common, ...time }, { ...choice, ...more })(node, source)
-      : object(common, { ...choice, ...time, ...more })(node, source);
+        ? object({ ...common, ...time }, { ...choice, ...more })(node, source)
+        : object(common, { ...choice, ...time, ...more })(node, source);
   };
   return { reason, risk, faq, openItem };
 };

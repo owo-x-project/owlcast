@@ -4,7 +4,10 @@
 // owldex-test: guide.as-of
 // owldex-test: check.all-problems
 import assert from "node:assert/strict";
-import { cpSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "vitest";
 import { checkReadable } from "../src/check/check.ts";
 import { loadGuide } from "../src/model/load.ts";
 import { GUIDES, loadChanged, loadFiles, orderSystem, script, small } from "./guides.ts";
@@ -22,17 +25,24 @@ function only(
 ) {
   const { guide, problems } = loadChanged(changes);
   assert.equal(guide, null);
-  assert.deepEqual(problems.map((p) => [p.file, p.line]), [[file, line]], JSON.stringify(problems));
+  assert.deepEqual(
+    problems.map((p) => [p.file, p.line]),
+    [[file, line]],
+    JSON.stringify(problems),
+  );
   assert.ok(problems[0].message.includes(word), problems[0].message);
 }
 
-Deno.test("架空の注文システムを読める", () => {
+test("架空の注文システムを読める", () => {
   const guide = orderSystem();
   assert.equal(guide.title, "注文システムの現状");
   assert.equal(guide["as-of"], "2026-12-22");
   assert.deepEqual(guide.readings, { API: "エーピーアイ" });
   const [scene] = guide.items["receive-order"].scenes;
-  assert.deepEqual(scene.lines.map((l) => l.speaker), ["zundamon", "metan", "metan"]);
+  assert.deepEqual(
+    scene.lines.map((l) => l.speaker),
+    ["zundamon", "metan", "metan"],
+  );
   assert.deepEqual(scene.lines[0], {
     speaker: "zundamon",
     text: "注文のボタンを押したら、裏で何が起きるのだ？",
@@ -53,7 +63,7 @@ Deno.test("架空の注文システムを読める", () => {
   });
 });
 
-Deno.test("解説の種類は、現状整理、計画、紹介、変更の 4 つ", () => {
+test("解説の種類は、現状整理、計画、紹介、変更の 4 つ", () => {
   for (const kind of ["onboarding", "planning", "introduction", "change"]) {
     const text = small("guide.yaml").replace("kind: planning", `kind: ${kind}`);
     const { guide, problems } = loadFiles({ "demo/guide.yaml": text });
@@ -62,7 +72,7 @@ Deno.test("解説の種類は、現状整理、計画、紹介、変更の 4 つ
   }
 });
 
-Deno.test("知らないキーは、その行の問題になる", () => {
+test("知らないキーは、その行の問題になる", () => {
   only({ [GUIDE]: (t) => t.replace("premises:", "premise:") }, GUIDE, 7, "premise");
   only({ [FIGURE]: (t) => t.replace("label: 受付, note", "label: 受付, nota") }, FIGURE, 9, "nota");
   only(
@@ -73,7 +83,7 @@ Deno.test("知らないキーは、その行の問題になる", () => {
   );
 });
 
-Deno.test("見つからない名前は、その行の問題になる", () => {
+test("見つからない名前は、その行の問題になる", () => {
   only(
     { [SCRIPT]: (t) => t.replace("figure: overview", "figure: overveiw") },
     SCRIPT,
@@ -93,7 +103,7 @@ Deno.test("見つからない名前は、その行の問題になる", () => {
   only({ [GUIDE]: (t) => t.replace("[receive-order]", "[recieve-order]") }, GUIDE, 9, "recieve");
 });
 
-Deno.test("話す人のない文は問題になり、書き間違いを二重に数えない", () => {
+test("話す人のない文は問題になり、書き間違いを二重に数えない", () => {
   only(
     { [SCRIPT]: (t) => t.replace(/- metan: 受付が.*\n {8}motion/, "- motion") },
     SCRIPT,
@@ -103,7 +113,7 @@ Deno.test("話す人のない文は問題になり、書き間違いを二重に
   only({ [SCRIPT]: (t) => t.replace("- metan: 受付", "- metn: 受付") }, SCRIPT, 11, "metn");
 });
 
-Deno.test("足りない値、違う種類の値、YAML の書き間違いは問題になる", () => {
+test("足りない値、違う種類の値、YAML の書き間違いは問題になる", () => {
   only({ [GUIDE]: (t) => t.replace(/^goal.*\n/m, "") }, GUIDE, 1, "goal");
   only({ [GUIDE]: (t) => t.replace("kind: onboarding", "kind: onbording") }, GUIDE, 2, "onbording");
   only({ [FIGURE]: (t) => t.replace("at: [360, 300]", "at: [360]") }, FIGURE, 9, "2");
@@ -111,20 +121,15 @@ Deno.test("足りない値、違う種類の値、YAML の書き間違いは問�
   only({ [GUIDE]: (t) => t.replace("main: [receive-order]", "main: [") }, GUIDE, 10, "YAML");
 });
 
-Deno.test("中身のない目次、場面、文は問題になる", () => {
+test("中身のない目次、場面、文は問題になる", () => {
   only({ [GUIDE]: (t) => t.replace("[receive-order]", "[]") }, GUIDE, 9, "1 つ以上");
   only({ [SCRIPT]: () => "title: 空\nscenes: []\n" }, SCRIPT, 2, "1 つ以上");
-  only(
-    { [SCRIPT]: (t) => t.replace(/lines:[^]*/, "lines: []") },
-    SCRIPT,
-    5,
-    "1 つ以上",
-  );
+  only({ [SCRIPT]: (t) => t.replace(/lines:[^]*/, "lines: []") }, SCRIPT, 5, "1 つ以上");
   only({ [SCRIPT]: (t) => t.replace("flow: user-reception", "flow: []") }, SCRIPT, 10, "1 つ以上");
 });
 
 // owldex-test: check.data
-Deno.test("同じ並びの中で重なった名前は、後の行の問題になる", () => {
+test("同じ並びの中で重なった名前は、後の行の問題になる", () => {
   only(
     { [FIGURE]: (t) => t.replace("id: orders", "id: queue").replace("to: orders", "to: queue") },
     FIGURE,
@@ -146,21 +151,27 @@ Deno.test("同じ並びの中で重なった名前は、後の行の問題にな
   const items = "\ndeep-dives:\n  - {group: ほか, items: [receive-order, receive-order]}\n";
   const { problems } = loadChanged({ [GUIDE]: (t) => t.trimEnd() + items });
   // 本編にある項目を、深掘りにもう 2 度書いた
-  assert.deepEqual(problems.map(({ line }) => line), [11, 11]);
+  assert.deepEqual(
+    problems.map(({ line }) => line),
+    [11, 11],
+  );
   assert.match(problems[0].message, /目次に 2 度.*receive-order/);
   const twice = (t: string) => t + t.slice(t.indexOf("  - id: queue-first"));
   only({ [SCRIPT]: twice }, SCRIPT, 23, "queue-first");
 });
 
-Deno.test("枠の入れ子が輪になっていれば、輪の中の枠がそれぞれ問題になる", () => {
+test("枠の入れ子が輪になっていれば、輪の中の枠がそれぞれ問題になる", () => {
   const { problems } = loadChanged({
     [FIGURE]: (t) => t.replace("label: 注文サイト}", "label: 注文サイト, in: backstage}"),
   });
-  assert.deepEqual(problems.map((p) => p.line), [5, 6]);
+  assert.deepEqual(
+    problems.map((p) => p.line),
+    [5, 6],
+  );
   assert.match(problems[0].message, /輪/);
 });
 
-Deno.test("文の途中の # から後ろが消える書き方は、問題になる", () => {
+test("文の途中の # から後ろが消える書き方は、問題になる", () => {
   only({ [SCRIPT]: (t) => t.replace("metan: 受付が", "metan: 受付 #1 が") }, SCRIPT, 11, "#");
   const { problems } = loadChanged({
     [SCRIPT]: (t) => t.replace(/metan: (受付が.*)/, 'metan: "受付 #1 が、$1"'),
@@ -168,7 +179,7 @@ Deno.test("文の途中の # から後ろが消える書き方は、問題にな
   assert.deepEqual(problems, []);
 });
 
-Deno.test("引用符で囲んだ文と、> で折り返した文の後のコメントは、問題にならない", () => {
+test("引用符で囲んだ文と、> で折り返した文の後のコメントは、問題にならない", () => {
   const said = (text: string) => ({
     "demo/scripts/item.yaml": small("scripts/item.yaml").replace("どう動くのだ？", () => text),
   });
@@ -179,7 +190,7 @@ Deno.test("引用符で囲んだ文と、> で折り返した文の後のコメ�
   expectOne(said("どう動くのだ？ # メモ"), /item\.yaml:6: .*引用符/);
 });
 
-Deno.test("問題が 3 つあれば 3 つ返る", () => {
+test("問題が 3 つあれば 3 つ返る", () => {
   const { problems } = loadChanged({
     [GUIDE]: (t) => t.replace("audience:", "audeince:").replace("goal:", "goal: 1 #"),
     [SCRIPT]: (t) => t.replace("[user]", "[usr]"),
@@ -191,37 +202,43 @@ Deno.test("問題が 3 つあれば 3 つ返る", () => {
   );
 });
 
-Deno.test("解説がないときは、問題として返す", () => {
+test("解説がないときは、問題として返す", () => {
   const { guide, problems } = loadGuide(GUIDES, "no-such-guide");
   assert.equal(guide, null);
   assert.equal(problems.length, 1);
   assert.equal(problems[0].file, `${GUIDES}/no-such-guide/guide.yaml`);
 });
 
-Deno.test("解説のフォルダの名前に、使えない文字があれば問題になる", () => {
-  const dir = Deno.makeTempDirSync();
+test("解説のフォルダの名前に、使えない文字があれば問題になる", () => {
+  const dir = mkdtempSync(join(tmpdir(), "owlcast-test-"));
   // 「.」があると、画像の名前が、ほかの解説の項目と見分けられない
   for (const name of ["order.v2", "Order"]) {
     cpSync(`${GUIDES}/order-system`, `${dir}/${name}`, { recursive: true });
     cpSync(`${GUIDES}/shared`, `${dir}/shared`, { recursive: true });
     const { guide, problems } = loadGuide(dir, name);
     assert.equal(guide, null);
-    assert.deepEqual(problems.map(({ file, line }) => [file, line]), [[`${dir}/${name}`, 1]]);
+    assert.deepEqual(
+      problems.map(({ file, line }) => [file, line]),
+      [[`${dir}/${name}`, 1]],
+    );
     assert.match(problems[0].message, new RegExp(`解説の名前.*${name}`));
   }
-  Deno.removeSync(dir, { recursive: true });
+  rmSync(dir, { recursive: true });
 });
 
 // owldex-test: guide.generic-location
-Deno.test("guide.yaml のないフォルダは、解説として扱わず、触らない", () => {
-  const dir = Deno.makeTempDirSync();
-  Deno.mkdirSync(`${dir}/notes`);
-  Deno.writeTextFileSync(`${dir}/notes/README.md`, "別の文書");
+test("guide.yaml のないフォルダは、解説として扱わず、触らない", () => {
+  const dir = mkdtempSync(join(tmpdir(), "owlcast-test-"));
+  mkdirSync(`${dir}/notes`);
+  writeFileSync(`${dir}/notes/README.md`, "別の文書");
   const { guide, problems } = loadGuide(dir, "notes");
   assert.equal(guide, null);
-  assert.deepEqual(problems.map(({ file }) => file), [`${dir}/notes/guide.yaml`]);
-  assert.deepEqual([...Deno.readDirSync(`${dir}/notes`)].map(({ name }) => name), ["README.md"]);
-  Deno.removeSync(dir, { recursive: true });
+  assert.deepEqual(
+    problems.map(({ file }) => file),
+    [`${dir}/notes/guide.yaml`],
+  );
+  assert.deepEqual(readdirSync(`${dir}/notes`), ["README.md"]);
+  rmSync(dir, { recursive: true });
 });
 
 /** 問題の場所と文を「ファイル:行: 文」で並べる。ファイルは解説の置き場からのパス */
@@ -233,13 +250,14 @@ const expectOne = (files: Record<string, string>, pattern: RegExp) => {
   assert.match(problems[0], pattern);
 };
 const MAP = small("figures/map.yaml");
-const OPTIONS = small("guide.yaml") +
+const OPTIONS =
+  small("guide.yaml") +
   "options:\n  - {id: small, name: まとめる}\n  - {id: large, name: 分ける}\n";
 
-Deno.test("小さい解説を読める", () => assert.deepEqual(problemsOf({}), []));
+test("小さい解説を読める", () => assert.deepEqual(problemsOf({}), []));
 
 // owldex-test: guide.compare-options
-Deno.test("extends で受け継ぎ、同じ名前のものは上書きし、名前は合わせた後のもので確かめる", () => {
+test("extends で受け継ぎ、同じ名前のものは上書きし、名前は合わせた後のもので確かめる", () => {
   const { guide, problems } = loadFiles({
     "demo/guide.yaml": OPTIONS,
     "demo/figures/map.small.yaml": `type: diagram
@@ -255,38 +273,50 @@ lines:
   assert.deepEqual(problems, []);
   const figure = guide!.figures["map.small"];
   assert.ok(figure.type === "diagram");
-  assert.deepEqual(figure.nodes.map((n) => [n.id, n.label]), [
-    ["a", "受付"],
-    ["b", "新しい処理"],
-    ["c", "知らせ"],
-    ["d", "控え"],
-  ]);
+  assert.deepEqual(
+    figure.nodes.map((n) => [n.id, n.label]),
+    [
+      ["a", "受付"],
+      ["b", "新しい処理"],
+      ["c", "知らせ"],
+      ["d", "控え"],
+    ],
+  );
   assert.deepEqual([figure.size, figure["node-width"]], [[1200, 600], 280]);
-  assert.deepEqual(figure.lines!.map((l) => l.id), ["a-b", "b-c", "a-d"]);
+  assert.deepEqual(
+    figure.lines!.map((l) => l.id),
+    ["a-b", "b-c", "a-d"],
+  );
 });
 
-Deno.test("輪になった extends と、見つからない extends は問題になる", () => {
-  expectOne({
-    "demo/figures/map.yaml": MAP + "extends: other\n",
-    "demo/figures/other.yaml": "type: diagram\nextends: map\n",
-  }, /figures\/other\.yaml:2: extends が輪/);
+test("輪になった extends と、見つからない extends は問題になる", () => {
+  expectOne(
+    {
+      "demo/figures/map.yaml": MAP + "extends: other\n",
+      "demo/figures/other.yaml": "type: diagram\nextends: map\n",
+    },
+    /figures\/other\.yaml:2: extends が輪/,
+  );
   expectOne({ "demo/figures/map.yaml": MAP + "extends: mpa\n" }, /map\.yaml:12: .*mpa/);
 });
 
-Deno.test("案にない名前の図と、図のない案は問題になる", () => {
+test("案にない名前の図と、図のない案は問題になる", () => {
   expectOne(
     { "demo/figures/map.small.yaml": MAP },
     /map\.small\.yaml:1: 案が見つかりません：small/,
   );
-  expectOne({
-    "demo/guide.yaml": OPTIONS,
-    "demo/figures/plan.small.yaml": MAP,
-    "demo/scripts/item.yaml": script(["show: plan"]),
-  }, /plan\.small\.yaml:1: .*large/);
+  expectOne(
+    {
+      "demo/guide.yaml": OPTIONS,
+      "demo/figures/plan.small.yaml": MAP,
+      "demo/scripts/item.yaml": script(["show: plan"]),
+    },
+    /plan\.small\.yaml:1: .*large/,
+  );
 });
 
 // owldex-test: guide.free-layout
-Deno.test("帯、文字だけの箱、隠したノードを読める。枠とノードの名前は重ねられない", () => {
+test("帯、文字だけの箱、隠したノードを読める。枠とノードの名前は重ねられない", () => {
   const lanes = `type: diagram
 size: [1200, 320]
 lanes:
@@ -313,7 +343,7 @@ nodes:
   );
 });
 
-Deno.test("0 以下の node-width と size は問題になる", () => {
+test("0 以下の node-width と size は問題になる", () => {
   const map = (from: string, to: string) => ({ "demo/figures/map.yaml": MAP.replace(from, to) });
   expectOne(map("size: [1200, 600]", "size: [1200, 0]"), /map\.yaml:2: 0 より大きい数/);
   expectOne(map("size: [1200, 600]", "size: [-1200, 600]"), /map\.yaml:2: 0 より大きい数/);
@@ -323,7 +353,7 @@ Deno.test("0 以下の node-width と size は問題になる", () => {
 });
 
 // owldex-test: check.all-problems
-Deno.test("ファイルの名前のフォルダは、そのパスの問題になり、ほかの問題も出る", () => {
+test("ファイルの名前のフォルダは、そのパスの問題になり、ほかの問題も出る", () => {
   const problems = problemsOf({
     "demo/figures/x.yaml/keep": "",
     "demo/risks.yaml/keep": "",
@@ -333,10 +363,13 @@ Deno.test("ファイルの名前のフォルダは、そのパスの問題にな
   assert.match(problems[0], /figures\/x\.yaml:1: ファイルとして読めません/);
   assert.match(problems[1], /risks\.yaml:1: ファイルとして読めません/);
   assert.match(problems[2], /item\.yaml:8: .*z/);
-  expectOne({
-    "shared/icons/own.png/keep": "",
-    "demo/figures/map.yaml": MAP.replace("icon: user", "icon: own"),
-  }, /shared\/icons\/own\.png:1: ファイルとして読めません/);
+  expectOne(
+    {
+      "shared/icons/own.png/keep": "",
+      "demo/figures/map.yaml": MAP.replace("icon: user", "icon: own"),
+    },
+    /shared\/icons\/own\.png:1: ファイルとして読めません/,
+  );
 });
 
 const TABLE = `type: table
@@ -359,14 +392,15 @@ items:
   - {id: large, label: 分ける, values: [6, 3]}
 `;
 
-Deno.test("比較表とグラフを読み、数の合わない所と、描けない値を問題にする", () => {
+test("比較表とグラフを読み、数の合わない所と、描けない値を問題にする", () => {
   const files = (table: string, chart: string) => ({
     "demo/figures/table.yaml": table,
     "demo/figures/chart.yaml": chart,
-    "demo/scripts/item.yaml": script(["show: table"], ["highlight: cost"], [
-      "show: chart",
-      "highlight: large",
-    ]),
+    "demo/scripts/item.yaml": script(
+      ["show: table"],
+      ["highlight: cost"],
+      ["show: chart", "highlight: large"],
+    ),
   });
   assert.deepEqual(problemsOf(files(TABLE, CHART)), []);
   expectOne(files(TABLE.replace(", 9 万円", ""), CHART), /table\.yaml:7: .*2 つ/);
@@ -374,12 +408,13 @@ Deno.test("比較表とグラフを読み、数の合わない所と、描けな
   expectOne(files(TABLE, CHART.replace("[3, 0]", "[3, -1]")), /chart\.yaml:9: .*0 以上/);
   expectOne(files(TABLE, CHART.replace("stacked", "bar")), /chart\.yaml:6: .*series/);
   const four = CHART.replace("items:", "  - {id: x, label: X}\n  - {id: y, label: Y}\nitems:")
-    .replace("[3, 0]", "[3, 0, 1, 1]").replace("[6, 3]", "[6, 3, 1, 1]");
+    .replace("[3, 0]", "[3, 0, 1, 1]")
+    .replace("[6, 3]", "[6, 3, 1, 1]");
   expectOne(files(TABLE, four), /chart\.yaml:6: .*3 つまで/);
 });
 
 // owldex-test: guide.reusable-motions
-Deno.test("動きの部品をすべて読める", () => {
+test("動きの部品をすべて読める", () => {
   const { guide, problems } = loadFiles({
     "demo/guide.yaml": OPTIONS,
     "demo/motions.yaml": "deliver:\n  - flow: [a-b, b-c]\n  - spotlight: c\n",
@@ -408,7 +443,7 @@ Deno.test("動きの部品をすべて読める", () => {
   assert.deepEqual(lines[1].motion[1], { stop: ["site"] });
 });
 
-Deno.test("動きの書き間違いは、その行の問題になる", () => {
+test("動きの書き間違いは、その行の問題になる", () => {
   const bad = (motion: string, pattern: RegExp) =>
     expectOne({ "demo/scripts/item.yaml": script([motion]) }, pattern);
   bad("wait: 1", /item\.yaml:8: wait は sequence/);
@@ -424,7 +459,7 @@ Deno.test("動きの書き間違いは、その行の問題になる", () => {
   bad("pulse: late", /:8: .*late/);
 });
 
-Deno.test("輪になった run は、組み合わせごとの問題になる", () => {
+test("輪になった run は、組み合わせごとの問題になる", () => {
   const problems = problemsOf({
     "demo/motions.yaml": "x:\n  - run: y\ny:\n  - sequence: [{run: x}]\n",
     "demo/scripts/item.yaml": script(["run: x"]),
@@ -435,27 +470,36 @@ Deno.test("輪になった run は、組み合わせごとの問題になる", (
   ]);
 });
 
-Deno.test("motions.yaml の書き間違いは、それを使う run の問題にせず、場面の検査もしない", () => {
+test("motions.yaml の書き間違いは、それを使う run の問題にせず、場面の検査もしない", () => {
   const { problems, readable, local } = loadFiles({
     "demo/motions.yaml": "x:\n  - run: y\ny:\n  - fcus: [a]\n",
     "demo/scripts/item.yaml": script(["run: x"], ["run: y"], [], []),
   });
-  assert.deepEqual(problems.map((p) => `${p.file}:${p.line}`), ["demo/motions.yaml:4"]);
+  assert.deepEqual(
+    problems.map((p) => `${p.file}:${p.line}`),
+    ["demo/motions.yaml:4"],
+  );
   // 欠けた動きで姿を求めると、3 文続けて変わらないことになる
   assert.deepEqual(checkReadable(readable, () => 3).map(local), []);
   // 書いていない名前は、今までどおり問題にする
-  expectOne({
-    "demo/motions.yaml": "x:\n  - run: z\n",
-    "demo/scripts/item.yaml": script(["run: x"]),
-  }, /motions\.yaml:2: .*見つかりません：z/);
+  expectOne(
+    {
+      "demo/motions.yaml": "x:\n  - run: z\n",
+      "demo/scripts/item.yaml": script(["run: x"]),
+    },
+    /motions\.yaml:2: .*見つかりません：z/,
+  );
   // どのオブジェクトにもある名前でも、書いた動きと取り違えない
-  expectOne({
-    "demo/motions.yaml": "x:\n  - run: constructor\n",
-    "demo/scripts/item.yaml": script(["run: x"]),
-  }, /motions\.yaml:2: .*見つかりません：constructor/);
+  expectOne(
+    {
+      "demo/motions.yaml": "x:\n  - run: constructor\n",
+      "demo/scripts/item.yaml": script(["run: x"]),
+    },
+    /motions\.yaml:2: .*見つかりません：constructor/,
+  );
 });
 
-Deno.test("動きの名前は、その時に出ている図で確かめる", () => {
+test("動きの名前は、その時に出ている図で確かめる", () => {
   const other = MAP.replaceAll("id: c,", "id: z,").replace("to: c", "to: z");
   const files = (...lines: string[][]) => ({
     "demo/figures/other.yaml": other,
@@ -469,7 +513,7 @@ Deno.test("動きの名前は、その時に出ている図で確かめる", () 
   assert.deepEqual(problemsOf(files(["sequence: [{show: other}, {focus: z}]"], ["run: look"])), []);
 });
 
-Deno.test("文をまたいで続く動きの名前も、文の順でなく、時刻の順で確かめる", () => {
+test("文をまたいで続く動きの名前も、文の順でなく、時刻の順で確かめる", () => {
   const files = (...lines: string[][]) => ({
     "demo/figures/other.yaml": MAP.replaceAll("id: c,", "id: z,").replace("to: c", "to: z"),
     "demo/scripts/item.yaml": script(...lines),
@@ -484,7 +528,7 @@ Deno.test("文をまたいで続く動きの名前も、文の順でなく、時
   expectOne(files(["sequence: [{wait: 5}, {focus: c}]"], ["show: other"]), /item\.yaml:8: .*c/);
 });
 
-Deno.test("動きの名前は、どれか 1 つの案の図にあればよく、どれにもなければ問題になる", () => {
+test("動きの名前は、どれか 1 つの案の図にあればよく、どれにもなければ問題になる", () => {
   const files = (motion: string) => ({
     "demo/guide.yaml": OPTIONS,
     "demo/figures/map.large.yaml":
@@ -495,7 +539,7 @@ Deno.test("動きの名前は、どれか 1 つの案の図にあればよく、
   expectOne(files("focus: [a, e]"), /item\.yaml:8: .*e/);
 });
 
-Deno.test("案で表と図が入れ替わる名前の後も、名前は案ごとに、その案で出ている図で確かめる", () => {
+test("案で表と図が入れ替わる名前の後も、名前は案ごとに、その案で出ている図で確かめる", () => {
   const files = (id: string) => ({
     "demo/guide.yaml": OPTIONS,
     "demo/figures/mix.small.yaml": TABLE,
@@ -561,7 +605,7 @@ scenes:
 };
 
 // owldex-test: guide.open-items
-Deno.test("根拠、理由、質問、未決事項、用語を読める", () => {
+test("根拠、理由、質問、未決事項、用語を読める", () => {
   const { guide, problems } = loadFiles(NOTES);
   assert.deepEqual(problems, []);
   assert.equal(guide!.evidence.code.lines, "10-42");
@@ -572,7 +616,7 @@ Deno.test("根拠、理由、質問、未決事項、用語を読める", () => 
   ]);
 });
 
-Deno.test("根拠、理由、質問、未決事項、用語の誤りは、その行の問題になる", () => {
+test("根拠、理由、質問、未決事項、用語の誤りは、その行の問題になる", () => {
   const change = (file: string, from: string, to: string, pattern: RegExp) => {
     const old = NOTES[file as keyof typeof NOTES];
     assert.ok(old.includes(from), from);
@@ -602,7 +646,7 @@ Deno.test("根拠、理由、質問、未決事項、用語の誤りは、その
   change("demo/scripts/item.yaml", "basis: decision", "basis: guess", /item\.yaml:11: .*guess/);
 });
 
-Deno.test("YAML の別名は、使えないことが分かる問題になる", () => {
+test("YAML の別名は、使えないことが分かる問題になる", () => {
   expectOne(
     {
       "demo/figures/map.yaml": MAP.replace("[80, 200]", "&p [80, 200]").replace("[480, 200]", "*p"),
@@ -612,14 +656,14 @@ Deno.test("YAML の別名は、使えないことが分かる問題になる", (
 });
 
 // owldex-test: voice.readings
-Deno.test("readings.yaml の空の語は問題になり、コメントだけなら空の辞書になる", () => {
+test("readings.yaml の空の語は問題になり、コメントだけなら空の辞書になる", () => {
   expectOne({ "shared/readings.yaml": 'API: エーピーアイ\n"": 空\n' }, /readings\.yaml:2: .*空/);
   const { guide, problems } = loadFiles({ "shared/readings.yaml": "# まだない\n" });
   assert.deepEqual([guide?.readings, problems], [{}, []]);
 });
 
 // owldex-test: guide.independent
-Deno.test("shared/icons/ の画像を使え、Lucide と同じ名前なら画像を使い、使う分だけを読む", () => {
+test("shared/icons/ の画像を使え、Lucide と同じ名前なら画像を使い、使う分だけを読む", () => {
   const svg = '<svg xmlns="http://www.w3.org/2000/svg"/>';
   const { guide, problems } = loadFiles({
     "shared/icons/README.md": "取得元",
@@ -634,12 +678,14 @@ Deno.test("shared/icons/ の画像を使え、Lucide と同じ名前なら画像
   );
 });
 
-Deno.test("アイコンの拡張子は、.jpeg でも大文字でもよい", () => {
+test("アイコンの拡張子は、.jpeg でも大文字でもよい", () => {
   const { guide, problems } = loadFiles({
     "shared/icons/photo.jpeg": "x",
     "shared/icons/logo.PNG": "y",
-    "demo/figures/map.yaml": MAP.replace("icon: user", "icon: photo")
-      .replace("icon: mail", "icon: logo"),
+    "demo/figures/map.yaml": MAP.replace("icon: user", "icon: photo").replace(
+      "icon: mail",
+      "icon: logo",
+    ),
   });
   assert.deepEqual(problems, []);
   assert.deepEqual(guide!.images, {

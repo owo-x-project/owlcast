@@ -22,7 +22,7 @@ if [ -d "$engine/src" ]; then
   fi
   # ファイルを消したことは、フォルダの時刻で分かる
   newer=$(find "$engine/src" "$engine/scripts/assets.ts" "$engine/scripts/build.ts" \
-    "$engine/deno.json" "$engine/deno.lock" "$root/mise.toml" -newer "$engine/dist/owlcast.mjs")
+    "$engine/package.json" "$engine/package-lock.json" "$root/mise.toml" -newer "$engine/dist/owlcast.mjs")
   if [ -n "$newer" ]; then
     stop "手元のビルドが、ソースより古くなっています。mise run build で作り直してください。変わったもの：" "$newer"
   fi

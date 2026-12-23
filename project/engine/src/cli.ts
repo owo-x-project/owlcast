@@ -1,15 +1,15 @@
 import { existsSync, statSync, writeFileSync } from "node:fs";
 import process from "node:process";
 import { parseArgs } from "node:util";
+import { findBrowser, openBrowser } from "./check/browser.ts";
 import { checkGuide, checkReadable } from "./check/check.ts";
 import { estimateSeconds, PACES } from "./check/estimate.ts";
-import { findBrowser, openBrowser } from "./check/browser.ts";
 import { makeShots } from "./check/shot.ts";
 import { exportHtml } from "./export/html.ts";
 import { loadGuide } from "./model/load.ts";
+import type { Guide, Line, Problem } from "./model/types.ts";
 import { listedItems, optionsOf } from "./timeline/events.ts";
 import { compileScene, SCENE_GAP } from "./timeline/timeline.ts";
-import type { Guide, Line, Problem } from "./model/types.ts";
 import { lineKey, makeClips, readClips } from "./voice/clips.ts";
 import { cacheDir, fetchVoicevox } from "./voice/fetch.ts";
 import { openSynthesizer } from "./voice/synthesizer.ts";
@@ -34,8 +34,10 @@ export class Stop extends Error {
 }
 
 export const list = (problems: Problem[]) =>
-  problems.toSorted((a, b) => a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line)
-    .map((p) => `${p.file}:${p.line}: ${p.message}`).join("\n");
+  problems
+    .toSorted((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line))
+    .map((p) => `${p.file}:${p.line}: ${p.message}`)
+    .join("\n");
 
 function load(name: string): Guide {
   const { guide, problems } = loadGuide(GUIDES, name);
@@ -44,15 +46,12 @@ function load(name: string): Guide {
 }
 
 /** 声があればその長さ、なければ見込みの pace 倍 */
-const secondsOf = (
-  guide: Guide,
-  clips: ReturnType<typeof readClips>["clips"],
-  pace = 1,
-) =>
-(line: Line) => {
-  const clip = clips.get(lineKey(guide, line));
-  return clip ? webmSeconds(clip) : estimateSeconds(guide, line) * pace;
-};
+const secondsOf =
+  (guide: Guide, clips: ReturnType<typeof readClips>["clips"], pace = 1) =>
+  (line: Line) => {
+    const clip = clips.get(lineKey(guide, line));
+    return clip ? webmSeconds(clip) : estimateSeconds(guide, line) * pace;
+  };
 
 /** 読めない所があっても、読めた所は検査する。問題があれば、すべて挙げて止まる */
 function checked(name: string) {
@@ -76,21 +75,23 @@ export function lengthText(guide: Guide, lengths: ReturnType<typeof secondsOf>[]
     const scenes = items.flatMap((item) => guide.items[item].scenes);
     const texts = lengths.map((seconds) =>
       // 間は場面と場面の間だけに入り、最後の場面の後には入らない
-      clockText(scenes.reduce(
-        (sum, scene) =>
-          sum + SCENE_GAP + compileScene(guide, scene, optionsOf(guide)[0], seconds).seconds,
-        -SCENE_GAP,
-      ))
+      clockText(
+        scenes.reduce(
+          (sum, scene) =>
+            sum + SCENE_GAP + compileScene(guide, scene, optionsOf(guide)[0], seconds).seconds,
+          -SCENE_GAP,
+        ),
+      ),
     );
     return [...new Set([texts[0], texts[texts.length - 1]])].join("〜");
   };
   const about = lengths.length > 1 ? "の見込み" : "";
   const row = (label: string, items: string[]) =>
-    `${label}：${text(items)}${about}（${
-      items.map((item) => `${item} ${text([item])}`).join("、")
-    }）`;
+    `${label}：${text(items)}${about}（${items
+      .map((item) => `${item} ${text([item])}`)
+      .join("、")}）`;
   const deep = listedItems(guide).filter((item) => !guide.main.includes(item));
-  return [row("本編", guide.main), ...deep.length ? [row("深掘り", deep)] : []].join("\n");
+  return [row("本編", guide.main), ...(deep.length ? [row("深掘り", deep)] : [])].join("\n");
 }
 
 function check(name: string) {
@@ -113,13 +114,8 @@ async function shot(name: string, dir: string, scenes: string[]) {
   }
   const seconds = secondsOf(guide, readClips(guide, cacheDir()).clips);
   try {
-    const files = await makeShots(
-      guide,
-      name,
-      seconds,
-      dir,
-      scenes,
-      (html) => openBrowser(browser, html),
+    const files = await makeShots(guide, name, seconds, dir, scenes, (html) =>
+      openBrowser(browser, html),
     );
     console.log(files.length ? files.join("\n") : "前に作ったときから変わった場面はありません");
   } finally {
@@ -144,13 +140,14 @@ function exportGuides(names: string[], file: string) {
   for (const { name, missing } of guides) {
     if (!missing.length) continue;
     const lines = missing.map(({ text }) => `  ${text}`).join("\n");
-    messages.push(
-      `声のない文があります。先に owlcast voice ${name} を呼んでください。\n${lines}`,
-    );
+    messages.push(`声のない文があります。先に owlcast voice ${name} を呼んでください。\n${lines}`);
   }
   if (messages.length) throw new Stop(messages.join("\n"));
   const clips = new Map(guides.flatMap(({ clips }) => [...clips]));
-  const html = exportHtml(guides.map(({ guide }) => guide), clips);
+  const html = exportHtml(
+    guides.map(({ guide }) => guide),
+    clips,
+  );
   try {
     writeFileSync(file, html);
   } catch {
@@ -174,9 +171,10 @@ export const parse = (args: string[]) =>
   parseArgs({ args, allowPositionals: true, strict: false, tokens: true, options: OPTIONS });
 
 /** 使い方の、違っている所。正しければ undefined */
-export function mistake(
-  { tokens, positionals: [command, name, ...rest] }: Parsed,
-): string | undefined {
+export function mistake({
+  tokens,
+  positionals: [command, name, ...rest],
+}: Parsed): string | undefined {
   let output = false;
   for (const token of tokens) {
     if (token.kind !== "option") continue;
@@ -186,7 +184,7 @@ export function mistake(
       if (value !== undefined) return `${rawName} に値は付けられません`;
     } else {
       // -o の次が別のオプションなら、書き忘れている
-      if (!value || !inlineValue && value.startsWith("-")) return MISSING_OUTPUT;
+      if (!value || (!inlineValue && value.startsWith("-"))) return MISSING_OUTPUT;
       output = true;
     }
   }
@@ -201,7 +199,10 @@ const MISSING_OUTPUT = "-o で、作ったものを置く所を書いてくだ�
 
 export async function main(args: string[]) {
   const parsed = parse(args);
-  const { values, positionals: [command, name, ...rest] } = parsed;
+  const {
+    values,
+    positionals: [command, name, ...rest],
+  } = parsed;
   if (values.help) return console.log(USAGE);
   const wrong = mistake(parsed);
   if (wrong) throw new Stop(`${wrong}\n\n${USAGE}`, 2);

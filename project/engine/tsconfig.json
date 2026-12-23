@@ -1,0 +1,17 @@
+{
+  // Node.js は型を消すだけで .ts を動かすので、消せない書き方を断る。lib は、Node 22 にある API までにする
+  "compilerOptions": {
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "lib": ["es2024", "esnext.iterator", "dom", "dom.iterable"],
+    "module": "nodenext",
+    "noEmit": true,
+    "resolveJsonModule": true,
+    "skipLibCheck": true,
+    "strict": true,
+    "target": "es2024",
+    "types": ["node"],
+    "verbatimModuleSyntax": true
+  },
+  "include": ["src", "scripts", "tests"]
+}

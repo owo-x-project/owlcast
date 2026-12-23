@@ -1,5 +1,6 @@
 // owldex-test: distribution.notices
 import assert from "node:assert/strict";
+import { test } from "vitest";
 import { notices } from "../scripts/licenses.ts";
 
 const dep = (name: string, license: string, ...texts: string[]) => ({
@@ -9,7 +10,7 @@ const dep = (name: string, license: string, ...texts: string[]) => ({
   texts,
 });
 
-Deno.test("一覧に、すべての依存の名前、ライセンス、ソースの場所を、名前の順に載せる", () => {
+test("一覧に、すべての依存の名前、ライセンス、ソースの場所を、名前の順に載せる", () => {
   const text = notices([dep("b@2", "MPL-2.0", "MPL の文面"), dep("a@1", "MIT", "MIT の文面")]);
   assert.match(
     text,
@@ -17,7 +18,7 @@ Deno.test("一覧に、すべての依存の名前、ライセンス、ソース
   );
 });
 
-Deno.test("同じ文面は 1 度だけ、当てはまる依存を添えて載せる", () => {
+test("同じ文面は 1 度だけ、当てはまる依存を添えて載せる", () => {
   const text = notices([
     dep("b@2", "MIT", "MIT の文面\r\n\r\n", "NOTICE の文面"),
     dep("a@1", "MIT", "MIT の文面\n"),
@@ -27,6 +28,6 @@ Deno.test("同じ文面は 1 度だけ、当てはまる依存を添えて載せ
   assert.match(text, /\nb@2\n-+\nNOTICE の文面\n/);
 });
 
-Deno.test("文面のない依存があれば、名前を挙げて止まる", () => {
+test("文面のない依存があれば、名前を挙げて止まる", () => {
   assert.throws(() => notices([dep("a@1", "MIT", "文面"), dep("b@2", "MIT")]), /b@2/);
 });

@@ -58,13 +58,13 @@ export function svg(
 /** icon は、Lucide の形か、共有のアイコンの data URI */
 export const iconElement = (icon: Icon | string, attributes: Record<string, string | number>) =>
   typeof icon === "string"
-    // 画像の中のスクリプトや外への読み込みが動かないよう、SVG も画像として置く
-    ? svg("image", { href: icon, ...attributes })
+    ? // 画像の中のスクリプトや外への読み込みが動かないよう、SVG も画像として置く
+      svg("image", { href: icon, ...attributes })
     : svg(
-      "svg",
-      { class: "icon", viewBox: "0 0 24 24", "aria-hidden": "true", ...attributes },
-      ...icon.map(([tag, attrs]) => svg(tag, attrs)),
-    );
+        "svg",
+        { class: "icon", viewBox: "0 0 24 24", "aria-hidden": "true", ...attributes },
+        ...icon.map(([tag, attrs]) => svg(tag, attrs)),
+      );
 
 const MARKS = {
   reason: { label: "理由", width: 48, order: 2 },
@@ -91,7 +91,11 @@ type Layer = "base" | "running" | "lit" | "stopped" | "hit" | "over" | "marks";
 
 /** 押せるようにする。Enter とスペースでも押せる */
 function pressable(element: SVGElement, label: string, press: () => void) {
-  for (const [key, value] of [["role", "button"], ["tabindex", "0"], ["aria-label", label]]) {
+  for (const [key, value] of [
+    ["role", "button"],
+    ["tabindex", "0"],
+    ["aria-label", label],
+  ]) {
     element.setAttribute(key, value);
   }
   element.addEventListener("click", press);
@@ -181,18 +185,18 @@ export class FigureView {
       {},
       ...lanes(figure),
       ...frames(figure, icons),
-      ...above ? [] : bases,
+      ...(above ? [] : bases),
       layer("base"),
       layer("running"),
       // 色を引いた札と線に重ねて出すもの
       svg(
         "g",
         { "aria-hidden": "true" },
-        ...above ? [] : highlights,
+        ...(above ? [] : highlights),
         layer("lit"),
         layer("stopped"),
       ),
-      ...above ? [...bases, svg("g", { "aria-hidden": "true" }, ...highlights)] : [],
+      ...(above ? [...bases, svg("g", { "aria-hidden": "true" }, ...highlights)] : []),
       // マークより下で押せるようにする
       layer("hit"),
       layer("over"),
@@ -249,25 +253,33 @@ export class FigureView {
     map.addEventListener("pointerup", drop);
     map.addEventListener("pointercancel", drop);
     // ドラッグで離した所を、押したことにしない。キーボードなどからのクリックは detail が 0
-    map.addEventListener("click", (event) => {
-      if (dragging && event.detail) event.stopPropagation();
-    }, { capture: true });
-    map.addEventListener("wheel", (event) => {
-      event.preventDefault();
-      const lines = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1;
-      const amount = event.ctrlKey
-        ? Math.min(MAX_PINCH, Math.max(-MAX_PINCH, event.deltaY)) * PINCH
-        : event.deltaY * lines * 0.0015;
-      const wanted = (this.#zooming?.to ?? this.#ownNow().zoom) * Math.exp(-amount);
-      const { left, top } = map.getBoundingClientRect();
-      const waiting = this.#zooming !== null;
-      this.#zooming = {
-        to: Math.min(MAX_OWN_ZOOM, Math.max(MIN_OWN_ZOOM, wanted)),
-        x: event.clientX - left,
-        y: event.clientY - top,
-      };
-      if (!waiting) this.#zoom();
-    }, { passive: false });
+    map.addEventListener(
+      "click",
+      (event) => {
+        if (dragging && event.detail) event.stopPropagation();
+      },
+      { capture: true },
+    );
+    map.addEventListener(
+      "wheel",
+      (event) => {
+        event.preventDefault();
+        const lines = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1;
+        const amount = event.ctrlKey
+          ? Math.min(MAX_PINCH, Math.max(-MAX_PINCH, event.deltaY)) * PINCH
+          : event.deltaY * lines * 0.0015;
+        const wanted = (this.#zooming?.to ?? this.#ownNow().zoom) * Math.exp(-amount);
+        const { left, top } = map.getBoundingClientRect();
+        const waiting = this.#zooming !== null;
+        this.#zooming = {
+          to: Math.min(MAX_OWN_ZOOM, Math.max(MIN_OWN_ZOOM, wanted)),
+          x: event.clientX - left,
+          y: event.clientY - top,
+        };
+        if (!waiting) this.#zoom();
+      },
+      { passive: false },
+    );
   }
 
   /** ホイールで決めた倍率へ、指している所を動かさずに、少しずつ近づける */
@@ -317,7 +329,9 @@ export class FigureView {
         svg("rect", { x, y, width: w, height: h, rx: 8 }),
         iconElement(this.#icons[node.icon!], { x: middle - 26, y: y + 14, width: 52, height: 52 }),
         svg("text", { class: "name", x: middle, y: y + 88 }, node.label),
-        ...node.note ? [svg("text", { class: "node-note", x: middle, y: y + 109 }, node.note)] : [],
+        ...(node.note
+          ? [svg("text", { class: "node-note", x: middle, y: y + 109 }, node.note)]
+          : []),
       );
     }
     // 補足がなければ、名前を札の真ん中の高さに置く
@@ -327,18 +341,19 @@ export class FigureView {
       "g",
       { class: `${className} ${node.icon ? "" : "box"}` },
       svg("rect", { x, y, width: w, height: h, rx: 8 }),
-      ...node.icon
+      ...(node.icon
         ? [iconElement(this.#icons[node.icon], { x: x + 16, y: y + 20, width: 40, height: 40 })]
-        : [],
+        : []),
       svg("text", { class: "name", x: textX, y: nameY }, node.label),
-      ...node.note ? [svg("text", { class: "node-note", x: textX, y: y + 62 }, node.note)] : [],
+      ...(node.note ? [svg("text", { class: "node-note", x: textX, y: y + 62 }, node.note)] : []),
     );
   }
 
   #marks(node: DiagramNode, marks: Mark[]) {
     const [x, y, w] = nodeBox(this.#figure, node.id);
     let right = x + w - 8;
-    const own = marks.filter(({ at }) => at.includes(node.id))
+    const own = marks
+      .filter(({ at }) => at.includes(node.id))
       .sort((a, b) => MARKS[a.kind].order - MARKS[b.kind].order);
     return svg(
       "g",
@@ -365,7 +380,7 @@ export class FigureView {
     const spoken = card && this.#spoken(state);
     const moved = spoken ? keep(spoken, plain, beside) : fit(state.view, beside);
     // カードが開く途中と閉じる途中は、間の映し方にする
-    const [zoom, left, top] = plain.map((n, i) => n + (moved[i] - n) * card / CARD_SPACE);
+    const [zoom, left, top] = plain.map((n, i) => n + ((moved[i] - n) * card) / CARD_SPACE);
     if (state.moved.count !== this.#moved.count) {
       this.#own = this.#ownNow();
       this.#returning = true;
@@ -406,29 +421,44 @@ export class FigureView {
       opacity(ring, own(state.pulses, mark.id) ?? 0);
       element.classList.toggle("opened", this.#input.opened(mark));
     }
-    this.#tokens.replaceChildren(...state.tokens.map(({ at: [cx, cy], key }) =>
-      svg(
-        "g",
-        { class: "token" },
-        svg("circle", { cx, cy, r: key ? 16 : 11 }),
-        ...key
-          ? [iconElement(this.#icons["key-round"], { x: cx - 9, y: cy - 9, width: 18, height: 18 })]
-          : [],
-      )
-    ));
+    this.#tokens.replaceChildren(
+      ...state.tokens.map(({ at: [cx, cy], key }) =>
+        svg(
+          "g",
+          { class: "token" },
+          svg("circle", { cx, cy, r: key ? 16 : 11 }),
+          ...(key
+            ? [
+                iconElement(this.#icons["key-round"], {
+                  x: cx - 9,
+                  y: cy - 9,
+                  width: 18,
+                  height: 18,
+                }),
+              ]
+            : []),
+        ),
+      ),
+    );
   }
 
   /** 話している所と、カードを開いたマークの札を囲む範囲。どちらもなければ null */
   #spoken(state: Look): Box | null {
-    const nodes = this.#figure.nodes.map(({ id }) => id).filter((id) =>
-      own(state.lit, id) ||
-      this.#marked.some(({ mark }) => mark.at.includes(id) && this.#input.showing(mark))
-    );
+    const nodes = this.#figure.nodes
+      .map(({ id }) => id)
+      .filter(
+        (id) =>
+          own(state.lit, id) ||
+          this.#marked.some(({ mark }) => mark.at.includes(id) && this.#input.showing(mark)),
+      );
     const lines = (this.#figure.lines ?? []).filter(({ id }) => own(state.highlights, id));
     const points = [
       ...nodes.flatMap((id): Point[] => {
         const [x, y, w, h] = nodeBox(this.#figure, id);
-        return [[x, y], [x + w, y + h]];
+        return [
+          [x, y],
+          [x + w, y + h],
+        ];
       }),
       ...lines.flatMap(({ id }) => linePoints(this.#figure, id)),
       ...state.tokens.map(({ at }) => at),
@@ -457,10 +487,10 @@ export class FigureView {
     const running = own(state.running, id);
     const count = own(state.counts, id);
     return [
-      ...stopped ? [badge("stopped", "停止", stopped, 56)] : [],
+      ...(stopped ? [badge("stopped", "停止", stopped, 56)] : []),
       // 入れ替わる途中では、後から出る方だけを見せる
-      ...running && !stopped ? [badge("running", "稼働", running, 56)] : [],
-      ...count ? [badge("count", count, 1, textWidth(count) * 18 + 16)] : [],
+      ...(running && !stopped ? [badge("running", "稼働", running, 56)] : []),
+      ...(count ? [badge("count", count, 1, textWidth(count) * 18 + 16)] : []),
     ];
   }
 
@@ -496,18 +526,14 @@ type Placing = [number, number, number];
 /** 範囲の全体を、映せる幅と高さの真ん中に置く */
 function fit([x, y, w, h]: Box, [width, height]: Point): Placing {
   const zoom = Math.min(width / w, height / h, MAX_ZOOM);
-  return [
-    zoom,
-    PAD + (width - w * zoom) / 2 - x * zoom,
-    PAD + (height - h * zoom) / 2 - y * zoom,
-  ];
+  return [zoom, PAD + (width - w * zoom) / 2 - x * zoom, PAD + (height - h * zoom) / 2 - y * zoom];
 }
 
 /** 範囲が映せる所に入るまで、大きさを変えずにずらす。入らないときだけ縮める */
 function keep([x, y, w, h]: Box, [before, left, top]: Placing, [width, height]: Point): Placing {
   const zoom = Math.min(before, width / w, height / h);
   const slide = (from: number, start: number, size: number, room: number) => {
-    const wanted = from + (start + size / 2) * before - size * zoom / 2;
+    const wanted = from + (start + size / 2) * before - (size * zoom) / 2;
     return Math.max(PAD, Math.min(wanted, PAD + room - size * zoom)) - start * zoom;
   };
   return [zoom, slide(left, x, w, width), slide(top, y, h, height)];
@@ -553,27 +579,29 @@ function lanes({ lanes = [], size }: Diagram) {
 function frames({ frames = [] }: Diagram, icons: Record<string, Icon | string>) {
   const depth = (id: string | undefined): number =>
     id ? 1 + depth(frames.find((frame) => frame.id === id)?.in) : 0;
-  return frames.toSorted((a, b) => depth(a.in) - depth(b.in)).map((frame) => {
-    const [x, y, width, height] = frame.box;
-    const nested = depth(frame.in);
-    if (frame.color) {
-      const { color, dashed, icon, id, label } = frame;
-      // 中に枠のある枠まで塗ると、地の色が重なって濁る
-      const tint = !dashed && !frames.some((inner) => inner.in === id);
-      const [, , labelWidth] = frameLabelBox({ ...frame, label: "" });
+  return frames
+    .toSorted((a, b) => depth(a.in) - depth(b.in))
+    .map((frame) => {
+      const [x, y, width, height] = frame.box;
+      const nested = depth(frame.in);
+      if (frame.color) {
+        const { color, dashed, icon, id, label } = frame;
+        // 中に枠のある枠まで塗ると、地の色が重なって濁る
+        const tint = !dashed && !frames.some((inner) => inner.in === id);
+        const [, , labelWidth] = frameLabelBox({ ...frame, label: "" });
+        return svg(
+          "g",
+          { class: `frame zone ${color} ${dashed ? "dashed" : ""} ${tint ? "tint" : ""}` },
+          svg("rect", { x, y, width, height }),
+          ...(icon ? [iconElement(icons[icon], { x, y, width: 32, height: 32 })] : []),
+          svg("text", { x: x + labelWidth, y: y + 23 }, label),
+        );
+      }
       return svg(
         "g",
-        { class: `frame zone ${color} ${dashed ? "dashed" : ""} ${tint ? "tint" : ""}` },
-        svg("rect", { x, y, width, height }),
-        ...icon ? [iconElement(icons[icon], { x, y, width: 32, height: 32 })] : [],
-        svg("text", { x: x + labelWidth, y: y + 23 }, label),
+        { class: `frame ${nested % 2 ? "white" : ""} ${nested ? "nested" : ""}` },
+        svg("rect", { x, y, width, height, rx: 12 }),
+        svg("text", { x: x + 20, y: y + 30 }, frame.label),
       );
-    }
-    return svg(
-      "g",
-      { class: `frame ${nested % 2 ? "white" : ""} ${nested ? "nested" : ""}` },
-      svg("rect", { x, y, width, height, rx: 12 }),
-      svg("text", { x: x + 20, y: y + 30 }, frame.label),
-    );
-  });
+    });
 }

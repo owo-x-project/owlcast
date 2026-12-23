@@ -73,7 +73,7 @@ const PLATFORMS: Record<
 export function host(): Host {
   const { platform, arch } = process;
   if (platform !== "linux") return { platform, arch };
-  // 付けないと、開いている接続の相手の名前を調べるのを待つことがある。Deno の型にはない
+  // 付けないと、開いている接続の相手の名前を調べるのを待つことがある。Node 22 の型にはない
   Object.assign(process.report, { excludeNetwork: true });
   const { header } = process.report.getReport() as { header: { glibcVersionRuntime?: string } };
   return { platform, arch, glibc: header.glibcVersionRuntime };
@@ -84,7 +84,7 @@ export function host(): Host {
 export function voicevoxPackages({ platform: os, arch, glibc } = host()): Package[] {
   const key = `${os}-${arch}`;
   const platform = PLATFORMS[key];
-  if (!platform || os === "linux" && !(Number(glibc?.split(".")[1]) >= 34)) {
+  if (!platform || (os === "linux" && !(Number(glibc?.split(".")[1]) >= 34))) {
     const libc = os === "linux" ? `（${glibc ? `glibc ${glibc}` : "glibc ではない"}）` : "";
     throw new Error(
       `声を作るのに要る VOICEVOX CORE が対応していない環境です：${os} ${arch}${libc}\n` +
@@ -98,13 +98,15 @@ export function voicevoxPackages({ platform: os, arch, glibc } = host()): Packag
   return [
     {
       name: `core-${core}`,
-      url: `${github}/VOICEVOX/voicevox_core/releases/download/${core}/` +
+      url:
+        `${github}/VOICEVOX/voicevox_core/releases/download/${core}/` +
         `voicevox_core-${platform.core[0]}-${core}.zip`,
       sha256: platform.core[1],
     },
     {
       name: `onnxruntime-${onnxruntime}`,
-      url: `${github}/VOICEVOX/onnxruntime-builder/releases/download/${runtime}/` +
+      url:
+        `${github}/VOICEVOX/onnxruntime-builder/releases/download/${runtime}/` +
         `voicevox_onnxruntime-${platform.onnxruntime[0]}-${onnxruntime}.tgz`,
       sha256: platform.onnxruntime[1],
     },
@@ -120,7 +122,8 @@ export function voicevoxPackages({ platform: os, arch, glibc } = host()): Packag
     },
     {
       name: `dictionary-${dictionary}`,
-      url: `${github}/r9y9/open_jtalk/releases/download/v1.11.1/` +
+      url:
+        `${github}/r9y9/open_jtalk/releases/download/v1.11.1/` +
         `open_jtalk_dic_utf_8-${dictionary}.tar.gz`,
       sha256: "fe6ba0e43542cef98339abdffd903e062008ea170b04e7e2a35da805902f382a",
     },
@@ -145,10 +148,12 @@ const CONSENT = `VOICEVOX を取得していません。取得するには、次
 /** OS のキャッシュの場所の中の、owlcast のフォルダ */
 export function cacheDir(env: Record<string, string | undefined> = process.env): string {
   const { HOME, LOCALAPPDATA, XDG_CACHE_HOME } = env;
-  const base = {
-    win32: LOCALAPPDATA,
-    darwin: HOME && `${HOME}/Library/Caches`,
-  }[process.platform as string] ?? (XDG_CACHE_HOME || HOME && `${HOME}/.cache`);
+  const base =
+    {
+      win32: LOCALAPPDATA,
+      darwin: HOME && `${HOME}/Library/Caches`,
+    }[process.platform as string] ??
+    (XDG_CACHE_HOME || (HOME && `${HOME}/.cache`));
   if (!base) throw new Error("キャッシュの場所が分かりません（HOME か LOCALAPPDATA がない）");
   return `${base}/owlcast`;
 }
@@ -206,8 +211,8 @@ async function unpack(url: string, bytes: Uint8Array<ArrayBuffer>, dir: string) 
   const files = url.endsWith(".zip")
     ? unzip(bytes)
     : /\.(tgz|tar\.gz)$/.test(url)
-    ? untar(new Blob([bytes]).stream())
-    : null;
+      ? untar(new Blob([bytes]).stream())
+      : null;
   if (!files) return await write(url.split("/").at(-1)!, bytes);
   // どの配布物も、バージョンの付いたフォルダ 1 つに入っているので、その 1 段を外す
   for await (const { name, body } of files) await write(name.replace(/^[^/]+\//, ""), body);

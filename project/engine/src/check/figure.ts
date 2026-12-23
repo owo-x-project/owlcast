@@ -11,9 +11,9 @@ import {
   lineLabelBox,
   linePoints,
   NAME_SIZE,
+  NOTE_SIZE,
   nodeBox,
   nodeParts,
-  NOTE_SIZE,
   type Point,
   segments,
   textWidth,
@@ -48,21 +48,27 @@ export function figureProblems(figure: Diagram): Problem[] {
     name: frame.label,
     owner: frame,
   }));
-  const lineLabels: Placed[] = lines.filter(({ label }) => label).map((line) => ({
-    box: lineLabelBox(figure, line),
-    name: line.label!,
-    owner: line,
-  }));
+  const lineLabels: Placed[] = lines
+    .filter(({ label }) => label)
+    .map((line) => ({
+      box: lineLabelBox(figure, line),
+      name: line.label!,
+      owner: line,
+    }));
   const labels: Placed[] = [
-    ...frames.map((frame): Placed => ({
-      box: frameLabelBox(frame),
-      name: frame.label,
-      owner: frame,
-    })),
-    ...laneBoxes.map((lane): Placed => ({
-      ...lane,
-      box: [0, lane.box[1], LANE_LABEL_WIDTH, LANE_HEIGHT],
-    })),
+    ...frames.map(
+      (frame): Placed => ({
+        box: frameLabelBox(frame),
+        name: frame.label,
+        owner: frame,
+      }),
+    ),
+    ...laneBoxes.map(
+      (lane): Placed => ({
+        ...lane,
+        box: [0, lane.box[1], LANE_LABEL_WIDTH, LANE_HEIGHT],
+      }),
+    ),
     ...lineLabels,
   ];
 
@@ -91,7 +97,7 @@ export function figureProblems(figure: Diagram): Problem[] {
   // 線
   const inWay = [
     ...cards.flatMap((card, i) =>
-      nodeParts(figure, nodes[i].id).map((box): Placed => ({ ...card, box }))
+      nodeParts(figure, nodes[i].id).map((box): Placed => ({ ...card, box })),
     ),
     ...labels,
   ];

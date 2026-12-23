@@ -29,9 +29,11 @@ export async function* untar(gzip: ReadableStream<Uint8Array<ArrayBuffer>>): Asy
       if (head[0] === 0) return;
       const size = parseInt(text(head.subarray(124, 136)), 8);
       const body = await take(Math.ceil(size / 512) * 512);
-      const [name, type, prefix] = [[0, 100], [156, 157], [345, 500]].map(([a, b]) =>
-        text(head.subarray(a, b))
-      );
+      const [name, type, prefix] = [
+        [0, 100],
+        [156, 157],
+        [345, 500],
+      ].map(([a, b]) => text(head.subarray(a, b)));
       if (type === "0" || type === "") {
         yield { name: prefix ? `${prefix}/${name}` : name, body: body.subarray(0, size) };
       }

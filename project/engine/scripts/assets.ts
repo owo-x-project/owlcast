@@ -1,20 +1,29 @@
 // ページに入れる JavaScript と CSS、アイコン、ライセンスの文面を dist/assets.json にまとめる。
-// 実行ファイルの中ではバンドルできず、lucide-static は丸ごと入れると 60 MB あるため、先に作っておく。
-const read = (path: string) => Deno.readTextFile(new URL(path, import.meta.url));
+// lucide-static は丸ごと入れると 60 MB あるため、使う部分だけを先に取り出しておく。
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { build } from "esbuild";
+
+const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 const lucide = (file: string) => read(import.meta.resolve(`lucide-static/${file}`));
 
-const { success, stdout, stderr } = await new Deno.Command(Deno.execPath(), {
-  args: ["bundle", "--quiet", "--platform=browser", "--format=iife", "--minify"]
-    .concat(`${import.meta.dirname}/../src/viewer/main.ts`),
-}).output();
-if (!success) throw new Error(new TextDecoder().decode(stderr));
+const { outputFiles } = await build({
+  entryPoints: [fileURLToPath(new URL("../src/viewer/main.ts", import.meta.url))],
+  bundle: true,
+  charset: "utf8",
+  format: "iife",
+  minify: true,
+  target: "es2022",
+  write: false,
+});
 
 const assets = {
-  script: new TextDecoder().decode(stdout),
-  style: await read("../src/viewer/style.css"),
-  icons: JSON.parse(await lucide("icon-nodes.json")),
-  notices: `owlcast (MIT OR Apache-2.0)\n\n${await read("../../../LICENSE-MIT")}\n` +
-    `Lucide https://lucide.dev/\n\n${await lucide("LICENSE")}`,
+  script: outputFiles[0].text,
+  style: read("../src/viewer/style.css"),
+  icons: JSON.parse(lucide("icon-nodes.json")),
+  notices:
+    `owlcast (MIT OR Apache-2.0)\n\n${read("../../../LICENSE-MIT")}\n` +
+    `Lucide https://lucide.dev/\n\n${lucide("LICENSE")}`,
 };
-await Deno.mkdir(new URL("../dist", import.meta.url), { recursive: true });
-await Deno.writeTextFile(new URL("../dist/assets.json", import.meta.url), JSON.stringify(assets));
+mkdirSync(new URL("../dist/", import.meta.url), { recursive: true });
+writeFileSync(new URL("../dist/assets.json", import.meta.url), JSON.stringify(assets));

@@ -10,7 +10,7 @@
 
 ## フォルダの分け方
 
-- `project/engine/`: TypeScript のソース、テスト、ビルド。`deno task` はここで動かす（`mise run test` などは、どこからでも動く）。画面の見た目の決まり（`DESIGN.md`、`PRODUCT.md`）もここに置き、impeccable もここで動かす。
+- `project/engine/`: TypeScript のソース、テスト、ビルド。`npm run` はここで動かす（`mise run test` などは、どこからでも動き、依存も入れる）。画面の見た目の決まり（`DESIGN.md`、`PRODUCT.md`）もここに置き、impeccable もここで動かす。
 - `plugin/owlcast/`: 配るプラグイン。スキルと起動スクリプト。
 - ルートには、ルートになければ働かないものと、ライセンス、README だけを置く。
 

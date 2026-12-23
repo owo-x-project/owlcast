@@ -17,20 +17,22 @@ export function missingNames(guide: Guide, scene: Scene, seconds: Seconds): Miss
     const [what, ids, has] = targetsOf(motion);
     if (!ids.length) return [];
     const shown = optionsOf(guide).flatMap((option) => layers(guide.figures, figures, option));
-    return ids.filter((id) => !shown.some((key) => has(guide.figures[key], id)))
+    return ids
+      .filter((id) => !shown.some((key) => has(guide.figures[key], id)))
       .map((id) => ({ motion, name: `今の図に${what}が見つかりません：${id}` }));
   });
 }
 
 /** 長さごとに見つからない名前を、どの長さでも見つからないものと、長さによるものに分ける */
 function compare(guide: Guide, scene: Scene, lengths: Seconds[]) {
-  const found = lengths.map((seconds) =>
-    new Map(
-      missingNames(guide, scene, seconds).map(({ motion, name }) => {
-        const problem = problemAt(motion, name);
-        return [JSON.stringify(problem), problem];
-      }),
-    )
+  const found = lengths.map(
+    (seconds) =>
+      new Map(
+        missingNames(guide, scene, seconds).map(({ motion, name }) => {
+          const problem = problemAt(motion, name);
+          return [JSON.stringify(problem), problem];
+        }),
+      ),
   );
   const all = [...new Map(found.flatMap((names) => [...names]))];
   const isAlways = ([key]: [string, Problem]) => found.every((names) => names.has(key));
@@ -51,7 +53,8 @@ export function lateNames(guide: Guide, scenes: Scene[], lengths: Seconds[]): Pr
     const { always, some } = compare(guide, scene, lengths);
     return [
       ...always.filter(([key]) => !wrong.has(key)).map(([, problem]) => problem),
-      ...some.filter(([key]) => !wrong.has(key))
+      ...some
+        .filter(([key]) => !wrong.has(key))
         .map(([, p]) => ({ ...p, message: `声の長さによっては、${p.message}` })),
     ];
   });

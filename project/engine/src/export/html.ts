@@ -30,10 +30,15 @@ export const UI_ICONS = [
 
 /** 図に付けるマーク。ページに出さない中身は入れない */
 export const marksOf = (guide: Guide): Mark[] =>
-  ([["reason", guide.reasons], ["risk", guide.risks], ["open-item", guide["open-items"]]] as const)
-    .flatMap(([kind, items]) =>
-      Object.entries(items).flatMap(([id, { at }]) => at ? [{ id, kind, at }] : [])
-    );
+  (
+    [
+      ["reason", guide.reasons],
+      ["risk", guide.risks],
+      ["open-item", guide["open-items"]],
+    ] as const
+  ).flatMap(([kind, items]) =>
+    Object.entries(items).flatMap(([id, { at }]) => (at ? [{ id, kind, at }] : [])),
+  );
 
 /**
  * clips は、クリップの名前（lineKey）から WebM を引く。
@@ -57,14 +62,14 @@ export function exportHtml(
   const speakers = guides.flatMap(spokenLines).map(({ speaker }) => speaker);
   const credits = (Object.keys(CREDITS) as Speaker[]).filter((s) => speakers.includes(s));
   const script = `globalThis.page=${JSON.stringify(page)};${assets.script}`;
-  const audio = used.map((key) =>
-    `<audio src="${dataUri("audio/webm", clips.get(key)!)}"></audio>`
+  const audio = used.map(
+    (key) => `<audio src="${dataUri("audio/webm", clips.get(key)!)}"></audio>`,
   );
   return `<!DOCTYPE html>
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<title>${escape(guides.map(({ title }) => title).join("、"))}</title>
+<title>${escapeHtml(guides.map(({ title }) => title).join("、"))}</title>
 <!--
 ${assets.notices}
 -->
@@ -91,12 +96,9 @@ ${assets.notices}
 <button id="next" aria-label="次の場面"></button>
 <div id="ticks" role="group" aria-label="場面"></div>
 <button id="unmute" hidden>声を鳴らす</button>
-<label id="speed">速さ<select id="rate" autocomplete="off">${
-    RATES.map((rate) =>
-      `<option value="${rate}"${rate === "1.0" ? " selected" : ""}>${rate}×</option>`
-    )
-      .join("")
-  }</select></label>
+<label id="speed">速さ<select id="rate" autocomplete="off">${RATES.map(
+    (rate) => `<option value="${rate}"${rate === "1.0" ? " selected" : ""}>${rate}×</option>`,
+  ).join("")}</select></label>
 <div id="credits">${credits.map((speaker) => CREDITS[speaker]).join("<br>")}</div>
 </div>
 ${audio.join("\n")}
@@ -110,7 +112,7 @@ function dataUri(type: string, body: string | Uint8Array<ArrayBuffer>): string {
   return `data:${type};base64,${Buffer.from(body).toString("base64")}`;
 }
 
-function escape(text: string): string {
+function escapeHtml(text: string): string {
   return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 }
 
@@ -120,24 +122,30 @@ function pageGuide(guide: Guide, pageLine: (guide: Guide, line: Line) => PageLin
   const items = Object.fromEntries(
     listedItems(guide).map((id) => {
       const { title, scenes } = guide.items[id];
-      return [id, {
-        title,
-        scenes: scenes.map((scene) => ({
-          ...scene,
-          lines: scene.lines.map((line) => pageLine(guide, line)),
-        })),
-      }];
+      return [
+        id,
+        {
+          title,
+          scenes: scenes.map((scene) => ({
+            ...scene,
+            lines: scene.lines.map((line) => pageLine(guide, line)),
+          })),
+        },
+      ];
     }),
   );
   const scenes = Object.values(items).flatMap(({ scenes }) => scenes);
   const lines = scenes.flatMap(({ lines }) => lines);
-  const shown = inside([...lines.flatMap(({ motion }) => motion), ...Object.values(motions).flat()])
-    .flatMap((motion) => "show" in motion ? [motion.show] : []);
+  const shown = inside([
+    ...lines.flatMap(({ motion }) => motion),
+    ...Object.values(motions).flat(),
+  ]).flatMap((motion) => ("show" in motion ? [motion.show] : []));
   const figures = pick(
     guide.figures,
     shownFigures(guide, [...scenes.map(({ figure }) => figure), ...shown]),
   );
-  const proofs = [scenes, ...[reasons, risks, faq].map((items) => Object.values(items))].flat()
+  const proofs = [scenes, ...[reasons, risks, faq].map((items) => Object.values(items))]
+    .flat()
     .flatMap(({ evidence = [] }) => evidence);
   return {
     title,
@@ -158,7 +166,10 @@ function pageGuide(guide: Guide, pageLine: (guide: Guide, line: Line) => PageLin
     faq,
     "open-items": without(guide["open-items"], "source"),
     // 用語は、ほかの解説と共有しているので、この解説で使うものだけを入れる
-    glossary: pick(guide.glossary, lines.flatMap(({ terms = [] }) => terms.map((t) => t.term))),
+    glossary: pick(
+      guide.glossary,
+      lines.flatMap(({ terms = [] }) => terms.map((t) => t.term)),
+    ),
   };
 }
 

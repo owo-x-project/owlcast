@@ -33,7 +33,12 @@ export const fileOf = (value: object) => places.get(value)!.file;
 /** 読んでいるファイル。見つけた問題を、行を付けて problems に足す。 */
 export class Source {
   #lines = new LineCounter();
-  constructor(readonly file: string, readonly problems: Problem[]) {}
+  readonly file: string;
+  readonly problems: Problem[];
+  constructor(file: string, problems: Problem[]) {
+    this.file = file;
+    this.problems = problems;
+  }
 
   /** ファイルを読んで確かめる。ファイルの問題か、YAML の書き間違いがあれば中身は見ない。 */
   read<T>(parse: Parse<T>): T | undefined {
@@ -95,7 +100,8 @@ export const number: Parse<number> = (node, source) =>
 
 /** 数のうち、ok に合うもの。rule は、合わないときに伝える決まり */
 export const numberWhere =
-  (rule: string, ok: (value: number) => boolean): Parse<number> => (node, source) => {
+  (rule: string, ok: (value: number) => boolean): Parse<number> =>
+  (node, source) => {
     const value = number(node, source);
     return value === undefined || ok(value)
       ? value
@@ -121,76 +127,87 @@ export const name: Parse<string> = (node, source) => {
 
 /** 決まった名前のどれか。known がなければ（指す先が読めていなければ）確かめない。 */
 export const oneOf =
-  (what: string, known: Iterable<string> | undefined): Parse<string> => (node, source) => {
+  (what: string, known: Iterable<string> | undefined): Parse<string> =>
+  (node, source) => {
     const value = text(node, source);
     return value === undefined || !known || [...known].includes(value)
       ? value
       : source.problem(node, `${what}が見つかりません：${value}`);
   };
 
-export const list = <T>(item: Parse<T>, length?: number): Parse<T[]> => (node, source) => {
-  if (!isSeq(node)) return source.problem(node, "[ ] か - で並べて書いてください");
-  if (length !== undefined && node.items.length !== length) {
-    return source.problem(node, `${length} つ並べて書いてください`);
-  }
-  return complete(node.items.map((child) => item(child as Node, source)));
-};
+export const list =
+  <T>(item: Parse<T>, length?: number): Parse<T[]> =>
+  (node, source) => {
+    if (!isSeq(node)) return source.problem(node, "[ ] か - で並べて書いてください");
+    if (length !== undefined && node.items.length !== length) {
+      return source.problem(node, `${length} つ並べて書いてください`);
+    }
+    return complete(node.items.map((child) => item(child as Node, source)));
+  };
 
-export const filled = <T>(items: Parse<T[]>, least = 1): Parse<T[]> => (node, source) => {
-  const values = items(node, source);
-  return values && values.length < least
-    ? source.problem(node, `${least} つ以上書いてください`)
-    : values;
-};
+export const filled =
+  <T>(items: Parse<T[]>, least = 1): Parse<T[]> =>
+  (node, source) => {
+    const values = items(node, source);
+    return values && values.length < least
+      ? source.problem(node, `${least} つ以上書いてください`)
+      : values;
+  };
 
 /** 並べた名前か、並べたものの id が重なっていないこと */
-export const distinct = <T>(items: Parse<T[]>): Parse<T[]> => (node, source) => {
-  const seen = new Set<unknown>();
-  for (const item of isSeq(node) ? node.items : []) {
-    const key = isMap(item) ? item.get("id") : isScalar(item) ? item.value : undefined;
-    if (key !== undefined && seen.has(key)) {
-      source.problem(item as Node, `名前が重なっています：${key}`);
+export const distinct =
+  <T>(items: Parse<T[]>): Parse<T[]> =>
+  (node, source) => {
+    const seen = new Set<unknown>();
+    for (const item of isSeq(node) ? node.items : []) {
+      const key = isMap(item) ? item.get("id") : isScalar(item) ? item.value : undefined;
+      if (key !== undefined && seen.has(key)) {
+        source.problem(item as Node, `名前が重なっています：${key}`);
+      }
+      seen.add(key);
     }
-    seen.add(key);
-  }
-  return items(node, source);
-};
+    return items(node, source);
+  };
 
 /** 1 つだけのときは、並べずに書ける */
-export const oneOrMore = <T>(item: Parse<T>): Parse<T[]> => (node, source) =>
-  isSeq(node) ? list(item)(node, source) : complete([item(node, source)]);
+export const oneOrMore =
+  <T>(item: Parse<T>): Parse<T[]> =>
+  (node, source) =>
+    isSeq(node) ? list(item)(node, source) : complete([item(node, source)]);
 
 function complete<T>(values: (T | undefined)[]): T[] | undefined {
-  return values.includes(undefined) ? undefined : values as T[];
+  return values.includes(undefined) ? undefined : (values as T[]);
 }
 
 type Shape = Record<string, Parse<unknown>>;
 type Values<S extends Shape> = { [K in keyof S]: S[K] extends Parse<infer T> ? T : never };
 
-export const object = <R extends Shape, O extends Shape>(
-  required: R,
-  optional: O = {} as O,
-): Parse<Values<R> & Partial<Values<O>>> =>
-(node, source) => {
-  if (!isMap(node)) return source.problem(node, "キーと値で書いてください");
-  const shape: Shape = { ...required, ...optional };
-  const out: Record<string, unknown> = {};
-  const before = source.problems.length;
-  for (const [key, value, keyNode] of entries(node)) {
-    if (Object.hasOwn(shape, key)) out[key] = shape[key](value, source);
-    else source.problem(keyNode, `知らないキーです：${key}`);
-  }
-  for (const key of Object.keys(required)) {
-    if (!node.has(key)) source.problem(node, `${key} がありません`);
-  }
-  if (source.problems.length > before) return;
-  source.place(out, node);
-  return out as Values<R> & Partial<Values<O>>;
-};
+export const object =
+  <R extends Shape, O extends Shape>(
+    required: R,
+    optional: O = {} as O,
+  ): Parse<Values<R> & Partial<Values<O>>> =>
+  (node, source) => {
+    if (!isMap(node)) return source.problem(node, "キーと値で書いてください");
+    const shape: Shape = { ...required, ...optional };
+    const out: Record<string, unknown> = {};
+    const before = source.problems.length;
+    for (const [key, value, keyNode] of entries(node)) {
+      if (Object.hasOwn(shape, key)) out[key] = shape[key](value, source);
+      else source.problem(keyNode, `知らないキーです：${key}`);
+    }
+    for (const key of Object.keys(required)) {
+      if (!node.has(key)) source.problem(node, `${key} がありません`);
+    }
+    if (source.problems.length > before) return;
+    source.place(out, node);
+    return out as Values<R> & Partial<Values<O>>;
+  };
 
 /** キーを自由に書けるもの。中身がコメントだけのファイルは、空として読む */
 export const record =
-  <T>(item: Parse<T>, key: Parse<string> = word): Parse<Record<string, T>> => (node, source) => {
+  <T>(item: Parse<T>, key: Parse<string> = word): Parse<Record<string, T>> =>
+  (node, source) => {
     if (node === null) return {};
     if (!isMap(node)) return source.problem(node, "キーと値で書いてください");
     const all = entries(node).map(([name, valueNode, keyNode]) => {
@@ -209,6 +226,6 @@ const word: Parse<string> = (node, source) =>
 export function entries(map: YAMLMap): [string, Node | null, Node][] {
   return map.items.map((pair) => {
     const key = pair.key as Node;
-    return [String(isScalar(key) ? key.source ?? key.value : key), pair.value as Node, key];
+    return [String(isScalar(key) ? (key.source ?? key.value) : key), pair.value as Node, key];
   });
 }

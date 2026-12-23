@@ -14,8 +14,9 @@ export const VOICE = { styles: STYLES, query: QUERY, versions: VERSIONS, bitrate
 
 // owldex-impl: voice.readings
 export function applyReadings(text: string, readings: Record<string, string>): string {
-  const words = Object.keys(readings).sort((a, b) => b.length - a.length)
-    .map((word) => word.replace(/[\\^$.*+?()[\]{}|\/]/g, "\\$&"));
+  const words = Object.keys(readings)
+    .sort((a, b) => b.length - a.length)
+    .map((word) => word.replace(/[\\^$.*+?()[\]{}|/]/g, "\\$&"));
   if (!words.length) return text;
   return text.replace(new RegExp(words.join("|"), "g"), (word) => readings[word]);
 }
@@ -24,7 +25,9 @@ export function applyReadings(text: string, readings: Record<string, string>): s
 /** text は、spokenText の返す文 */
 export function clipKey(text: string, speaker: Speaker, voice = VOICE): string {
   const { styles, ...rest } = voice;
-  return createHash("sha256").update(JSON.stringify([text, styles[speaker], rest])).digest("hex");
+  return createHash("sha256")
+    .update(JSON.stringify([text, styles[speaker], rest]))
+    .digest("hex");
 }
 
 /** 半角の空白と、その両隣の、英字、数字、記号の続き。日本語に接する側は空になる */
@@ -37,9 +40,8 @@ const isNumber = (word: string) => /\p{Nd}/u.test(word) && !/\p{L}/u.test(word);
  * 読み方は、空白を含む語にも当たるよう、詰める前の文に当てる
  */
 export const spokenText = (guide: Guide, line: Line) =>
-  applyReadings(line.text, guide.readings).replace(
-    GAP,
-    (gap, before, after) => before && after && isNumber(before) === isNumber(after) ? gap : before,
+  applyReadings(line.text, guide.readings).replace(GAP, (gap, before, after) =>
+    before && after && isNumber(before) === isNumber(after) ? gap : before,
   );
 
 export const lineKey = (guide: Guide, line: Line) => clipKey(spokenText(guide, line), line.speaker);

@@ -54,7 +54,7 @@ function mergeOptions(guide: Guide, found: Problem[][]): Problem[] {
     problems.flatMap((problem) => {
       if (found.every((others) => others.some(same(problem)))) return i ? [] : [problem];
       return [{ ...problem, message: `${problem.message}（案：${guide.options![i].name}）` }];
-    })
+    }),
   );
 }
 
@@ -75,8 +75,9 @@ function stillLines(scene: CompiledScene, lines: Line[]): Problem[] {
   let sameFigure = 0;
   for (const [i, { start }] of scene.lines.entries()) {
     const end = (scene.lines[i + 1]?.start ?? scene.seconds + JUST) - JUST;
-    const looks = [start, ...times.filter((t) => t > start && t < end), end]
-      .map((t) => lookAt(scene, t));
+    const looks = [start, ...times.filter((t) => t > start && t < end), end].map((t) =>
+      lookAt(scene, t),
+    );
     same = looks.every(({ all }) => all === before.all) ? same + 1 : 1;
     sameFigure = looks.every(({ figure }) => figure === before.figure) ? sameFigure + 1 : 1;
     before = looks.at(-1)!;
@@ -94,7 +95,7 @@ function stillLines(scene: CompiledScene, lines: Line[]): Problem[] {
 /** 動きが指す名前が 1 つでも図にあれば、出ている */
 function appears(scene: CompiledScene, { motion }: Event, state: State): boolean {
   const [, ids, has] = targetsOf(motion);
-  const shown = [state.figure, ...state.board ? [state.board.figure] : []];
+  const shown = [state.figure, ...(state.board ? [state.board.figure] : [])];
   return !ids.length || ids.some((id) => shown.some((key) => has(scene.figures[key], id)));
 }
 
@@ -126,22 +127,27 @@ function changes(guide: Guide, scene: CompiledScene, event: Event): boolean {
   const end = start + seconds;
   if ("pulse" in motion) {
     return motion.pulse.some((id) =>
-      [start, end].some((t) => glows(guide, scene, stateAt(scene, t), id))
+      [start, end].some((t) => glows(guide, scene, stateAt(scene, t), id)),
     );
   }
   const [, ids] = targetsOf(motion);
   // 先に寄っておいて、後から出すこともある
-  const later = scene.events.filter((other) => other.start >= start)
+  const later = scene.events
+    .filter((other) => other.start >= start)
     .map((other) => other.start + other.seconds);
-  const seen = !ids.length || [start, end, ...later].some((t) => {
-    const state = stateAt(scene, t);
-    return ids.some((id) => isSeen(scene, state, id, motion));
-  });
+  const seen =
+    !ids.length ||
+    [start, end, ...later].some((t) => {
+      const state = stateAt(scene, t);
+      return ids.some((id) => isSeen(scene, state, id, motion));
+    });
   if (!seen) return false;
   const without = { ...scene, events: scene.events.filter((other) => other !== event) };
-  return [start, end].some((t) => lookAt(scene, t).all !== lookAt(without, t).all) ||
+  return (
+    [start, end].some((t) => lookAt(scene, t).all !== lookAt(without, t).all) ||
     // 途中で切れて姿が変わらないものは、切れる方だけを問題にする
-    scene.events.some((other) => cuts(guide, scene, event, other));
+    scene.events.some((other) => cuts(guide, scene, event, other))
+  );
 }
 
 /** マークは、出ている図の、出ているノードに付いているときだけ見える。画面の部品は、中身があるときだけ出る */
@@ -152,10 +158,11 @@ function glows(guide: Guide, scene: CompiledScene, state: State, id: string): bo
   const shown = guide.figures[state.figure];
   const [base] = state.figure.split(".");
   return [guide.reasons, guide.risks, guide["open-items"]]
-    .flatMap((items) => Object.hasOwn(items, id) ? items[id].at ?? [] : [])
-    .some((at) =>
-      shown.type === "diagram" &&
-      shown.nodes.some((node) => at === `${base}.${node.id}` && isSeen(scene, state, node.id))
+    .flatMap((items) => (Object.hasOwn(items, id) ? (items[id].at ?? []) : []))
+    .some(
+      (at) =>
+        shown.type === "diagram" &&
+        shown.nodes.some((node) => at === `${base}.${node.id}` && isSeen(scene, state, node.id)),
     );
 }
 
@@ -206,8 +213,9 @@ function cuts(guide: Guide, scene: CompiledScene, event: Event, next: Event): bo
   if ("count" in a) return "count" in b && a.count.at === b.count.at;
   const figure = scene.figures[state.figure];
   const nodes = ({ motion }: Event) =>
-    ("stop" in motion ? motion.stop : "start" in motion ? motion.start : [])
-      .flatMap((id) => nodesIn(figure, id));
+    ("stop" in motion ? motion.stop : "start" in motion ? motion.start : []).flatMap((id) =>
+      nodesIn(figure, id),
+    );
   if (share(nodes(event), nodes(next))) return true;
   const at = ({ motion }: Event) =>
     "spawn" in motion ? motion.spawn.at : "remove" in motion ? motion.remove.at : undefined;

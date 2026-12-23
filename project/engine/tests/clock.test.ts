@@ -1,5 +1,6 @@
 // owldex-test: viewer.speed
 import assert from "node:assert/strict";
+import { test } from "vitest";
 import { Clock } from "../src/viewer/clock.ts";
 import { Voice } from "../src/viewer/voice.ts";
 
@@ -9,7 +10,7 @@ function manual() {
   return { real, clock: new Clock(() => real.seconds) };
 }
 
-Deno.test("速さ 2.0 では、実際の 1 秒で 2 秒進む", () => {
+test("速さ 2.0 では、実際の 1 秒で 2 秒進む", () => {
   const { real, clock } = manual();
   clock.rate = 2;
   clock.play();
@@ -17,7 +18,7 @@ Deno.test("速さ 2.0 では、実際の 1 秒で 2 秒進む", () => {
   assert.equal(clock.now(), 2);
 });
 
-Deno.test("途中で速さを変えても、時刻が飛ばない", () => {
+test("途中で速さを変えても、時刻が飛ばない", () => {
   const { real, clock } = manual();
   clock.play();
   real.seconds += 3;
@@ -27,7 +28,7 @@ Deno.test("途中で速さを変えても、時刻が飛ばない", () => {
   assert.equal(clock.now(), 4);
 });
 
-Deno.test("止めている間は進まず、続きから進む", () => {
+test("止めている間は進まず、続きから進む", () => {
   const { real, clock } = manual();
   real.seconds += 1;
   assert.equal(clock.now(), 0);
@@ -42,7 +43,7 @@ Deno.test("止めている間は進まず、続きから進む", () => {
   assert.equal(clock.now(), 2);
 });
 
-Deno.test("seek は、再生中でも止めていても、その時刻に移る", () => {
+test("seek は、再生中でも止めていても、その時刻に移る", () => {
   const { real, clock } = manual();
   clock.seek(5);
   assert.equal(clock.now(), 5);
@@ -79,7 +80,7 @@ function fakeAudio(play: () => Promise<void> = () => Promise.resolve()) {
 }
 const LINE = { clip: 0, start: 10, seconds: 3 };
 
-Deno.test("文の途中から始めると、声も同じ所から、同じ速さで、高さを変えずに鳴る", () => {
+test("文の途中から始めると、声も同じ所から、同じ速さで、高さを変えずに鳴る", () => {
   const { clock } = manual();
   const audio = fakeAudio();
   clock.rate = 1.5;
@@ -99,7 +100,7 @@ Deno.test("文の途中から始めると、声も同じ所から、同じ速さ
   assert.ok(audio.paused);
 });
 
-Deno.test("声が鳴り始めるまで文の頭で待ち、鳴り始めたら声に合わせて進む", () => {
+test("声が鳴り始めるまで文の頭で待ち、鳴り始めたら声に合わせて進む", () => {
   const { real, clock } = manual();
   const audio = fakeAudio();
   const voice = new Voice([audio]);
@@ -119,7 +120,7 @@ Deno.test("声が鳴り始めるまで文の頭で待ち、鳴り始めたら声
   assert.equal(clock.now(), 11);
 });
 
-Deno.test("声が進まなければ、3 秒で待つのをやめ、時計だけで進む", () => {
+test("声が進まなければ、3 秒で待つのをやめ、時計だけで進む", () => {
   const { real, clock } = manual();
   const voice = new Voice([fakeAudio()]);
   clock.seek(10);
@@ -133,7 +134,7 @@ Deno.test("声が進まなければ、3 秒で待つのをやめ、時計だけ�
   assert.equal(clock.now(), 11);
 });
 
-Deno.test("待っている間に止めて、また再生しても、その時刻から進む", () => {
+test("待っている間に止めて、また再生しても、その時刻から進む", () => {
   const { real, clock } = manual();
   clock.seek(10);
   clock.play();
@@ -146,8 +147,12 @@ Deno.test("待っている間に止めて、また再生しても、その時刻
   assert.equal(clock.now(), 11);
 });
 
-Deno.test("声が少し遅れても、時計は戻らず、遅く進んで声に追いつかれる", () => {
-  for (const [rate, late] of [[1, 0.3], [2, 0.3], [1, -0.3]]) {
+test("声が少し遅れても、時計は戻らず、遅く進んで声に追いつかれる", () => {
+  for (const [rate, late] of [
+    [1, 0.3],
+    [2, 0.3],
+    [1, -0.3],
+  ]) {
     const { real, clock } = manual();
     const audio = fakeAudio();
     const voice = new Voice([audio]);
@@ -161,17 +166,17 @@ Deno.test("声が少し遅れても、時計は戻らず、遅く進んで声に
     let before = clock.now();
     for (let i = 1; i <= 240; i++) {
       real.seconds += 1 / 60;
-      audio.currentTime = i * rate / 60 - late;
+      audio.currentTime = (i * rate) / 60 - late;
       voice.follow(clock, [line]);
       const passed = clock.now() - before;
-      assert.ok(passed > 0.8 * rate / 60 && passed < 1.2 * rate / 60, `${passed} 秒進んだ`);
+      assert.ok(passed > (0.8 * rate) / 60 && passed < (1.2 * rate) / 60, `${passed} 秒進んだ`);
       before = clock.now();
     }
     assert.ok(Math.abs(clock.now() - 10 - audio.currentTime) < 0.051);
   }
 });
 
-Deno.test("声が大きく遅れたら、時計を声の位置に合わせる", () => {
+test("声が大きく遅れたら、時計を声の位置に合わせる", () => {
   const { real, clock } = manual();
   const audio = fakeAudio();
   const voice = new Voice([audio]);
@@ -191,7 +196,7 @@ Deno.test("声が大きく遅れたら、時計を声の位置に合わせる", 
   assert.equal(clock.now(), 11.5);
 });
 
-Deno.test("ブラウザーが声を止めても、時計は進む", async () => {
+test("ブラウザーが声を止めても、時計は進む", async () => {
   const { real, clock } = manual();
   const audio = fakeAudio(() => Promise.reject(new DOMException("", "NotAllowedError")));
   const voice = new Voice([audio]);
@@ -204,7 +209,7 @@ Deno.test("ブラウザーが声を止めても、時計は進む", async () => 
   assert.equal(clock.now(), 12);
 });
 
-Deno.test("文が替わると前の声を止め、間では何も鳴らさない", () => {
+test("文が替わると前の声を止め、間では何も鳴らさない", () => {
   const { real, clock } = manual();
   const [first, second] = [fakeAudio(), fakeAudio()];
   const voice = new Voice([first, second]);
@@ -222,7 +227,7 @@ Deno.test("文が替わると前の声を止め、間では何も鳴らさない
   assert.ok(first.paused && !second.paused);
 });
 
-Deno.test("続けて再生していて次の文に気づくのが遅れても、文の始めから鳴らす", () => {
+test("続けて再生していて次の文に気づくのが遅れても、文の始めから鳴らす", () => {
   const { real, clock } = manual();
   const [first, second] = [fakeAudio(), fakeAudio()];
   const voice = new Voice([first, second]);
@@ -245,23 +250,23 @@ Deno.test("続けて再生していて次の文に気づくのが遅れても、
   assert.ok(Math.abs(second.currentTime - 0.48) < 1e-9);
 });
 
-Deno.test("更新が 1 秒おきでも、短い文を飛ばさず、頭から順に鳴らす", () => {
+test("更新が 1 秒おきでも、短い文を飛ばさず、頭から順に鳴らす", () => {
   for (const rate of [1, 2]) {
     const { real, clock } = manual();
     const played: number[] = [];
     // ブラウザーが声を止めていても、同じ順に進む
-    const clips: ReturnType<typeof fakeAudio>[] = Array.from(
-      { length: 4 },
-      (_, i) =>
-        fakeAudio(() => {
-          assert.equal(clips[i].currentTime, 0, "文の頭が欠けた");
-          played.push(i);
-          return refuse();
-        }),
+    const clips: ReturnType<typeof fakeAudio>[] = Array.from({ length: 4 }, (_, i) =>
+      fakeAudio(() => {
+        assert.equal(clips[i].currentTime, 0, "文の頭が欠けた");
+        played.push(i);
+        return refuse();
+      }),
     );
     const voice = new Voice(clips);
     const lines = [2, 0.4, 0.3, 0.5].map((seconds, clip) => ({ clip, seconds, start: 0 }));
-    lines.forEach((line, i) => line.start = i && lines[i - 1].start + lines[i - 1].seconds + 0.32);
+    lines.forEach(
+      (line, i) => (line.start = i && lines[i - 1].start + lines[i - 1].seconds + 0.32),
+    );
     clock.rate = rate;
     clock.play();
     for (let i = 0; i < 10; i++, real.seconds += 1) voice.follow(clock, lines);
@@ -270,7 +275,7 @@ Deno.test("更新が 1 秒おきでも、短い文を飛ばさず、頭から順
   }
 });
 
-Deno.test("声のない文も、落ちずに、同じ長さで進む", () => {
+test("声のない文も、落ちずに、同じ長さで進む", () => {
   const { real, clock } = manual();
   const voice = new Voice([]);
   const lines = [{ clip: -1, start: 0, seconds: 1 }];

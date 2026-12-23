@@ -15,8 +15,8 @@ import {
   filled,
   list,
   NAME,
-  name,
   NAME_RULE,
+  name,
   object,
   oneOf,
   type Parse,
@@ -30,19 +30,22 @@ import { motion, type Names, script } from "./script.ts";
 import type { Diagram, Figure, Guide, Motion, Problem, Scene } from "./types.ts";
 
 const guideFile = (item: Parse<string>) =>
-  object({
-    title: text,
-    kind: oneOf("解説の種類", ["onboarding", "planning", "introduction", "change"]),
-    audience: text,
-    goal: text,
-    "as-of": text,
-    main: filled(list(item)),
-  }, {
-    withhold: text,
-    premises: list(text),
-    options: distinct(list(object({ id: name, name: text }))),
-    "deep-dives": list(object({ group: text, items: list(item) })),
-  });
+  object(
+    {
+      title: text,
+      kind: oneOf("解説の種類", ["onboarding", "planning", "introduction", "change"]),
+      audience: text,
+      goal: text,
+      "as-of": text,
+      main: filled(list(item)),
+    },
+    {
+      withhold: text,
+      premises: list(text),
+      options: distinct(list(object({ id: name, name: text }))),
+      "deep-dives": list(object({ group: text, items: list(item) })),
+    },
+  );
 
 const IMAGES: Record<string, string> = {
   svg: "image/svg+xml",
@@ -61,7 +64,7 @@ function filesIn(
   return readdirSync(dir)
     .map((name) => ({ file: `${dir}/${name}`, stem: name.slice(0, name.lastIndexOf(".")) }))
     .filter(({ file }) => ok(extensionOf(file)))
-    .sort((a, b) => a.file < b.file ? -1 : 1);
+    .sort((a, b) => (a.file < b.file ? -1 : 1));
 }
 const extensionOf = (file: string) => file.slice(file.lastIndexOf(".") + 1);
 const isYaml = (extension: string) => extension === "yaml";
@@ -82,7 +85,7 @@ export function loadGuide(
   /** 置かなくてよいファイル。names は、指せる名前。読めないファイルでは undefined */
   const optional = <T>(file: string, parse: Parse<Record<string, T>>) => {
     const before = problems.length;
-    const values = existsSync(file) ? read(file, parse) ?? {} : {};
+    const values = existsSync(file) ? (read(file, parse) ?? {}) : {};
     return { values, names: problems.length === before ? Object.keys(values) : undefined };
   };
 
@@ -109,12 +112,7 @@ export function loadGuide(
     }
   }
   const iconNames = [...Object.keys(assets.icons), ...icons.map(({ stem }) => stem)];
-  const { figures, bases, suffixes } = readFigures(
-    `${dir}/figures`,
-    options,
-    iconNames,
-    problems,
-  );
+  const { figures, bases, suffixes } = readFigures(`${dir}/figures`, options, iconNames, problems);
   // 方針を読めなくても、図のファイルの名前から案が分かる
   const known = policy ?? { options: suffixes.map((id) => ({ id, name: id })) };
   const at: Parse<string> = (node, source) => {
@@ -240,7 +238,7 @@ function readFigures(
     else if (option !== undefined && options && !options.includes(option)) {
       problem(`案が見つかりません：${option}`);
     }
-    optionsOfBase.set(base, [...optionsOfBase.get(base) ?? [], option]);
+    optionsOfBase.set(base, [...(optionsOfBase.get(base) ?? []), option]);
   }
   for (const [base, found] of optionsOfBase) {
     const missing = options?.filter((option) => !found.includes(option));
@@ -249,9 +247,9 @@ function readFigures(
       problems.push({
         file,
         line: 1,
-        message: `図のない案があります（${base}.yaml を置けば、どの案でも使えます）：${
-          missing.join("、")
-        }`,
+        message: `図のない案があります（${base}.yaml を置けば、どの案でも使えます）：${missing.join(
+          "、",
+        )}`,
       });
     }
   }
@@ -271,19 +269,24 @@ function versions(guide: Known, base: string): Figure[] | undefined {
 }
 
 /** 図のノードと枠、spawn で使うアイコン */
-export function usedIcons(
-  { figures, items, motions }: Pick<Guide, "figures" | "items" | "motions">,
-): Set<string> {
+export function usedIcons({
+  figures,
+  items,
+  motions,
+}: Pick<Guide, "figures" | "items" | "motions">): Set<string> {
   const written = Object.values(items).flatMap(({ scenes }) =>
-    scenes.flatMap(({ lines }) => lines.flatMap(({ motion }) => motion))
+    scenes.flatMap(({ lines }) => lines.flatMap(({ motion }) => motion)),
   );
-  return new Set([
-    ...Object.values(figures).flatMap((f) =>
-      f.type === "diagram" ? [...f.nodes, ...f.frames ?? []] : []
-    ),
-    ...inside([...written, ...Object.values(motions).flat()])
-      .flatMap((m) => "spawn" in m ? [m.spawn] : []),
-  ].flatMap(({ icon }) => icon ?? []));
+  return new Set(
+    [
+      ...Object.values(figures).flatMap((f) =>
+        f.type === "diagram" ? [...f.nodes, ...(f.frames ?? [])] : [],
+      ),
+      ...inside([...written, ...Object.values(motions).flat()]).flatMap((m) =>
+        "spawn" in m ? [m.spawn] : [],
+      ),
+    ].flatMap(({ icon }) => icon ?? []),
+  );
 }
 
 /** known は、指せる名前。読めない動きがあれば undefined で、見つかるかは確かめない */
@@ -291,16 +294,16 @@ function runProblems(motions: Guide["motions"], known: string[] | undefined): Pr
   return Object.entries(motions).flatMap(([start, parts]) => {
     const reaches = (name: string, passed: string[]): boolean =>
       name === start ||
-      !passed.includes(name) &&
-        inside(Object.hasOwn(motions, name) ? motions[name] : []).some((m) =>
-          "run" in m && reaches(m.run, [...passed, name])
-        );
+      (!passed.includes(name) &&
+        inside(Object.hasOwn(motions, name) ? motions[name] : []).some(
+          (m) => "run" in m && reaches(m.run, [...passed, name]),
+        ));
     return inside(parts).flatMap((m) =>
       "run" in m && reaches(m.run, [])
         ? [problemAt(m, `run が輪になっています：${m.run}`)]
         : "run" in m && known && !known.includes(m.run)
-        ? [problemAt(m, `名前を付けた動きが見つかりません：${m.run}`)]
-        : []
+          ? [problemAt(m, `名前を付けた動きが見つかりません：${m.run}`)]
+          : [],
     );
   });
 }
@@ -309,11 +312,12 @@ function readableScene(guide: Guide, scene: Scene): boolean {
   const motions = scene.lines.flatMap(({ motion }) => motion);
   // 輪になった run があれば、guide.motions は空なので、必ず終わる
   const readable = (parts: Motion[]): boolean =>
-    inside(parts).every((m) =>
-      !("run" in m) || Object.hasOwn(guide.motions, m.run) && readable(guide.motions[m.run])
+    inside(parts).every(
+      (m) =>
+        !("run" in m) || (Object.hasOwn(guide.motions, m.run) && readable(guide.motions[m.run])),
     );
   if (!readable(motions)) return false;
   const { events } = expand(motions, guide.motions, 0);
-  const shown = events.flatMap(({ motion }) => "show" in motion ? [motion.show] : []);
+  const shown = events.flatMap(({ motion }) => ("show" in motion ? [motion.show] : []));
   return [scene.figure, ...shown].every((name) => versions(guide, name));
 }

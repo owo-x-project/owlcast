@@ -22,7 +22,7 @@ export const QUERY = {
 /** koffi（C の動的ライブラリを呼び出す部品）のうち、使うもの */
 type Koffi = {
   load(file: string): {
-    // deno-lint-ignore no-explicit-any -- 引数と結果の形は、C の関数ごとに違う
+    // biome-ignore lint/suspicious/noExplicitAny: 引数と結果の形は、C の関数ごとに違う
     func(name: string, result: string, parameters: unknown[]): (...args: unknown[]) => any;
   };
   struct(fields: Record<string, string>): unknown;
@@ -110,29 +110,26 @@ export function openSynthesizer(dir: string): Synthesizer {
     c.loadRuntime(
       { filename: `${dir}/onnxruntime-${VERSIONS.onnxruntime}/lib/${onnxruntime}` },
       slot,
-    ));
-  const dictionary = out(
-    "辞書を用意",
-    (slot) => c.newDictionary(`${dir}/dictionary-${VERSIONS.dictionary}`, slot),
+    ),
+  );
+  const dictionary = out("辞書を用意", (slot) =>
+    c.newDictionary(`${dir}/dictionary-${VERSIONS.dictionary}`, slot),
   );
   // 1 は CPU を使う。0 はスレッドの数を任せる。数を変えると、波形がわずかに変わる
   const options = { acceleration_mode: 1, cpu_num_threads: 0 };
-  const synthesizer = out(
-    "音声合成を用意",
-    (slot) => c.newSynthesizer(runtime, dictionary, options, slot),
+  const synthesizer = out("音声合成を用意", (slot) =>
+    c.newSynthesizer(runtime, dictionary, options, slot),
   );
-  const model = out(
-    "音声モデルを用意",
-    (slot) => c.openModel(`${dir}/model-${VERSIONS.model}/0.vvm`, slot),
+  const model = out("音声モデルを用意", (slot) =>
+    c.openModel(`${dir}/model-${VERSIONS.model}/0.vvm`, slot),
   );
   check(c.loadModel(synthesizer, model, { on_existing: 0 }), "音声モデルを用意");
   c.deleteModel(model);
 
   /** 合成の設計図。それぞれの音の長さと高さが入っている */
   function queryOf(text: string, speaker: Speaker) {
-    const json = out(
-      `「${text}」の読み上げを用意`,
-      (slot) => c.createQuery(synthesizer, text, STYLES[speaker], slot),
+    const json = out(`「${text}」の読み上げを用意`, (slot) =>
+      c.createQuery(synthesizer, text, STYLES[speaker], slot),
     );
     const query = JSON.parse(koffi.decode(json, "char", -1));
     c.freeString(json);
@@ -151,7 +148,8 @@ export function openSynthesizer(dir: string): Synthesizer {
           { enable_interrogative_upspeak: true },
           size,
           slot,
-        ));
+        ),
+      );
       // 先頭の 44 バイトは WAV の見出し
       const samples = (Number(size[0]) - 44) / 2;
       const pcm = koffi.decode(wav, 44, koffi.array("int16_t", samples, "Typed"));

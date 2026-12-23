@@ -1,8 +1,11 @@
 [tools]
-deno = "2.9.9"
+# エンジンが対応する中で最も古いもの。新しい API を使ったら、テストで気付ける
+node = "22.21.0"
 
 [tasks]
-test = { run = "deno task test", dir = "project/engine" }
-check = { run = "deno task check", dir = "project/engine" }
-licenses = { run = "deno task licenses", dir = "project/engine" }
-build = { run = "deno task build", dir = "project/engine" }
+install = { run = "npm ci", dir = "project/engine", sources = ["package.json", "package-lock.json"], outputs = ["node_modules/.package-lock.json"] }
+test = { depends = ["install"], run = "npm test", dir = "project/engine" }
+check = { depends = ["install"], run = "npm run check", dir = "project/engine" }
+format = { depends = ["install"], run = "npm run format", dir = "project/engine" }
+licenses = { depends = ["install"], run = "npm run licenses", dir = "project/engine" }
+build = { depends = ["install"], run = "npm run build", dir = "project/engine" }

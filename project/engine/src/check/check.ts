@@ -42,7 +42,7 @@ export function checkReadable(guide: Guide, ...lengths: Seconds[]): Problem[] {
     }),
     ...lines.flatMap((line) => lineProblems(guide, line)),
     ...inside(motions).flatMap(noteProblems),
-    ...Object.values(guide.figures).flatMap((f) => f.type === "diagram" ? figureProblems(f) : []),
+    ...Object.values(guide.figures).flatMap((f) => (f.type === "diagram" ? figureProblems(f) : [])),
     ...lengths.flatMap((seconds) => boardProblems(guide, scenes, seconds)),
     ...lateNames(guide, scenes, lengths),
     ...lengths.flatMap((seconds) => motionProblems(guide, scenes, seconds)),
@@ -58,12 +58,12 @@ export function checkReadable(guide: Guide, ...lengths: Seconds[]): Problem[] {
 
 function lineProblems(guide: Guide, line: Line): Problem[] {
   return [
-    ...!/[\p{L}\p{N}]/u.test(spokenText(guide, line))
+    ...(!/[\p{L}\p{N}]/u.test(spokenText(guide, line))
       ? [problemAt(line, `声にできない文です。記号や絵文字だけでは話せません：${line.text}`)]
-      : [],
-    ...textWidth(line.text) > SUBTITLE_WIDTH
+      : []),
+    ...(textWidth(line.text) > SUBTITLE_WIDTH
       ? [problemAt(line, "字幕が 3 行以上になります。2 つの文に分けてください")]
-      : [],
+      : []),
   ];
 }
 
@@ -105,22 +105,27 @@ function unused(guide: Guide): Problem[] {
   ].flatMap((item) => item.evidence ?? []);
   const names = [
     ...scenes.map(({ figure }) => figure),
-    ...used.flatMap((motion) => "show" in motion ? [motion.show] : []),
+    ...used.flatMap((motion) => ("show" in motion ? [motion.show] : [])),
   ];
   const shown = shownFigures(guide, names);
   const listed = listedItems(guide);
-  const inherited = Object.values(guide.figures)
-    .flatMap((figure) => figure.type === "diagram" && figure.extends ? [figure.extends] : []);
+  const inherited = Object.values(guide.figures).flatMap((figure) =>
+    figure.type === "diagram" && figure.extends ? [figure.extends] : [],
+  );
   const unopened = (what: string, items: Record<string, { at: string[] }>) =>
     Object.entries(items).flatMap(([name, item]) =>
-      item.at.some((at) => names.includes(at.split(".")[0])) ? [] : [problemAt(
-        item,
-        `マークを付ける図（at）がどの場面にも出ないので、ページのどこからも開けない${what}です：${name}`,
-      )]
+      item.at.some((at) => names.includes(at.split(".")[0]))
+        ? []
+        : [
+            problemAt(
+              item,
+              `マークを付ける図（at）がどの場面にも出ないので、ページのどこからも開けない${what}です：${name}`,
+            ),
+          ],
     );
   const report = (what: string, items: Record<string, object>, isUsed: (name: string) => boolean) =>
     Object.entries(items).flatMap(([name, item]) =>
-      isUsed(name) ? [] : [problemAt(item, `どこからも使われていない${what}です：${name}`)]
+      isUsed(name) ? [] : [problemAt(item, `どこからも使われていない${what}です：${name}`)],
     );
   return [
     ...report("台本", guide.items, (name) => listed.includes(name)),

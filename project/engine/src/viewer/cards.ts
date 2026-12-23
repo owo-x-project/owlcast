@@ -194,16 +194,20 @@ export class Cards {
           ...WHEN.flatMap(({ when, label }) =>
             section(
               label,
-              Object.entries(guide["open-items"]).filter(([, item]) => item.when === when)
+              Object.entries(guide["open-items"])
+                .filter(([, item]) => item.when === when)
                 .map(([id, { title }]) => html("li", "", this.#openItem(id, title))),
-            )
+            ),
           ),
         ];
       case "premises":
         return [
           guide.title,
           ...facts(["目的", guide.goal]),
-          ...section("前提", guide.premises?.map((premise) => html("li", "", premise))),
+          ...section(
+            "前提",
+            guide.premises?.map((premise) => html("li", "", premise)),
+          ),
           ...facts(["中身を確かめた日", guide["as-of"]]),
         ];
     }
@@ -247,7 +251,7 @@ export class Cards {
 /** 値のあるものだけを、名前と並べる */
 function facts(...pairs: [string, Node | string | undefined][]) {
   const rows = pairs.flatMap(([name, value]) =>
-    value ? [html("dt", "", name), html("dd", "", value)] : []
+    value ? [html("dt", "", name), html("dd", "", value)] : [],
   );
   return rows.length ? [html("dl", "", ...rows)] : [];
 }

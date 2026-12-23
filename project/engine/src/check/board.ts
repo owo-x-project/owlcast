@@ -30,16 +30,16 @@ export function boardProblems(
         const below = guide.figures[figure];
         const over = board && guide.figures[board.figure];
         return [
-          ...isBoard(below)
+          ...(isBoard(below)
             ? fits(below as Table | Chart, {
-              ...ALONE,
-              height: ALONE.height - (hasNotes(compiled) ? NOTES : 0),
-            })
-            : [],
-          ...over && isBoard(over) ? fits(over as Table | Chart, OVER) : [],
+                ...ALONE,
+                height: ALONE.height - (hasNotes(compiled) ? NOTES : 0),
+              })
+            : []),
+          ...(over && isBoard(over) ? fits(over as Table | Chart, OVER) : []),
         ];
       });
-    })
+    }),
   );
 }
 
@@ -48,8 +48,9 @@ function fits(figure: Table | Chart, { width, height }: typeof OVER): Problem[] 
   if (figure.type === "chart" && figure.form === "line") {
     const { left, right } = lineChartArea(figure, width === OVER.width ? 440 : 880);
     const step = (right - left) / Math.max(1, figure.items.length - 1);
-    const crowded = figure.items.some(({ label }, i) =>
-      i > 0 && (textWidth(label) + textWidth(figure.items[i - 1].label)) / 2 * 15 + 8 > step
+    const crowded = figure.items.some(
+      ({ label }, i) =>
+        i > 0 && ((textWidth(label) + textWidth(figure.items[i - 1].label)) / 2) * 15 + 8 > step,
     );
     return crowded
       ? [problemAt(figure, "横の名前が隣と重なります。項目を減らすか、名前を短くしてください")]
@@ -63,19 +64,21 @@ function fits(figure: Table | Chart, { width, height }: typeof OVER): Problem[] 
 
 /** 1 文字も入らない幅なら、どんなに高くしても収まらない */
 const linesOf = (text: string, width: number) =>
-  width < TEXT ? Infinity : Math.ceil(textWidth(text) * TEXT / width);
+  width < TEXT ? Infinity : Math.ceil((textWidth(text) * TEXT) / width);
 
 function tableRows({ columns, rows }: Table, width: number): number {
   const padding = 24;
   const head = width * 0.28;
   const cell = (width - head) / columns.length - padding;
   const tall = (lines: number[]) => Math.max(1, ...lines) * TEXT_LINE + padding + 1;
-  return tall(columns.map(({ label }) => linesOf(label, cell))) +
+  return (
+    tall(columns.map(({ label }) => linesOf(label, cell))) +
     rows.reduce(
       (sum, { label, cells }) =>
         sum + tall([linesOf(label, head - padding), ...cells.map((text) => linesOf(text, cell))]),
       0,
-    );
+    )
+  );
 }
 
 function barRows({ items, series = [] }: Chart): number {

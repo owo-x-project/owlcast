@@ -1,5 +1,6 @@
 // owldex-test: viewer.reduced-motion
 import assert from "node:assert/strict";
+import { test } from "vitest";
 import { optionsOf } from "../src/timeline/events.ts";
 import { lookAt } from "../src/timeline/look.ts";
 import { compileScene, stateAt } from "../src/timeline/timeline.ts";
@@ -12,7 +13,7 @@ function scene(...lines: string[][]) {
 }
 const calm = (compiled: ReturnType<typeof scene>, t: number) => lookAt(compiled, t, true);
 
-Deno.test("動きを減らす設定がなければ、姿は変わらない", () => {
+test("動きを減らす設定がなければ、姿は変わらない", () => {
   const compiled = scene(["focus: [a]", "flow: a-b", "count: {at: a, to: 12}"]);
   for (const t of [0, 0.5, 3]) {
     const { moved: _, ...state } = lookAt(compiled, t, false);
@@ -20,7 +21,7 @@ Deno.test("動きを減らす設定がなければ、姿は変わらない", () 
   }
 });
 
-Deno.test("動きを減らす設定では、寄りを一瞬で切り替え、数は始めから最後の値を出す", () => {
+test("動きを減らす設定では、寄りを一瞬で切り替え、数は始めから最後の値を出す", () => {
   const compiled = scene([], ["focus: [a]", "count: {at: a, to: 12, unit: 秒}"]);
   const start = 5.32;
   const [before, after] = [calm(compiled, start - 0.01), calm(compiled, start)];
@@ -31,7 +32,7 @@ Deno.test("動きを減らす設定では、寄りを一瞬で切り替え、数
   assert.deepEqual({ ...calm(scene(["count: {at: a, to: 12}"]), 0).counts }, { a: "12" });
 });
 
-Deno.test("動きを減らす設定では、流れる印の代わりに、通る線をすべて強調する", () => {
+test("動きを減らす設定では、流れる印の代わりに、通る線をすべて強調する", () => {
   const compiled = scene(["flow: [a-b, b-c]"]);
   const state = calm(compiled, 0.5);
   assert.deepEqual(state.tokens, []);
@@ -39,27 +40,27 @@ Deno.test("動きを減らす設定では、流れる印の代わりに、通る
   assert.deepEqual({ ...calm(compiled, 3).highlights }, {});
 });
 
-Deno.test("鍵の形の印は、最後の線の先に止めて出す", () => {
+test("鍵の形の印は、最後の線の先に止めて出す", () => {
   const key = calm(scene(["{flow: [a-b, b-c], token: key}"]), 0.5);
   assert.deepEqual(key.tokens, [{ at: [880, 240], key: true }]);
   const back = calm(scene(["{flow: [a-b, b-c], token: key, reverse: true}"]), 0.5);
   assert.deepEqual(back.tokens, [{ at: [320, 240], key: true }]);
 });
 
-Deno.test("光らせる輪は、消さずに出したままにする", () => {
+test("光らせる輪は、消さずに出したままにする", () => {
   const compiled = scene(["pulse: [options]"]);
   for (const t of [0, 0.4, 0.9, 2.9]) {
     assert.deepEqual({ ...calm(compiled, t).pulses }, { options: 1 });
   }
 });
 
-Deno.test("動きを減らす設定でも、書いていない名前は、constructor でも引けない", () => {
+test("動きを減らす設定でも、書いていない名前は、constructor でも引けない", () => {
   const { highlights, pulses } = calm(scene(["flow: a-b", "pulse: [options]"]), 0.5);
   assert.equal(highlights.constructor, undefined);
   assert.equal(pulses.constructor, undefined);
 });
 
-Deno.test("動きを減らす設定でも、図か表が替わった時刻に、重ねた表と明るいノードが見える", () => {
+test("動きを減らす設定でも、図か表が替わった時刻に、重ねた表と明るいノードが見える", () => {
   const { guide } = loadFiles({
     "demo/scripts/item.yaml": script(
       ["show: other", "spotlight: [a]"],
@@ -70,7 +71,11 @@ Deno.test("動きを減らす設定でも、図か表が替わった時刻に、
   const swapped = compileScene(guide!, guide!.items.item.scenes[0], null, () => 5);
   const compare = orderRenewal().items["two-plans"].scenes[2];
   const over = compileScene(orderRenewal(), compare, "large", () => 5);
-  for (const [compiled, t] of [[swapped, 0], [swapped, 5.32], [over, 0]] as const) {
+  for (const [compiled, t] of [
+    [swapped, 0],
+    [swapped, 5.32],
+    [over, 0],
+  ] as const) {
     const [plain, reduced] = [lookAt(compiled, t, false), calm(compiled, t)];
     for (const key of ["board", "lit", "veil", "view"] as const) {
       assert.deepEqual(reduced[key], plain[key], `${t} 秒の ${key}`);
@@ -79,7 +84,7 @@ Deno.test("動きを減らす設定でも、図か表が替わった時刻に、
   assert.equal(calm(over, 0).board?.shown, 1);
 });
 
-Deno.test("動きを減らす設定の有無で、文の始まりの時刻、話している文、場面の長さが変わらない", () => {
+test("動きを減らす設定の有無で、文の始まりの時刻、話している文、場面の長さが変わらない", () => {
   for (const guide of [orderSystem(), orderRenewal()]) {
     const scenes = Object.values(guide.items).flatMap(({ scenes }) => scenes);
     for (const option of optionsOf(guide)) {
@@ -102,7 +107,7 @@ Deno.test("動きを減らす設定の有無で、文の始まりの時刻、話
 });
 
 // owldex-test: viewer.current-spot
-Deno.test("図を映す範囲を決める動きの、始まった数と進み具合が分かる", () => {
+test("図を映す範囲を決める動きの、始まった数と進み具合が分かる", () => {
   const compiled = scene(["spotlight: [a]"], ["focus: [a]"], ["focus: [a]"]);
   const moved = (t: number, reduced = false) => lookAt(compiled, t, reduced).moved;
   assert.deepEqual(moved(5), { count: 0, passed: 1 });

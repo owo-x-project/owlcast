@@ -1,4 +1,8 @@
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "vitest";
 import {
   applyReadings,
   clipKey,
@@ -11,7 +15,7 @@ import { encodeWebm, webmSeconds } from "../src/voice/webm.ts";
 import { orderSystem } from "./guides.ts";
 
 // owldex-test: voice.readings
-Deno.test("読み方は、長い語から当て、当てた後の文字には重ねて当てない", () => {
+test("読み方は、長い語から当て、当てた後の文字には重ねて当てない", () => {
   const readings = { CI: "シーアイ", "CI/CD": "シーアイシーディー", "C++": "シープラプラ" };
   assert.equal(
     applyReadings("CI/CD と CI と C++", readings),
@@ -26,7 +30,7 @@ const spoken = (text: string, readings: Record<string, string> = {}) =>
   spokenText({ ...orderSystem(), readings }, { speaker: "metan", text, motion: [] });
 
 // owldex-test: voice.natural-pause
-Deno.test("声にするときは、日本語と数字に隣り合う半角の空白を詰める", () => {
+test("声にするときは、日本語と数字に隣り合う半角の空白を詰める", () => {
   assert.equal(spoken("注文を 1 件ずつ、10 秒で送る"), "注文を1件ずつ、10秒で送る");
   assert.equal(spoken("注文 API を呼ぶ。"), "注文APIを呼ぶ。");
   assert.equal(spoken("C++ と、 Go で書く"), "C++と、Goで書く");
@@ -35,7 +39,7 @@ Deno.test("声にするときは、日本語と数字に隣り合う半角の空
 });
 
 // owldex-test: voice.natural-pause
-Deno.test("英単語どうしと、数字どうしの間の空白は残す", () => {
+test("英単語どうしと、数字どうしの間の空白は残す", () => {
   assert.equal(
     spoken("注文 API は Google Cloud Storage に置く"),
     "注文APIはGoogle Cloud Storageに置く",
@@ -49,7 +53,7 @@ Deno.test("英単語どうしと、数字どうしの間の空白は残す", () 
 
 // owldex-test: voice.readings
 // owldex-test: voice.natural-pause
-Deno.test("読み方は、空白を詰める前の、書いたとおりの文に当てる。当てた後の空白も詰める", () => {
+test("読み方は、空白を詰める前の、書いたとおりの文に当てる。当てた後の空白も詰める", () => {
   const readings = { "EC 2": "イーシーツー", "1 日": "ついたち", API: "エーピーアイ" };
   assert.equal(spoken("EC 2 を 3 台", readings), "イーシーツーを3台");
   assert.equal(spoken("毎月 1 日 に送る", readings), "毎月ついたちに送る");
@@ -58,7 +62,7 @@ Deno.test("読み方は、空白を詰める前の、書いたとおりの文に
 });
 
 // owldex-test: voice.incremental
-Deno.test("クリップの名前は、文、話す人、声の設定、バージョンのどれが変わっても変わる", () => {
+test("クリップの名前は、文、話す人、声の設定、バージョンのどれが変わっても変わる", () => {
   const keys = [
     clipKey("文", "metan"),
     clipKey("文。", "metan"),
@@ -73,7 +77,7 @@ Deno.test("クリップの名前は、文、話す人、声の設定、バージ
 });
 
 // owldex-test: voice.incremental
-Deno.test("声の設定が同じなら、前のバージョンで作ったクリップを使い続ける", () => {
+test("声の設定が同じなら、前のバージョンで作ったクリップを使い続ける", () => {
   assert.equal(
     clipKey("注文を受け付けます", "metan"),
     "1b1dc11ebc92b122d16f64ffb3c1d3f4a9d05f4c62165bdc47001b4258caecb7",
@@ -83,23 +87,23 @@ Deno.test("声の設定が同じなら、前のバージョンで作ったクリ
 /** 1 秒の 440 Hz の音 */
 const tone = Int16Array.from(
   { length: 24000 },
-  (_, i) => 8000 * Math.sin(2 * Math.PI * 440 * i / 24000),
+  (_, i) => 8000 * Math.sin((2 * Math.PI * 440 * i) / 24000),
 );
 
-Deno.test("WebM の長さは、元の音より短くならず、30 ミリ秒より長くもならない", () => {
+test("WebM の長さは、元の音より短くならず、30 ミリ秒より長くもならない", () => {
   const seconds = webmSeconds(encodeWebm(tone));
   assert.ok(seconds >= 1 && seconds < 1.03, `${seconds}`);
 });
 
-Deno.test("10 秒の声が 60 KB に収まる", () => {
+test("10 秒の声が 60 KB に収まる", () => {
   // 32 kbps の 40 KB に、入れ物の分を足した大きさ。圧縮する前は 480 KB
   assert.ok(
     encodeWebm(Int16Array.from({ length: 240000 }, (_, i) => tone[i % 24000])).length < 60_000,
   );
 });
 
-Deno.test("あるクリップは作り直さず、ないものだけを作る", async () => {
-  const cache = await Deno.makeTempDir();
+test("あるクリップは作り直さず、ないものだけを作る", async () => {
+  const cache = mkdtempSync(join(tmpdir(), "owlcast-test-"));
   const guide = orderSystem();
   assert.equal(readClips(guide, cache).missing.length, 3);
   const spoken: string[] = [];
@@ -118,12 +122,12 @@ Deno.test("あるクリップは作り直さず、ないものだけを作る", 
   assert.equal(spoken.at(-1), "直した文なのだ");
   const { clips, missing } = readClips(guide, cache);
   assert.deepEqual([clips.size, missing], [3, []]);
-  await Deno.remove(cache, { recursive: true });
+  rmSync(cache, { recursive: true });
 });
 
 // owldex-test: voice.two-speakers
 // owldex-test: voice.base-speed
-Deno.test("四国めたんとずんだもんのノーマルの声を、正本に決めた話速と無音で使う", () => {
+test("四国めたんとずんだもんのノーマルの声を、正本に決めた話速と無音で使う", () => {
   assert.deepEqual(VOICE.styles, { metan: 2, zundamon: 3 });
   assert.deepEqual(VOICE.query, {
     speedScale: 1.5,

@@ -9,31 +9,29 @@ export type Page = {
 };
 
 /** 解説のデータから、ページに出さないものを除き、文に声の番号と長さを足したもの */
-export type PageGuide =
-  & Pick<
-    Guide,
-    | "title"
-    | "goal"
-    | "as-of"
-    | "premises"
-    | "options"
-    | "main"
-    | "deep-dives"
-    | "figures"
-    | "motions"
-    | "images"
-    | "reasons"
-    | "risks"
-    | "faq"
-    | "glossary"
-  >
-  & {
-    /** 目次にある項目だけ */
-    items: Record<string, Omit<Item, "scenes"> & { scenes: PageScene[] }>;
-    evidence: Record<string, Omit<Evidence, "source" | "supports">>;
-    "open-items": Record<string, Omit<OpenItem, "source">>;
-    marks: Mark[];
-  };
+export type PageGuide = Pick<
+  Guide,
+  | "title"
+  | "goal"
+  | "as-of"
+  | "premises"
+  | "options"
+  | "main"
+  | "deep-dives"
+  | "figures"
+  | "motions"
+  | "images"
+  | "reasons"
+  | "risks"
+  | "faq"
+  | "glossary"
+> & {
+  /** 目次にある項目だけ */
+  items: Record<string, Omit<Item, "scenes"> & { scenes: PageScene[] }>;
+  evidence: Record<string, Omit<Evidence, "source" | "supports">>;
+  "open-items": Record<string, Omit<OpenItem, "source">>;
+  marks: Mark[];
+};
 
 /** 図のノードに付ける印。at は「<図>.<ノード>」 */
 export type Mark = { id: string; kind: "reason" | "risk" | "open-item"; at: string[] };

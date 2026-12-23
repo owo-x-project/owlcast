@@ -9,9 +9,7 @@ const FRAME = SAMPLE_RATE / 50; // 20 ミリ秒
 const PRE_SKIP = 156;
 
 /** 48 kHz で数えた PRE_SKIP（312）の入った、モノラルの OpusHead */
-const OPUS_HEAD = new Uint8Array(
-  Buffer.from("4f707573486561640101380180bb0000000000", "hex"),
-);
+const OPUS_HEAD = new Uint8Array(Buffer.from("4f707573486561640101380180bb0000000000", "hex"));
 
 // shortcut: webm-muxer が空きを約 8 KB 残すので、短いクリップは割高になる。
 // エクスポートの大きさが困るほどになったら、空きを詰める
@@ -47,8 +45,8 @@ export function encodeWebm(pcm: Int16Array): Uint8Array<ArrayBuffer> {
 /** encodeWebm で作った WebM に書いてある長さ（秒） */
 export function webmSeconds(webm: Uint8Array<ArrayBuffer>): number {
   // Duration の ID（0x4489）と大きさ（8 バイト）の並び。値はミリ秒の float64
-  const at = webm.findIndex((_, i) =>
-    webm[i] === 0x44 && webm[i + 1] === 0x89 && webm[i + 2] === 0x88
+  const at = webm.findIndex(
+    (_, i) => webm[i] === 0x44 && webm[i + 1] === 0x89 && webm[i + 2] === 0x88,
   );
   if (at < 0) throw new Error("WebM に長さがありません");
   return new DataView(webm.buffer, webm.byteOffset).getFloat64(at + 3) / 1000;

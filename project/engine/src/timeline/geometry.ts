@@ -43,7 +43,12 @@ export function nodeParts(figure: Diagram, id: string): Box[] {
 
 /** 色のある枠は、左上の角にアイコンと名前を詰めて置く */
 export function frameLabelBox(frame: NonNullable<Diagram["frames"]>[number]): Box {
-  const { box: [x, y], label, color, icon } = frame;
+  const {
+    box: [x, y],
+    label,
+    color,
+    icon,
+  } = frame;
   const width = textWidth(label) * FRAME_SIZE;
   return color ? [x, y, (icon ? 44 : 12) + width, 32] : [x + 20, y + 14, width, FRAME_SIZE + 2];
 }
@@ -67,11 +72,7 @@ export function linePoints(figure: Diagram, id: string): Point[] {
     return [x, dy < 0 ? top : lastTop + lastHeight + (parts.length > 1 ? 2 : 0)];
   };
   const points = via as Point[];
-  return [
-    edge(from, points[0] ?? middle(to)),
-    ...points,
-    edge(to, points.at(-1) ?? middle(from)),
-  ];
+  return [edge(from, points[0] ?? middle(to)), ...points, edge(to, points.at(-1) ?? middle(from))];
 }
 
 export const segments = (points: Point[]): [Point, Point][] =>
@@ -87,7 +88,7 @@ export function along(points: Point[], p: number): Point {
     const length = lengthOf(part);
     if (left <= length && length > 0) {
       const [a, b] = part;
-      return [a[0] + (b[0] - a[0]) * left / length, a[1] + (b[1] - a[1]) * left / length];
+      return [a[0] + ((b[0] - a[0]) * left) / length, a[1] + ((b[1] - a[1]) * left) / length];
     }
     left -= length;
   }
@@ -97,7 +98,7 @@ export function along(points: Point[], p: number): Point {
 /** 全角 1 文字分を 1 とした幅。書体で変わるので、広めに見積もる */
 export const textWidth = (text: string): number =>
   [...text].reduce(
-    (sum, c) => sum + (/[A-Z]/.test(c) ? .75 : /[\x20-\x7e｡-ﾟ]/.test(c) ? .6 : 1),
+    (sum, c) => sum + (/[A-Z]/.test(c) ? 0.75 : /[\x20-\x7e｡-ﾟ]/.test(c) ? 0.6 : 1),
     0,
   );
 
@@ -105,23 +106,21 @@ const LINE_LABEL_SIZE = 16;
 
 /** 線のラベルの場所。いちばん長い区間の、横なら上、縦なら右に 8 離す */
 export function lineLabelBox(figure: Diagram, line: DiagramLine): Box {
-  const [[x1, y1], [x2, y2]] = segments(linePoints(figure, line.id))
-    .reduce((longest, part) => lengthOf(part) > lengthOf(longest) ? part : longest);
+  const [[x1, y1], [x2, y2]] = segments(linePoints(figure, line.id)).reduce((longest, part) =>
+    lengthOf(part) > lengthOf(longest) ? part : longest,
+  );
   const [width, height] = [textWidth(line.label ?? "") * LINE_LABEL_SIZE, LINE_LABEL_SIZE + 4];
   const [x, y] = [(x1 + x2) / 2, (y1 + y2) / 2];
-  return y1 === y2 ? [x - width / 2, y - 8 - height, width, height] : [
-    x + 8,
-    y - height / 2,
-    width,
-    height,
-  ];
+  return y1 === y2
+    ? [x - width / 2, y - 8 - height, width, height]
+    : [x + 8, y - height / 2, width, height];
 }
 
 /** ノードを囲み、外側に余白を付けた範囲。ノードがなければ図の全体。 */
 export function around(figure: Diagram, ids: string[]): Box {
-  const boxes = figure.nodes.filter(({ id }) => ids.includes(id)).map(({ id }) =>
-    nodeBox(figure, id)
-  );
+  const boxes = figure.nodes
+    .filter(({ id }) => ids.includes(id))
+    .map(({ id }) => nodeBox(figure, id));
   if (!boxes.length) return [0, 0, figure.size[0], figure.size[1]];
   const left = Math.min(...boxes.map(([x]) => x)) - 60;
   const top = Math.min(...boxes.map(([, y]) => y)) - 80;
@@ -136,7 +135,7 @@ export function around(figure: Diagram, ids: string[]): Box {
  */
 export function chartShape({ form, items }: Chart) {
   const ends = items.flatMap(({ values }) =>
-    form === "stacked" ? [values.reduce((sum, v) => sum + v, 0)] : values
+    form === "stacked" ? [values.reduce((sum, v) => sum + v, 0)] : values,
   );
   const low = Math.min(0, ...ends);
   const range = Math.max(0, ...ends) - low || 1; // すべて 0 なら、割れない

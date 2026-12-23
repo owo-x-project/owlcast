@@ -1,9 +1,11 @@
 // owldex-test: viewer.current-spot
 // owldex-test: viewer.open-items
 import assert from "node:assert/strict";
+import { Buffer } from "node:buffer";
+import { test } from "vitest";
 import { exportHtml } from "../src/export/html.ts";
-import { firstSceneFor } from "../src/timeline/scenes.ts";
 import type { Guide } from "../src/model/types.ts";
+import { firstSceneFor } from "../src/timeline/scenes.ts";
 import type { PageGuide } from "../src/viewer/page.ts";
 import { loadFiles, orderRenewal, script, small } from "./guides.ts";
 
@@ -11,7 +13,7 @@ import { loadFiles, orderRenewal, script, small } from "./guides.ts";
 function pageOf(guide: Guide): PageGuide {
   const html = exportHtml([guide], new Map(), () => 3);
   const body = html.match(/<script src="data:text\/javascript;charset=utf-8;base64,([^"]+)/)![1];
-  const code = new TextDecoder().decode(Uint8Array.fromBase64(body));
+  const code = new TextDecoder().decode(Buffer.from(body, "base64"));
   // 初めの文が、ページのデータ
   return JSON.parse(code.slice("globalThis.page=".length, code.indexOf("};") + 1)).guides[0];
 }
@@ -30,20 +32,20 @@ function withDeep(item: string, deep: string, files: Record<string, string> = {}
   return pageOf(guide!);
 }
 
-Deno.test("ノードに寄るか、明るくする最初の場面を返す", () => {
+test("ノードに寄るか、明るくする最初の場面を返す", () => {
   assert.equal(firstSceneFor(guide, { node: "plan.reception" }), "two-plans/small");
   assert.equal(firstSceneFor(guide, { node: "plan.worker" }), "two-plans/large");
   assert.equal(firstSceneFor(guide, { node: "release-steps.build" }), "release/steps");
 });
 
-Deno.test("深掘りにしか出ないノードは、深掘りの場面を返し、本編にもあれば本編を先に選ぶ", () => {
+test("深掘りにしか出ないノードは、深掘りの場面を返し、本編にもあれば本編を先に選ぶ", () => {
   assert.equal(firstSceneFor(guide, { node: "plan.standby" }), "outage/stop");
   const [a, b] = [script(["spotlight: [a]"]), script(["spotlight: [b]"], ["focus: [a]"])];
   assert.equal(firstSceneFor(withDeep(a, b), { node: "map.a" }), "item/one");
   assert.equal(firstSceneFor(withDeep(a, b), { node: "map.b" }), "deep/one");
 });
 
-Deno.test("寄りも明るくもしないノードと、別の図の同じ名前のノードは、選ばない", () => {
+test("寄りも明るくもしないノードと、別の図の同じ名前のノードは、選ばない", () => {
   assert.equal(firstSceneFor(guide, { node: "plan.user" }), null);
   const other = withDeep(script(["spotlight: [a]"]), script([]), {
     "demo/figures/other.yaml": small("figures/map.yaml"),
@@ -51,7 +53,7 @@ Deno.test("寄りも明るくもしないノードと、別の図の同じ名前
   assert.equal(firstSceneFor(other, { node: "other.a" }), null);
 });
 
-Deno.test("組み合わせの中の動きと、途中で替わった図の動きも見る", () => {
+test("組み合わせの中の動きと、途中で替わった図の動きも見る", () => {
   const files = {
     "demo/motions.yaml": "look:\n  - sequence:\n      - wait: 1\n      - focus: [b]\n",
     "demo/figures/other.yaml": small("figures/map.yaml"),
@@ -68,7 +70,7 @@ Deno.test("組み合わせの中の動きと、途中で替わった図の動き
   assert.equal(firstSceneFor(over, { node: "map.a" }), "item/one");
 });
 
-Deno.test("前の文の動きの途中で、次の文が始まるときは、時刻の順で図を追う", () => {
+test("前の文の動きの途中で、次の文が始まるときは、時刻の順で図を追う", () => {
   // 1 文目の show は 5 秒後。2 文目は、図が替わる前に a を照らす
   const guide = withDeep(
     script(["sequence: [{wait: 5}, {show: other}]"], ["spotlight: [a]"]),
@@ -79,11 +81,12 @@ Deno.test("前の文の動きの途中で、次の文が始まるときは、時
   assert.equal(firstSceneFor(guide, { node: "other.a" }), null);
 });
 
-Deno.test("案によって図にも表にもなる名前は、図になる案の動きで選ぶ", () => {
+test("案によって図にも表にもなる名前は、図になる案の動きで選ぶ", () => {
   const table =
     "type: table\ntitle: 表\ncolumns:\n  - {id: x, label: 列}\nrows:\n  - {id: r, label: 行, cells: [値]}\n";
   const guide = withDeep(script(["show: view"], ["spotlight: [a]"]), script([]), {
-    "demo/guide.yaml": small("guide.yaml") +
+    "demo/guide.yaml":
+      small("guide.yaml") +
       "deep-dives:\n  - {group: 詳しく, items: [deep]}\n" +
       "options:\n  - {id: x, name: 前}\n  - {id: y, name: 後}\n",
     "demo/figures/view.x.yaml": table,
@@ -93,13 +96,14 @@ Deno.test("案によって図にも表にもなる名前は、図になる案の
   assert.equal(firstSceneFor(guide, { node: "map.a" }), "item/one");
 });
 
-Deno.test("未決事項は、話す最初の場面を返す", () => {
+test("未決事項は、話す最初の場面を返す", () => {
   assert.equal(firstSceneFor(guide, { openItem: "overseas" }), "remaining/undecided");
   assert.equal(firstSceneFor(guide, { openItem: "standby-place" }), "remaining/undecided");
 });
 
-Deno.test("話す場面のない未決事項は、図の場所で選び、それもなければ null を返す", () => {
-  const items = "place:\n  title: 置き場所\n  when: blocking\n  candidates: [前, 後]\n" +
+test("話す場面のない未決事項は、図の場所で選び、それもなければ null を返す", () => {
+  const items =
+    "place:\n  title: 置き場所\n  when: blocking\n  candidates: [前, 後]\n" +
     "  affects: 費用\n  at: [map.c, map.b]\nnowhere:\n  title: 名前\n  when: later\n" +
     "  decide-by: 公開後\n";
   const deep = withDeep(script(["spotlight: [a]"]), script(["spotlight: [b]"]), {

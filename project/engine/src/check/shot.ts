@@ -57,12 +57,13 @@ export async function makeShots(
   };
   const names = all.map(({ name }) => name);
   // 同じフォルダに、別の解説の画像があってもよい
-  const gone = Object.keys(made)
-    .filter((name) => name.startsWith(`${guideName}.`) && !names.includes(name));
+  const gone = Object.keys(made).filter(
+    (name) => name.startsWith(`${guideName}.`) && !names.includes(name),
+  );
   const wanted = all.filter(({ name, scene, hash, times }) =>
     scenes.length
       ? scenes.includes(scene)
-      : made[name]?.hash !== hash || !times.every((_, i) => existsSync(fileOf(dir, name, i)))
+      : made[name]?.hash !== hash || !times.every((_, i) => existsSync(fileOf(dir, name, i))),
   );
   gone.forEach(forget);
   if (gone.length) save();
@@ -94,7 +95,9 @@ function readRecord(file: string): Made {
   try {
     const made = JSON.parse(readFileSync(file, "utf8"));
     if (typeof made === "object" && made && !Array.isArray(made)) return made;
-  } catch { /* 下で伝える */ }
+  } catch {
+    /* 下で伝える */
+  }
   // 空として続けると、どの画像を消してよいかが分からなくなる
   throw new Error(
     `前に画像を作ったときの記録を読めません。消してからやり直すと、すべて作り直します：${file}`,
@@ -103,7 +106,7 @@ function readRecord(file: string): Made {
 
 function plan(guide: Guide, guideName: string, seconds: (line: Line) => number): Shot[] {
   const scenes = listedItems(guide).flatMap((item) =>
-    guide.items[item].scenes.map((scene) => ({ item, scene }))
+    guide.items[item].scenes.map((scene) => ({ item, scene })),
   );
   // どの場面の画像にも出るもの。解説のないページは、ひな型、スクリプト、スタイルだけになる。
   // クレジットは、使う声で決まる
@@ -117,7 +120,9 @@ function plan(guide: Guide, guideName: string, seconds: (line: Line) => number):
       const compiled = compileScene(guide, scene, option, seconds);
       const times = compiled.lines.map(({ start, seconds }) => start + seconds);
       const { look, options } = lookOf(guide, compiled, scene, times);
-      const hash = createHash("sha256").update(everywhere + look + options).digest("hex");
+      const hash = createHash("sha256")
+        .update(everywhere + look + options)
+        .digest("hex");
       return { option, times, look, hash };
     });
     // どの案でも、選ばれている案の印のほかが同じ姿なら、1 度だけ作る
@@ -126,7 +131,7 @@ function plan(guide: Guide, guideName: string, seconds: (line: Line) => number):
       ...version,
       index,
       scene: `${item}/${scene.id}`,
-      name: [guideName, item, scene.id, ...same ? [] : [version.option]].join("."),
+      name: [guideName, item, scene.id, ...(same ? [] : [version.option])].join("."),
     }));
   });
 }
@@ -140,15 +145,21 @@ function lookOf(
 ): { look: string; options: string } {
   const states = times.map((time) => stateAt(compiled, time));
   const looks = states.map(({ option, ...state }) => {
-    const figures = [state.figure, ...state.board ? [state.board.figure] : []]
-      .map((key) => guide.figures[key]);
+    const figures = [state.figure, ...(state.board ? [state.board.figure] : [])].map(
+      (key) => guide.figures[key],
+    );
     // 図の中で、案の名前で見た目が変わるのは、案の列のある表だけ
     const columns = figures.some((f) => f.type === "table" && f.columns.some((c) => c.option));
     return { state, figures, option: columns && option };
   });
-  const texts = lines.map((
-    { speaker, text, terms, faq, basis },
-  ) => [speaker, text, terms, basis, !!faq, !!evidence?.length]);
+  const texts = lines.map(({ speaker, text, terms, faq, basis }) => [
+    speaker,
+    text,
+    terms,
+    basis,
+    !!faq,
+    !!evidence?.length,
+  ]);
   return {
     look: JSON.stringify([hasNotes(compiled), texts, looks]),
     options: JSON.stringify(states.map(({ option }) => option)),

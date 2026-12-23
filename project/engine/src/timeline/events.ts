@@ -1,5 +1,5 @@
 // owldex-impl: guide.reusable-motions
-// 再生、読み込み、検査が共有する。DOM と Deno の API を使わない。
+// 再生、読み込み、検査が共有する。DOM と Node.js の API を使わない。
 import type { Figure, Guide, Motion } from "../model/types.ts";
 
 type Group = { wait: number } | { run: string } | { sequence: Motion[] } | { together: Motion[] };
@@ -17,8 +17,8 @@ export const inside = (motions: Motion[]): Motion[] =>
     "sequence" in m
       ? [m, ...inside(m.sequence)]
       : "together" in m
-      ? [m, ...inside(m.together)]
-      : [m]
+        ? [m, ...inside(m.together)]
+        : [m],
   );
 
 /** 入れ子と名前を付けた組み合わせを開き、始まりの順に並べる。end は、すべて終わる時刻 */
@@ -70,7 +70,7 @@ export const figureKey = (figures: Guide["figures"], name: string, option: strin
 export const shownFigures = (guide: Pick<Guide, "figures" | "options">, names: string[]) =>
   new Set(
     names.flatMap((name) =>
-      optionsOf(guide).map((option) => figureKey(guide.figures, name, option))
+      optionsOf(guide).map((option) => figureKey(guide.figures, name, option)),
     ),
   );
 
@@ -82,7 +82,7 @@ export function nodesIn(figure: Figure, id: string): string[] {
   if (figure.type !== "diagram") return [];
   const holders = new Set([id]);
   // 枠は、書いた順によらず入れ子にできる
-  for (let size = 0; size !== holders.size;) {
+  for (let size = 0; size !== holders.size; ) {
     size = holders.size;
     for (const f of figure.frames ?? []) if (f.in && holders.has(f.in)) holders.add(f.id);
   }
@@ -90,13 +90,12 @@ export function nodesIn(figure: Figure, id: string): string[] {
 }
 
 /** highlight で強調できる、線、表の行、グラフの項目 */
-export const itemsIn = (
-  figure: Figure,
-): string[] => (figure.type === "diagram"
-  ? (figure.lines ?? []).map(({ id }) => id)
-  : figure.type === "table"
-  ? figure.rows.map(({ id }) => id)
-  : figure.items.map(({ id }) => id));
+export const itemsIn = (figure: Figure): string[] =>
+  figure.type === "diagram"
+    ? (figure.lines ?? []).map(({ id }) => id)
+    : figure.type === "table"
+      ? figure.rows.map(({ id }) => id)
+      : figure.items.map(({ id }) => id);
 
 /** 図の中の名前を指す部品の、指すものの呼び方、名前、その図にあるか */
 export function targetsOf(
@@ -128,5 +127,5 @@ export function targetsOf(
 
 /** 目次にある項目。本編、深掘りの順 */
 export const listedItems = (guide: Pick<Guide, "main" | "deep-dives">): string[] => [
-  ...new Set([...guide.main, ...guide["deep-dives"]?.flatMap(({ items }) => items) ?? []]),
+  ...new Set([...guide.main, ...(guide["deep-dives"]?.flatMap(({ items }) => items) ?? [])]),
 ];

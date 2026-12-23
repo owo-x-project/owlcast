@@ -36,9 +36,9 @@ export class BoardView {
       figure.type === "table"
         ? this.#table(figure)
         : figure.form === "line"
-        ? this.#lineChart(figure, alone ? 880 : 440)
-        : this.#bars(figure),
-      ...figure.type === "chart" && (figure.series?.length ?? 0) > 1 ? [legend(figure)] : [],
+          ? this.#lineChart(figure, alone ? 880 : 440)
+          : this.#bars(figure),
+      ...(figure.type === "chart" && (figure.series?.length ?? 0) > 1 ? [legend(figure)] : []),
     );
   }
 
@@ -130,7 +130,7 @@ export class BoardView {
       svg("polyline", {
         points: values.map((v, i) => `${x(i)},${y(v[series])}`).join(" "),
         style: `stroke:${color(series)}`,
-      })
+      }),
     );
     /** 値の文字を置く所。隣の点へ向かう線の、ない側に置く */
     const place = (i: number, series: number) => {
@@ -156,11 +156,7 @@ export class BoardView {
           return [
             svg("circle", { cx, cy, r: 4, style: `fill:${color(series)}` }),
             svg("circle", { class: "now", cx, cy, r: 7 }),
-            svg(
-              "text",
-              { class: "value", ...place(i, series) },
-              `${format(value)} ${chart.unit}`,
-            ),
+            svg("text", { class: "value", ...place(i, series) }, `${format(value)} ${chart.unit}`),
           ];
         }),
       );

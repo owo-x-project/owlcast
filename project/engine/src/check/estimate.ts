@@ -12,8 +12,13 @@ export const PACES = [1, 1.4, 1.9];
 export function estimateSeconds(guide: Guide, line: Line): number {
   const text = spokenText(guide, line);
   const count = (pattern: RegExp) => text.match(pattern)?.length ?? 0;
-  const spoken = 0.072 * count(/[ぁ-んァ-ヶー]/g) - 0.072 * count(/[ゃゅょャュョ]/g) +
-    0.13 * count(/\p{Script=Han}/gu) + 0.15 * count(/\d/g) + 0.1 * count(/[a-z]/gi) +
-    0.1 * count(/[、。？！](?!$)/g) + 0.3 * count(/(?<=\S) (?=\S)/g);
+  const spoken =
+    0.072 * count(/[ぁ-んァ-ヶー]/g) -
+    0.072 * count(/[ゃゅょャュョ]/g) +
+    0.13 * count(/\p{Script=Han}/gu) +
+    0.15 * count(/\d/g) +
+    0.1 * count(/[a-z]/gi) +
+    0.1 * count(/[、。？！](?!$)/g) +
+    0.3 * count(/(?<=\S) (?=\S)/g);
   return 0.13 + spoken * (line.speaker === "zundamon" ? 1.13 : 1);
 }

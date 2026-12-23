@@ -16,20 +16,22 @@ const AT_ONCE = 1e-9;
 export function lookAt(scene: CompiledScene, t: number, reduced: boolean): Look {
   // 長さを 0 にすると進み具合が 0/0 になるので、ごく短い時間で終わらせる。
   // 寄りと数は、始まりの時刻でも終わっているよう、直前に始める。show は、図が替わる時刻なので動かさない
-  const events = !reduced ? scene.events : scene.events.map((event) => {
-    const { start, motion } = event;
-    if ("show" in motion) return { ...event, seconds: AT_ONCE };
-    return "focus" in motion || "count" in motion
-      ? { ...event, start: start - AT_ONCE, seconds: AT_ONCE }
-      : event;
-  });
+  const events = !reduced
+    ? scene.events
+    : scene.events.map((event) => {
+        const { start, motion } = event;
+        if ("show" in motion) return { ...event, seconds: AT_ONCE };
+        return "focus" in motion || "count" in motion
+          ? { ...event, start: start - AT_ONCE, seconds: AT_ONCE }
+          : event;
+      });
   const past = events.filter((event) => moves(event) && event.start <= t);
   const last = past.at(-1);
   const passed = last ? Math.min(1, (t - last.start) / last.seconds) : 1;
   const state = stateAt({ ...scene, events }, t);
   return {
     ...state,
-    ...reduced && calm(scene, state, t),
+    ...(reduced && calm(scene, state, t)),
     moved: { count: past.length, passed: passed > 1 - 1e-6 ? 1 : passed },
   };
 }

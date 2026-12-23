@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
+import { test } from "vitest";
 import { lengthText, list, mistake, parse } from "../src/cli.ts";
 import { orderRenewal, orderSystem } from "./guides.ts";
 
 // owldex-test: check.length
-Deno.test("本編と深掘りの長さを出し、見込みが 2 つあれば幅で出す", () => {
+test("本編と深掘りの長さを出し、見込みが 2 つあれば幅で出す", () => {
   // 3 文と、文の間 0.32 秒が 2 つ
   assert.equal(
     lengthText(orderSystem(), [() => 6]),
@@ -17,7 +18,7 @@ Deno.test("本編と深掘りの長さを出し、見込みが 2 つあれば幅
 });
 
 // owldex-test: check.all-problems
-Deno.test("問題は、ファイルと行の順にすべて並べる", () => {
+test("問題は、ファイルと行の順にすべて並べる", () => {
   const at = (file: string, line: number) => ({ file, line, message: "x" });
   assert.equal(
     list([at("b.yaml", 1), at("a.yaml", 10), at("a.yaml", 9)]),
@@ -25,7 +26,7 @@ Deno.test("問題は、ファイルと行の順にすべて並べる", () => {
   );
 });
 
-Deno.test("使い方が違えば、何が違うかを日本語で伝える", () => {
+test("使い方が違えば、何が違うかを日本語で伝える", () => {
   const wrong: [string[], RegExp][] = [
     [[], /コマンドを書いて/],
     [["y"], /知らないコマンドです：y/],
@@ -44,7 +45,11 @@ Deno.test("使い方が違えば、何が違うかを日本語で伝える", () 
   for (const [args, pattern] of wrong) {
     assert.match(mistake(parse(args)) ?? "", pattern, args.join(" "));
   }
-  for (const args of [["check", "a"], ["export", "a", "b", "-o", "c"], ["shot", "a", "-o", "b"]]) {
+  for (const args of [
+    ["check", "a"],
+    ["export", "a", "b", "-o", "c"],
+    ["shot", "a", "-o", "b"],
+  ]) {
     assert.equal(mistake(parse(args)), undefined, args.join(" "));
   }
 });

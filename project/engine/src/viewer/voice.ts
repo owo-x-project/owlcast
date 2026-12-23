@@ -58,14 +58,17 @@ export class Voice {
     // 鳴り始めるまでの遅れの分だけ先に進むと、後で図を戻すことになる
     clock.wait();
     // 自動再生を止めるブラウザーでは失敗する。声なしで進める
-    audio.play().then(() => {
-      this.silent = false;
-    }, (error: DOMException) => {
-      // 鳴り始める前に、こちらから止めたときにも失敗する
-      if (error.name === "AbortError") return;
-      this.silent = true;
-      if (this.#line === line) clock.go();
-    });
+    audio.play().then(
+      () => {
+        this.silent = false;
+      },
+      (error: DOMException) => {
+        // 鳴り始める前に、こちらから止めたときにも失敗する
+        if (error.name === "AbortError") return;
+        this.silent = true;
+        if (this.#line === line) clock.go();
+      },
+    );
   }
 
   /** 時計を別の時刻に移す前にも呼ぶ。次は、その時刻から鳴らす */

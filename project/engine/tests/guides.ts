@@ -1,4 +1,6 @@
-import { cpSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { loadGuide } from "../src/model/load.ts";
 import type { Guide, Problem } from "../src/model/types.ts";
 
@@ -6,26 +8,20 @@ export const GUIDES = "tests/fixtures/guides";
 
 /** 架空の注文システムを写し、書き換えてから読む。問題のファイルは、解説の置き場からのパスにする。 */
 export function loadChanged(changes: Record<string, (old: string) => string>) {
-  const dir = Deno.makeTempDirSync();
+  const dir = mkdtempSync(join(tmpdir(), "owlcast-test-"));
   try {
     cpSync(GUIDES, dir, { recursive: true });
     for (const [file, change] of Object.entries(changes)) {
-      const old = Deno.readTextFileSync(`${dir}/${file}`);
+      const old = readFileSync(`${dir}/${file}`, "utf8");
       const changed = change(old);
       if (changed === old) throw new Error(`書き換わっていません：${file}`);
-      Deno.writeTextFileSync(`${dir}/${file}`, changed);
+      writeFileSync(`${dir}/${file}`, changed);
     }
     const { guide, problems } = loadGuide(dir, "order-system");
     return { guide, problems: problems.map((p) => ({ ...p, file: p.file.slice(dir.length + 1) })) };
   } finally {
-    Deno.removeSync(dir, { recursive: true });
+    rmSync(dir, { recursive: true });
   }
-}
-
-/** 解説の置き場にある共有の用語に、読めない語を count 件足す */
-export function addProblems(dir: string, count: number) {
-  const words = Array.from({ length: count }, (_, i) => `読めない語${i}: 1\n`);
-  Deno.writeTextFileSync(`${dir}/shared/glossary.yaml`, words.join(""), { append: true });
 }
 
 function fixture(name: string): Guide {
@@ -73,18 +69,18 @@ scenes:
 };
 
 export function loadFiles(files: Record<string, string> = {}) {
-  const dir = Deno.makeTempDirSync();
+  const dir = mkdtempSync(join(tmpdir(), "owlcast-test-"));
   try {
     for (const [file, text] of Object.entries({ ...SMALL, ...files })) {
-      Deno.mkdirSync(`${dir}/${file}`.replace(/\/[^/]*$/, ""), { recursive: true });
-      Deno.writeTextFileSync(`${dir}/${file}`, text);
+      mkdirSync(`${dir}/${file}`.replace(/\/[^/]*$/, ""), { recursive: true });
+      writeFileSync(`${dir}/${file}`, text);
     }
     const { guide, readable, problems } = loadGuide(dir, "demo");
     // 位置を持つ表は、読んだ値から引くので、解説は写さずに返す
     const local = (p: Problem) => ({ ...p, file: p.file.slice(dir.length + 1) });
     return { guide, readable, problems: problems.map(local), local };
   } finally {
-    Deno.removeSync(dir, { recursive: true });
+    rmSync(dir, { recursive: true });
   }
 }
 
@@ -93,7 +89,12 @@ export const small = (file: string) => SMALL[`demo/${file}`];
 /** 場面 1 つの台本。lines は、文ごとの動きの YAML（1 行ずつ） */
 export const script = (...lines: string[][]) =>
   `title: 項目\nscenes:\n  - id: one\n    figure: map\n    lines:\n` +
-  lines.map((motions) =>
-    `      - metan: 受付から処理へ、順番に届くのよ。\n` +
-    (motions.length ? `        motion:\n` + motions.map((m) => `          - ${m}\n`).join("") : "")
-  ).join("");
+  lines
+    .map(
+      (motions) =>
+        `      - metan: 受付から処理へ、順番に届くのよ。\n` +
+        (motions.length
+          ? `        motion:\n` + motions.map((m) => `          - ${m}\n`).join("")
+          : ""),
+    )
+    .join("");

@@ -41,8 +41,8 @@ export class Playback {
           item,
           scene,
           seconds: compileScene(guide, scene, null, (line) => line.seconds).seconds,
-        }))
-      )
+        })),
+      ),
     );
     this.open(0);
   }
@@ -147,8 +147,8 @@ export class Playback {
   #dropOptions() {
     const now = this.clock.now();
     const { events } = this.compiled;
-    this.compiled.events = events.filter(({ start, motion }) =>
-      !("option" in motion && start <= now)
+    this.compiled.events = events.filter(
+      ({ start, motion }) => !("option" in motion && start <= now),
     );
   }
 }

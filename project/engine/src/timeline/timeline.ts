@@ -1,7 +1,7 @@
 // owldex-impl: viewer.current-spot
 // owldex-impl: viewer.boards
 // owldex-impl: voice.natural-pause
-// 再生と検査が共有する。DOM と Deno の API を使わない。
+// 再生と検査が共有する。DOM と Node.js の API を使わない。
 import type { Guide, Line } from "../model/types.ts";
 import {
   byStart,
@@ -105,7 +105,7 @@ export function stateAt(scene: CompiledScene, t: number): State {
   const figure = scene.figures[key];
   const diagram = figure.type === "diagram" ? figure : null;
   const nodes = diagram?.nodes.map(({ id }) => id) ?? [];
-  const boards = [figure, ...board ? [scene.figures[board.figure]] : []];
+  const boards = [figure, ...(board ? [scene.figures[board.figure]] : [])];
   const marked = boards.flatMap(itemsIn);
 
   /** 動きから値の変化を取り出して重ねる。関係のない動きでは undefined を返す */
@@ -129,13 +129,15 @@ export function stateAt(scene: CompiledScene, t: number): State {
     from = 0,
   ) =>
     byName(
-      ids.map((id) => {
-        const [amount] = follow([from], easeOut, (motion, [last]) => {
-          const value = change(motion, id, last);
-          return value === undefined ? undefined : [value];
-        });
-        return [id, amount] as const;
-      }).filter(([, amount]) => amount > 0),
+      ids
+        .map((id) => {
+          const [amount] = follow([from], easeOut, (motion, [last]) => {
+            const value = change(motion, id, last);
+            return value === undefined ? undefined : [value];
+          });
+          return [id, amount] as const;
+        })
+        .filter(([, amount]) => amount > 0),
     );
   /** names が返した名前だけを 1 にする */
   const named = (ids: string[], names: (motion: Event["motion"]) => string[] | undefined) =>
@@ -150,10 +152,10 @@ export function stateAt(scene: CompiledScene, t: number): State {
     "stop" in motion && touches(motion.stop, id)
       ? "stopped"
       : "start" in motion && touches(motion.start, id)
-      ? "running"
-      : "clear" in motion
-      ? "clear"
-      : undefined;
+        ? "running"
+        : "clear" in motion
+          ? "clear"
+          : undefined;
 
   const spotlight = (motion: Event["motion"]) =>
     "spotlight" in motion ? motion.spotlight : "show" in motion ? [] : undefined;
@@ -168,45 +170,42 @@ export function stateAt(scene: CompiledScene, t: number): State {
       const now = status(motion, id);
       return now && Number(now === kind);
     });
-  const spawned = amounts(
-    nodes,
-    (motion, id, last) =>
-      "spawn" in motion && motion.spawn.at === id
-        ? last + motion.spawn.count
-        : "remove" in motion && motion.remove.at === id
+  const spawned = amounts(nodes, (motion, id, last) =>
+    "spawn" in motion && motion.spawn.at === id
+      ? last + motion.spawn.count
+      : "remove" in motion && motion.remove.at === id
         ? Math.max(0, last - (motion.remove.count ?? last))
         : "clear" in motion
-        ? 0
-        : undefined,
+          ? 0
+          : undefined,
   );
   const sinceClear = past.slice(past.findLastIndex(({ motion }) => "clear" in motion) + 1);
   const progress = ({ start, seconds }: Event) => clamp((t - start) / seconds);
 
   return {
-    line: Math.max(0, scene.lines.findLastIndex(({ start }) => start <= t)),
+    line: Math.max(
+      0,
+      scene.lines.findLastIndex(({ start }) => start <= t),
+    ),
     option,
     figure: key,
     board,
     view: diagram
-      ? follow(
-        around(diagram, []),
-        move,
-        (motion) =>
+      ? follow(around(diagram, []), move, (motion) =>
           "focus" in motion
             ? around(diagram, motion.focus)
             : "show" in motion
-            ? around(diagram, [])
-            : undefined,
-      )
+              ? around(diagram, [])
+              : undefined,
+        )
       : [0, 0, 0, 0],
     veil: follow([0], easeOut, (motion) => {
       const on = spotlight(motion);
       return on && [Number(on.some((id) => nodes.includes(id)))];
     })[0],
     lit: named(nodes, spotlight),
-    highlights: named(
-      [...new Set(marked)],
-      (motion) => "highlight" in motion ? motion.highlight : "clear" in motion ? [] : undefined,
+    highlights: named([...new Set(marked)], (motion) =>
+      "highlight" in motion ? motion.highlight : "clear" in motion ? [] : undefined,
     ),
     tokens: past.flatMap((event) => {
       const { motion } = event;
@@ -226,26 +225,30 @@ export function stateAt(scene: CompiledScene, t: number): State {
       Object.entries(spawned).map(([id, count]) => {
         const last = past.findLast(({ motion }) => "spawn" in motion && motion.spawn.at === id);
         const icon = last && "spawn" in last.motion ? last.motion.spawn.icon : undefined;
-        return [id, { count, ...icon && { icon } }];
+        return [id, { count, ...(icon && { icon }) }];
       }),
     ),
-    counts: byName(sinceClear.flatMap((event) => {
-      if (!("count" in event.motion) || !nodes.includes(event.motion.count.at)) return [];
-      const { at, to, unit = "" } = event.motion.count;
-      const digits = `${to}`.split(".")[1]?.length ?? 0;
-      return [[at, `${(to * progress(event)).toFixed(digits)}${unit}`]];
-    })),
-    notes: sinceClear.flatMap((event) => {
-      const { motion } = event;
-      const shown = event.start === 0 ? 1 : easeOut(progress(event));
-      if ("note" in motion) return [{ ...motion.note, stamp: false, shown }];
-      return "stamp" in motion ? [{ title: motion.stamp, stamp: true, shown }] : [];
-    }).slice(-MAX_NOTES),
+    counts: byName(
+      sinceClear.flatMap((event) => {
+        if (!("count" in event.motion) || !nodes.includes(event.motion.count.at)) return [];
+        const { at, to, unit = "" } = event.motion.count;
+        const digits = `${to}`.split(".")[1]?.length ?? 0;
+        return [[at, `${(to * progress(event)).toFixed(digits)}${unit}`]];
+      }),
+    ),
+    notes: sinceClear
+      .flatMap((event) => {
+        const { motion } = event;
+        const shown = event.start === 0 ? 1 : easeOut(progress(event));
+        if ("note" in motion) return [{ ...motion.note, stamp: false, shown }];
+        return "stamp" in motion ? [{ title: motion.stamp, stamp: true, shown }] : [];
+      })
+      .slice(-MAX_NOTES),
     pulses: byName(
       past.flatMap((event) =>
         "pulse" in event.motion && t < event.start + event.seconds
-          ? event.motion.pulse.map((id) => [id, 1 - progress(event) * PULSES % 1])
-          : []
+          ? event.motion.pulse.map((id) => [id, 1 - ((progress(event) * PULSES) % 1)])
+          : [],
       ),
     ),
   };
@@ -296,15 +299,16 @@ function shownAt(scene: CompiledScene, past: Event[], t: number) {
     if (board?.closed !== undefined) board = null;
   }
   const fade = (from: number) => easeOut(clamp((t - from) / FADE_SECONDS));
-  const shown = !board ? 0 : (board.since === 0 ? 1 : fade(board.since)) -
-    (board.closed === undefined ? 0 : fade(board.closed));
+  const shown = !board
+    ? 0
+    : (board.since === 0 ? 1 : fade(board.since)) -
+      (board.closed === undefined ? 0 : fade(board.closed));
   return {
     option,
     figure,
     since,
-    board: board && (shown > 0 || board.closed === undefined)
-      ? { figure: board.figure, shown }
-      : null,
+    board:
+      board && (shown > 0 || board.closed === undefined) ? { figure: board.figure, shown } : null,
   };
 }
 
@@ -331,7 +335,7 @@ function settle<T extends number[]>(
 const clamp = (p: number) => Math.min(1, Math.max(0, p));
 
 const mix = <T extends number[]>(a: T, b: T, p: number) =>
-  a.map((n, i) => p === 1 ? b[i] : n + (b[i] - n) * p) as T;
+  a.map((n, i) => (p === 1 ? b[i] : n + (b[i] - n) * p)) as T;
 
 /** CSS の cubic-bezier と同じ変わり方 */
 function bezier(x1: number, y1: number, x2: number, y2: number) {
@@ -349,5 +353,5 @@ function bezier(x1: number, y1: number, x2: number, y2: number) {
   };
 }
 
-const move = bezier(.22, 1, .36, 1);
-const easeOut = bezier(0, 0, .58, 1);
+const move = bezier(0.22, 1, 0.36, 1);
+const easeOut = bezier(0, 0, 0.58, 1);

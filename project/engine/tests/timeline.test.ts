@@ -1,6 +1,7 @@
 // owldex-test: viewer.current-spot
 // owldex-test: voice.natural-pause
 import assert from "node:assert/strict";
+import { test } from "vitest";
 import type { Diagram, Figure, Motion } from "../src/model/types.ts";
 import { chartShape, lineChartArea, linePoints } from "../src/timeline/geometry.ts";
 import { type CompiledScene, compileScene, stateAt as stateOf } from "../src/timeline/timeline.ts";
@@ -26,43 +27,56 @@ const withMotions = (...motions: Motion[][]) =>
 const near = (actual: number, expected: number) =>
   assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} は ${expected} ではない`);
 
-Deno.test("文の始まりの時刻で、その文に替わる。間は前の文のまま", () => {
+test("文の始まりの時刻で、その文に替わる。間は前の文のまま", () => {
   const lineAt = (t: number) => stateAt(compiled, t).line;
   assert.deepEqual([0, 3, 3.31, 3.32, 6.63, 6.64, 100].map(lineAt), [0, 0, 0, 1, 1, 2, 2]);
 });
 
-Deno.test("場面の長さは、文の長さと、間の 0.32 秒を足したものになる", () => {
+test("場面の長さは、文の長さと、間の 0.32 秒を足したものになる", () => {
   near(compiled.seconds, 9.64);
 });
 
-Deno.test("最後の文より長い動きがあると、場面がその分延びる", () => {
+test("最後の文より長い動きがあると、場面がその分延びる", () => {
   // 2 文目は 1.32 に始まる。線 1 本に 1.3 秒かかる
   near(withMotions([], [{ flow: ["user-reception", "reception-queue"] }]).seconds, 3.92);
   near(withMotions([{ flow: ["user-reception", "reception-queue"] }], []).seconds, 2.6);
 });
 
-Deno.test("flow の真ん中の時刻で、印が線の長さの半分の点にある", () => {
+test("flow の真ん中の時刻で、印が線の長さの半分の点にある", () => {
   // 利用者の右の縁 280 から、受付の左の縁 360 まで
   assert.deepEqual(stateAt(compiled, 0.65).tokens, [{ at: [320, 340], key: false }]);
   // 2 文目は 2 本の線を順に通る。2 本目は 600 から 680 まで
-  const [{ at: [x, y] }] = stateAt(compiled, 3.32 + 1.3 + 0.65).tokens;
+  const [
+    {
+      at: [x, y],
+    },
+  ] = stateAt(compiled, 3.32 + 1.3 + 0.65).tokens;
   near(x, 640);
   near(y, 340);
 });
 
-Deno.test("印は、流れ終わると消える", () => {
+test("印は、流れ終わると消える", () => {
   assert.deepEqual(stateAt(compiled, 1.29).tokens.length, 1);
   assert.deepEqual(stateAt(compiled, 1.31).tokens, []);
 });
 
-Deno.test("線は、ノードの縁の真ん中どうしを、並んでいる向きに結ぶ", () => {
+test("線は、ノードの縁の真ん中どうしを、並んでいる向きに結ぶ", () => {
   const overview = guide.figures.overview as Diagram;
-  assert.deepEqual(linePoints(overview, "queue-worker"), [[920, 340], [1000, 340]]);
-  assert.deepEqual(linePoints(overview, "worker-mail"), [[1120, 300], [1120, 220]]);
-  assert.deepEqual(linePoints(overview, "worker-orders"), [[1120, 380], [1120, 460]]);
+  assert.deepEqual(linePoints(overview, "queue-worker"), [
+    [920, 340],
+    [1000, 340],
+  ]);
+  assert.deepEqual(linePoints(overview, "worker-mail"), [
+    [1120, 300],
+    [1120, 220],
+  ]);
+  assert.deepEqual(linePoints(overview, "worker-orders"), [
+    [1120, 380],
+    [1120, 460],
+  ]);
 });
 
-Deno.test("focus は、ノードに左右 60、上下 80 の余白を付けた範囲へ、0.7 秒かけて寄る", () => {
+test("focus は、ノードに左右 60、上下 80 の余白を付けた範囲へ、0.7 秒かけて寄る", () => {
   const first = [-20, 220, 680, 240];
   const second = [300, 220, 680, 240];
   // 場面の始まりでは、寄り終えている
@@ -73,15 +87,22 @@ Deno.test("focus は、ノードに左右 60、上下 80 の余白を付けた�
   stateAt(compiled, 3.32 + 0.7).view.forEach((n, i) => near(n, second[i]));
 });
 
-Deno.test("focus がないか空なら、図の全体を映す", () => {
+test("focus がないか空なら、図の全体を映す", () => {
   assert.deepEqual(stateAt(withMotions([]), 0).view, [0, 0, 1600, 640]);
   assert.deepEqual(stateAt(withMotions([{ focus: [] }]), 0).view, [0, 0, 1600, 640]);
 });
 
-Deno.test("spotlight は、次の spotlight まで残り、空なら戻す", () => {
-  const s = withMotions([{ spotlight: ["user"] }], [], [{ spotlight: ["mail"] }], [{
-    spotlight: [],
-  }]);
+test("spotlight は、次の spotlight まで残り、空なら戻す", () => {
+  const s = withMotions(
+    [{ spotlight: ["user"] }],
+    [],
+    [{ spotlight: ["mail"] }],
+    [
+      {
+        spotlight: [],
+      },
+    ],
+  );
   assert.deepEqual(stateAt(s, 0).lit, { user: 1 });
   assert.deepEqual(stateAt(s, 2).lit, { user: 1 });
   // 3 文目は 2.64、4 文目は 3.96 に始まる。0.24 秒で替わる
@@ -93,10 +114,13 @@ Deno.test("spotlight は、次の spotlight まで残り、空なら戻す", () 
   assert.equal(stateAt(s, 4.5).veil, 0);
 });
 
-Deno.test("メモは 4 つまで残り、超えたら古いものから消える", () => {
+test("メモは 4 つまで残り、超えたら古いものから消える", () => {
   const notes = [1, 2, 3, 4, 5].map((n): Motion[] => [{ note: { title: `${n}` } }]);
   const s = withMotions(...notes);
-  const titles = (t: number) => stateAt(s, t).notes.map((n) => n.title).join("");
+  const titles = (t: number) =>
+    stateAt(s, t)
+      .notes.map((n) => n.title)
+      .join("");
   assert.equal(titles(0), "1");
   assert.equal(titles(3.96), "1234");
   assert.equal(titles(5.28), "2345");
@@ -104,10 +128,13 @@ Deno.test("メモは 4 つまで残り、超えたら古いものから消える
   near(stateAt(s, 1.32 + 0.24).notes[1].shown, 1);
 });
 
-Deno.test("時刻を前後させて求めても、同じ時刻なら同じ姿になる", () => {
+test("時刻を前後させて求めても、同じ時刻なら同じ姿になる", () => {
   const times = [0, 0.4, 3.4, 5, 6.8, 9];
   const forward = times.map((t) => stateAt(compiled, t));
-  const backward = times.toReversed().map((t) => stateAt(compiled, t)).toReversed();
+  const backward = times
+    .toReversed()
+    .map((t) => stateAt(compiled, t))
+    .toReversed();
   assert.deepEqual(backward, forward);
 });
 
@@ -164,7 +191,7 @@ const round = (values: Record<string, number>) =>
   Object.fromEntries(Object.entries(values).map(([k, v]) => [k, Math.round(v * 1000) / 1000]));
 const between = (value: number) => assert.ok(value > 0 && value < 1, `${value}`);
 
-Deno.test("highlight は 0.24 秒かけて強まり、次の highlight か clear まで残る", () => {
+test("highlight は 0.24 秒かけて強まり、次の highlight か clear まで残る", () => {
   const at = play([[], [{ highlight: ["a-b"] }], [{ highlight: ["b-c"] }], [{ clear: true }]]);
   assert.deepEqual(at(5).highlights, {});
   between(at(L2 + 0.1).highlights["a-b"]);
@@ -173,7 +200,7 @@ Deno.test("highlight は 0.24 秒かけて強まり、次の highlight か clear
   assert.deepEqual(at(40).highlights, {});
 });
 
-Deno.test("flow は、長さ、逆向き、鍵の形を選べ、折れ線の上を一定の速さで進む", () => {
+test("flow は、長さ、逆向き、鍵の形を選べ、折れ線の上を一定の速さで進む", () => {
   const flow = { flow: ["a-b", "b-c"], seconds: 2, reverse: true, token: "key" };
   const at = play([[], [flow]]);
   // b-c は、右へ 280、下へ 160。逆にたどるので C から始まる
@@ -186,7 +213,7 @@ Deno.test("flow は、長さ、逆向き、鍵の形を選べ、折れ線の上�
   assert.deepEqual(at(L2 + 2.01).tokens, []);
 });
 
-Deno.test("stop と start は、枠の中のノードをまとめて変え、同じノードの次の動きか clear まで残る", () => {
+test("stop と start は、枠の中のノードをまとめて変え、同じノードの次の動きか clear まで残る", () => {
   const at = play([[], [{ stop: ["site"] }], [{ start: ["b"] }], [{ clear: true }]]);
   assert.deepEqual([at(5).stopped, at(5).running], [{}, {}]);
   between(at(L2 + 0.1).stopped.a);
@@ -195,7 +222,7 @@ Deno.test("stop と start は、枠の中のノードをまとめて変え、同
   assert.deepEqual([at(40).stopped, at(40).running], [{}, {}]);
 });
 
-Deno.test("隠したノードは start で出て、stop では出ず、clear で隠れる", () => {
+test("隠したノードは start で出て、stop では出ず、clear で隠れる", () => {
   const at = play([[{ stop: ["c"] }], [{ start: ["c"] }], [{ stop: ["c"] }], [{ clear: true }]]);
   assert.deepEqual([at(5).hidden, at(5).stopped], [{ c: 1 }, {}]);
   between(at(L2 + 0.1).hidden.c);
@@ -203,7 +230,7 @@ Deno.test("隠したノードは start で出て、stop では出ず、clear で
   assert.deepEqual(round(at(40).hidden), { c: 1 });
 });
 
-Deno.test("spawn は数だけ増やし、remove で減らし、数を省けばすべて消す", () => {
+test("spawn は数だけ増やし、remove で減らし、数を省けばすべて消す", () => {
   const at = play([
     [],
     [{ spawn: { at: "b", count: 3, icon: "package" } }],
@@ -217,11 +244,18 @@ Deno.test("spawn は数だけ増やし、remove で減らし、数を省けば�
   assert.deepEqual(at(40).spawned, {});
 });
 
-Deno.test("count は 1.6 秒で最後の数まで一定の速さで進み、clear まで残る", () => {
-  const at = play([[], [{ count: { at: "a", to: 30, unit: "秒" } }], [{
-    count: { at: "a", to: 0.5 },
-    seconds: 1,
-  }], [{ clear: true }]]);
+test("count は 1.6 秒で最後の数まで一定の速さで進み、clear まで残る", () => {
+  const at = play([
+    [],
+    [{ count: { at: "a", to: 30, unit: "秒" } }],
+    [
+      {
+        count: { at: "a", to: 0.5 },
+        seconds: 1,
+      },
+    ],
+    [{ clear: true }],
+  ]);
   assert.deepEqual(at(5).counts, {});
   assert.deepEqual(at(L2).counts, { a: "0秒" });
   assert.deepEqual(at(L2 + 0.8).counts, { a: "15秒" });
@@ -230,7 +264,7 @@ Deno.test("count は 1.6 秒で最後の数まで一定の速さで進み、clea
   assert.deepEqual(at(40).counts, {});
 });
 
-Deno.test("stamp は、メモと同じ並びに出て、clear で消える", () => {
+test("stamp は、メモと同じ並びに出て、clear で消える", () => {
   const at = play([[{ note: { title: "題" } }], [{ stamp: "拒否" }], [{ clear: true }]]);
   assert.deepEqual(at(L2 + 5).notes, [
     { title: "題", stamp: false, shown: 1 },
@@ -240,7 +274,7 @@ Deno.test("stamp は、メモと同じ並びに出て、clear で消える", () 
   assert.deepEqual(at(L3).notes, []);
 });
 
-Deno.test("pulse は、輪を 1 秒かけて消すのを 3 回くり返す", () => {
+test("pulse は、輪を 1 秒かけて消すのを 3 回くり返す", () => {
   const at = play([[], [{ pulse: ["late"] }]]);
   assert.deepEqual(at(5).pulses, {});
   assert.deepEqual(at(L2).pulses, { late: 1 });
@@ -248,7 +282,7 @@ Deno.test("pulse は、輪を 1 秒かけて消すのを 3 回くり返す", () 
   assert.deepEqual(at(L2 + 3.01).pulses, {});
 });
 
-Deno.test("option は、次の option か場面の終わりまで案を替え、その案の図で同じ部品に寄る", () => {
+test("option は、次の option か場面の終わりまで案を替え、その案の図で同じ部品に寄る", () => {
   const at = play(
     [[{ focus: ["b", "cache"] }], [{ option: "large" }], [{ option: "small" }]],
     "small",
@@ -262,17 +296,17 @@ Deno.test("option は、次の option か場面の終わりまで案を替え、
   assert.equal(at(L3).figure, "map");
 });
 
-Deno.test("選んでいる案の図に名前がなければ、focus は全体を映し、spotlight は暗くしない", () => {
+test("選んでいる案の図に名前がなければ、focus は全体を映し、spotlight は暗くしない", () => {
   const at = play([[{ focus: ["cache"] }, { spotlight: ["cache"] }]], "small");
   assert.deepEqual([at(5).view, at(5).veil, at(5).lit], [[0, 0, 1000, 600], 0, {}]);
 });
 
-Deno.test("案にない名前を飛ばしても、場面の長さと、続く動きの時刻は変わらない", () => {
+test("案にない名前を飛ばしても、場面の長さと、続く動きの時刻は変わらない", () => {
   const steps: Motion[] = [{ sequence: [{ focus: ["cache"] }, { stop: ["a"] }] }];
   assert.deepEqual(play([steps], "small")(0.75).stopped, play([steps], "large")(0.75).stopped);
 });
 
-Deno.test("show は図を替え、寄りと明るさを戻す。同時に書いた focus は、書いた順によらず効く", () => {
+test("show は図を替え、寄りと明るさを戻す。同時に書いた focus は、書いた順によらず効く", () => {
   const first: Motion[] = [{ focus: ["a"] }, { spotlight: ["a"] }];
   const at = play([first, [{ focus: ["b"] }, { show: "other" }], [{ show: "map" }]]);
   assert.deepEqual([at(L2 - 1).figure, at(L2 - 1).lit], ["map", { a: 1 }]);
@@ -282,15 +316,16 @@ Deno.test("show は図を替え、寄りと明るさを戻す。同時に書い�
 });
 
 // owldex-test: guide.reusable-motions
-Deno.test("同時に書いた show と option は、書いた順によらず同じ姿になる", () => {
+test("同時に書いた show と option は、書いた順によらず同じ姿になる", () => {
   const both: Motion[] = [{ show: "map" }, { option: "large" }];
-  const [a, b] = [both, both.toReversed()]
-    .map((motions) => play([[{ option: "small" }, { show: "table" }], motions], "small"));
+  const [a, b] = [both, both.toReversed()].map((motions) =>
+    play([[{ option: "small" }, { show: "table" }], motions], "small"),
+  );
   for (const t of [L2, L2 + 0.1, L2 + 1]) assert.deepEqual(a(t), b(t));
 });
 
 // owldex-test: viewer.boards
-Deno.test("表の show は、図の右に重ね、次の show まで残る。単独の表の後なら図を替える", () => {
+test("表の show は、図の右に重ね、次の show まで残る。単独の表の後なら図を替える", () => {
   const at = play([[], [{ show: "table" }, { highlight: ["cost"] }], [{ show: "map" }]]);
   assert.equal(at(5).board, null);
   between(at(L2 + 0.1).board!.shown);
@@ -304,7 +339,7 @@ Deno.test("表の show は、図の右に重ね、次の show まで残る。単
 });
 
 // owldex-test: guide.compare-options
-Deno.test("案によって表と図が入れ替わる名前は、案を替えると、初めからその案だったときと同じ出し方になる", () => {
+test("案によって表と図が入れ替わる名前は、案を替えると、初めからその案だったときと同じ出し方になる", () => {
   const swap: Motion[][] = [[{ show: "mix" }], [{ option: "large" }], [{ option: "small" }]];
   const at = play(swap, "small");
   const shown = (t: number) => [at(t).figure, at(t).board];
@@ -317,7 +352,7 @@ Deno.test("案によって表と図が入れ替わる名前は、案を替える
   assert.deepEqual([large(5).figure, large(5).board], ["mix.large", null]);
 });
 
-Deno.test("ノードや線の名前が constructor でも、動きがなければ何も変わっていないことになる", () => {
+test("ノードや線の名前が constructor でも、動きがなければ何も変わっていないことになる", () => {
   const id = "constructor";
   const figure: Diagram = {
     ...map,
@@ -329,29 +364,33 @@ Deno.test("ノードや線の名前が constructor でも、動きがなけれ�
     compileScene({ figures: { map: figure }, motions }, { figure: "map", lines }, null, () => 1),
     0,
   );
-  for (
-    const key of [
-      "lit",
-      "highlights",
-      "stopped",
-      "running",
-      "hidden",
-      "spawned",
-      "counts",
-      "pulses",
-    ] as const
-  ) assert.ok(!(id in state[key]), key);
+  for (const key of [
+    "lit",
+    "highlights",
+    "stopped",
+    "running",
+    "hidden",
+    "spawned",
+    "counts",
+    "pulses",
+  ] as const)
+    assert.ok(!(id in state[key]), key);
 });
 
-Deno.test("sequence は順番に、その中の together と run は同時に進み、wait だけ待つ", () => {
-  const at = play([[], [{
-    sequence: [
-      { focus: ["a"] },
-      { wait: 1 },
-      { together: [{ stop: ["b"] }, { note: { title: "題" } }] },
-      { run: "both" },
+test("sequence は順番に、その中の together と run は同時に進み、wait だけ待つ", () => {
+  const at = play([
+    [],
+    [
+      {
+        sequence: [
+          { focus: ["a"] },
+          { wait: 1 },
+          { together: [{ stop: ["b"] }, { note: { title: "題" } }] },
+          { run: "both" },
+        ],
+      },
     ],
-  }]]);
+  ]);
   assert.deepEqual([at(L2 + 1.69).stopped, at(L2 + 1.69).notes], [{}, []]);
   assert.deepEqual(Object.keys(at(L2 + 1.8).stopped), ["b"]);
   assert.equal(at(L2 + 1.8).notes.length, 1);
@@ -359,21 +398,26 @@ Deno.test("sequence は順番に、その中の together と run は同時に進
   assert.deepEqual(Object.keys(at(L2 + 2.1).lit), ["b"]);
 });
 
-Deno.test("clear は、寄り、明るさ、図、案を変えない", () => {
-  const at = play([[{ focus: ["a"] }, { spotlight: ["a"] }, { option: "large" }], [{
-    clear: true,
-  }]]);
+test("clear は、寄り、明るさ、図、案を変えない", () => {
+  const at = play([
+    [{ focus: ["a"] }, { spotlight: ["a"] }, { option: "large" }],
+    [
+      {
+        clear: true,
+      },
+    ],
+  ]);
   assert.deepEqual({ ...at(L2 + 1), line: 0 }, at(L2 - 1));
 });
 
-Deno.test("前の文の動きが次の文に食い込んでも、始まりの順に当てる", () => {
+test("前の文の動きが次の文に食い込んでも、始まりの順に当てる", () => {
   const long: Motion[] = [{ sequence: [{ wait: 12 }, { spotlight: ["b"] }] }];
   const at = play([long, [{ spotlight: ["a"] }]]);
   assert.deepEqual(round(at(11).lit), { a: 1 });
   assert.deepEqual(round(at(13).lit), { b: 1 });
 });
 
-Deno.test("グラフは、0 だけでも、1 つだけの値でも、枠の中に描ける", () => {
+test("グラフは、0 だけでも、1 つだけの値でも、枠の中に描ける", () => {
   const chart = (form: "bar" | "stacked" | "line", ...values: number[][]) =>
     chartShape({
       type: "chart",
@@ -384,7 +428,10 @@ Deno.test("グラフは、0 だけでも、1 つだけの値でも、枠の中�
     });
   assert.deepEqual(chart("bar", [3], [6]).values, [[0.5], [1]]);
   assert.deepEqual(chart("bar", [0]).values, [[0]]);
-  assert.deepEqual(chart("stacked", [1, 1], [4, 0]).values, [[0.25, 0.25], [1, 0]]);
+  assert.deepEqual(chart("stacked", [1, 1], [4, 0]).values, [
+    [0.25, 0.25],
+    [1, 0],
+  ]);
   assert.deepEqual(chart("line", [5]).values, [[1]]);
   assert.deepEqual(chart("line", [0], [0]).values, [[0], [0]]);
   // 負の値があれば、いちばん下を 0 ではなく、その値にする
@@ -392,15 +439,18 @@ Deno.test("グラフは、0 だけでも、1 つだけの値でも、枠の中�
   assert.deepEqual([values, low, high], [[[0], [0.5], [1]], -5, 5]);
 });
 
-Deno.test("折れ線の目盛りは、値が 0 をまたいでも 2 本以上になる", () => {
+test("折れ線の目盛りは、値が 0 をまたいでも 2 本以上になる", () => {
   const marks = (...values: number[]) =>
-    lineChartArea({
-      type: "chart",
-      title: "",
-      unit: "",
-      form: "line",
-      items: values.map((v, i) => ({ id: `${i}`, label: "", values: [v] })),
-    }, 440).marks;
+    lineChartArea(
+      {
+        type: "chart",
+        title: "",
+        unit: "",
+        form: "line",
+        items: values.map((v, i) => ({ id: `${i}`, label: "", values: [v] })),
+      },
+      440,
+    ).marks;
   assert.deepEqual(marks(-0.4, 0.4), [-0.4, -0.2, 0, 0.2, 0.4]);
   assert.deepEqual(marks(-8, 8), [-5, 0, 5]);
   assert.deepEqual(marks(0, 0.9), [0, 0.5]);

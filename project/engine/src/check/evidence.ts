@@ -16,9 +16,9 @@ export const KINDS = [...new Set(Object.values(SOURCES).flat())];
 /** 合わない理由。合っていれば undefined */
 export function mismatch({ source, supports }: Evidence, kind: string): string | undefined {
   if (!SOURCES[supports].includes(source)) {
-    return `${source} は ${supports} を裏付けられません。使えるのは ${
-      SOURCES[supports].join("、")
-    } です`;
+    return `${source} は ${supports} を裏付けられません。使えるのは ${SOURCES[supports].join(
+      "、",
+    )} です`;
   }
   if (kind !== "introduction") return;
   if (source === "code") return "紹介の解説では、code を根拠にできません";

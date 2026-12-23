@@ -19,11 +19,6 @@ permissions:
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
-defaults:
-  run:
-    shell: bash
-    # deno.json のある場所
-    working-directory: project/engine
 
 jobs:
   test:
@@ -36,10 +31,10 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # Deno のバージョンは mise.toml で決める
+      # Node.js のバージョンは mise.toml で決める
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
       # どの OS でも結果が同じものは、1 つで確かめる
       - if: runner.os == 'Linux'
-        run: deno task check && deno task licenses
-      - run: deno task build
-      - run: deno task test
+        run: mise run check && mise run licenses
+      - run: mise run build
+      - run: mise run test

@@ -46,8 +46,9 @@ a729e07b7a04780eaf657544ab0a6d6c25a64a06f835cbc4caf50d9fe4126e14  node-v24.24.0-
 
 ### 分かっていること
 
-- `mise x node@<版> -- deno test …` では、PATH の並びによって、指定と違う `node` が動くことがある。`OWLCAST_NODE` には `$(mise where node@<版>)/bin/node` を渡す。`executable_test.ts` は、動かした版を始めに出す
-- `figure_test.ts` の「ホイールの拡大は、少しずつ進み、次の寄りが始まるとやめる」は、ファイル全体を流すと、ときどき失敗する（図が、台本の映し方に戻らない）。エンジンを Node.js に替える前から同じ
+- `mise x node@<版> -- …` では、PATH の並びによって、指定と違う `node` が動くことがある。`$(mise where node@<版>)/bin/node` を直接呼ぶ
+- ホイールで図を拡大している間に次の寄りが始まると、ときどき図が台本の映し方に戻らない。ブラウザーで続けて試すと起きた。原因は、ページにあるのか、試し方にあるのか分かっていない
+- テストは単体だけにする（[owlcast の構成](../../specs/architecture.adoc)）。起動スクリプトは、見せかけの `node` と手元の HTTP サーバーだけで試す。通しの確認は、リリースのワークフローの中でコマンドを直接呼ぶ
 
 ## 作業
 
@@ -55,7 +56,7 @@ a729e07b7a04780eaf657544ab0a6d6c25a64a06f835cbc4caf50d9fe4126e14  node-v24.24.0-
 
 **ファイル**
 - 作る：`plugin/owlcast/bin/node.txt`
-- 変える：`plugin/owlcast/bin/owlcast`、`plugin/owlcast/bin/owlcast.cmd`、`project/engine/tests/launcher_test.ts`
+- 変える：`plugin/owlcast/bin/owlcast`、`plugin/owlcast/bin/owlcast.cmd`、`project/engine/tests/launcher.test.ts`
 - 消す：`plugin/owlcast/bin/release.txt`
 
 **決まり**
@@ -69,7 +70,7 @@ a729e07b7a04780eaf657544ab0a6d6c25a64a06f835cbc4caf50d9fe4126e14  node-v24.24.0-
 - `gh` での取得はやめる
 - プラグインに `owlcast.mjs` がなければ、「まだリリースがありません」と伝えて、通信せずに止まる
 
-- [ ] `launcher_test.ts` を書き替える。`withLauncher` は、見せかけの `node` を入れた `tar.gz`（Windows では zip）を手元の HTTP サーバーから配り、`node.txt` をその URL とチェックサムにする。見せかけの `node` は、`-p` には版と CPU を、それ以外には引数を 1 行ずつ返し、3 で終わる
+- [ ] `launcher.test.ts` を書き替える。`withLauncher` は、見せかけの `node` を入れた `tar.gz`（Windows では zip）を手元の HTTP サーバーから配り、`node.txt` をその URL とチェックサムにする。見せかけの `node` は、`-p` には版と CPU を、それ以外には引数を 1 行ずつ返し、3 で終わる
 - [ ] 次のテストを、sh と、Windows では cmd でも書く
   - 「PATH の Node.js が使えれば、通信せずに使う」
   - 「起動できない `node`、22.20.0、23.11.0、CPU の違う `node` は使わずに取得する」：22.21.0、24.0.0、26.0.0 は使う
@@ -90,7 +91,7 @@ a729e07b7a04780eaf657544ab0a6d6c25a64a06f835cbc4caf50d9fe4126e14  node-v24.24.0-
 
 **ファイル**
 - 変える：`plugin/owlcast/bin/owlcast`、`plugin/owlcast/bin/owlcast.cmd`
-- テスト：`project/engine/tests/launcher_test.ts`、`project/engine/tests/executable_test.ts`
+- テスト：`project/engine/tests/launcher.test.ts`
 
 **決まり**
 - `NODE_USE_ENV_PROXY=1` を付けて Node.js を動かす
@@ -98,25 +99,21 @@ a729e07b7a04780eaf657544ab0a6d6c25a64a06f835cbc4caf50d9fe4126e14  node-v24.24.0-
 
 - [ ] 失敗するテストを書く
   - 「使う人の `NO_PROXY` を残して、127.0.0.1 を足す」：何もない、`example.com`、小文字だけ、`*` の 4 通り
-  - 「`HTTP_PROXY` と `HTTPS_PROXY` に、つながらない宛先があっても、画像を作れる」：起動スクリプトを通して `shot` を呼ぶ
   - 「`HTTPS_PROXY` を通して取得する」：手元にプロキシの代わりのサーバーを立て、`CONNECT` が届くことを確かめる
-- [ ] 実装し、通ることを確かめて、コミットする
+- [ ] 実装し、通ることを確かめる
+- [ ] `HTTP_PROXY` と `HTTPS_PROXY` につながらない宛先があっても画像を作れることを、起動スクリプトを通して `shot` を呼び、手で 1 度確かめて、コミットする
 
 ### 作業 3：ライセンスの一覧を、エンジンに入っているものだけにする
 
-**ファイル**
-- 変える：`project/engine/scripts/licenses.ts`、`project/engine/tests/licenses_test.ts`、`project/engine/deno.json`
-
-- [ ] 失敗するテストを足す。`disallowed` が `MPL-2.0` を例外なく挙げ、`notices` の結果に「Deno」と「実行ファイル」を含まない
-- [ ] crate、V8、Deno、Rust に関わるもの（`denoCrates`、`crate`、`otherParts` の libopus のほか、`v8Parts`、`MPL_IN_DENO`、`READ`、`githubTree`、`inGithub`、`inGooglesource`）を消す。`npmDeps` と、`@evan/opus` の wasm に入っている libopus を残す
-- [ ] koffi と Node.js は、owlcast が配らないので一覧に載せない。koffi が MIT であることは、`licenses` の検査で `registry.npmjs.org` の 5 つの配布物に問い合わせて確かめる
-- [ ] `deno.json` の `licenses` の `--allow-net` を `registry.npmjs.org,raw.githubusercontent.com` に減らす
-- [ ] `deno task licenses dist/THIRD-PARTY-LICENSES.txt` を動かし、中身を読んで確かめ、コミットする
+- [x] `licenses.ts` は、`package-lock.json` のうち配る依存と libopus だけを一覧にし、koffi のライセンスも確かめる
 
 ### 作業 4：リリースを、1 回のビルドとタグで届ける形にする
 
 **ファイル**
-- 変える：`project/engine/scripts/release.ts`、`project/engine/tests/release_test.ts`、`project/engine/deno.json`（`compile` を消す）、`.github/workflows/release.yml`、`.gitignore`
+- 作る：`project/engine/scripts/release.ts`、`project/engine/tests/release.test.ts`
+- 変える：`project/engine/package.json`（`release` を足す）、`.github/workflows/release.yml`、`.gitignore`
+
+`release.yml` は、なくなった `deno task` を呼んでいるので、書き替えるまで動かない。
 
 **受け渡し**
 
@@ -126,22 +123,22 @@ export function withRef(marketplace: string, version: string): string;
 export function withVersion(plugin: string, version: string): string;
 ```
 
-- `deno task release <版>` は、`dist/` のエンジン、2 つの wasm、`THIRD-PARTY-LICENSES.txt` を `plugin/owlcast/` に写し、`plugin.json` のバージョンを上げる
-- `deno task release <版> --deliver` は、`marketplace.json` の `ref` と `plugin.json` のバージョンだけを書き換える
+- `npm run release -- <版>` は、`dist/` のエンジン、2 つの wasm、`THIRD-PARTY-LICENSES.txt` を `plugin/owlcast/` に写し、`plugin.json` のバージョンを上げる
+- `npm run release -- <版> --deliver` は、`marketplace.json` の `ref` と `plugin.json` のバージョンだけを書き換える
 
 - [ ] 失敗するテストを書く。`withRef` は `"ref": "v0.1.1"` だけを `"v1.2.3"` に替え、書き換える所がなければ投げる。`withVersion` も同じ
-- [ ] 実装する。`releaseText` と `TARGETS` は消す
+- [ ] 実装する
 - [ ] `release.yml` を、次のジョブに書き替える
 
 | ジョブ | すること |
 |---|---|
 | `build` | `develop` でなければ動かさない。`origin/main` が今のコミットの祖先でなければ止まる。1 回ビルドし、成果物として渡す。元のコミットの SHA を出力する |
-| `try` | 同じ成果物で `executable_test.ts` を流す。5 つの環境（`ubuntu-22.04`、`ubuntu-22.04-arm`、`macos-15-intel`、`macos-15`、`windows-latest`）の Node 24 の最新と、`ubuntu-latest` の 22.21.0、24.0.0、22 と 26 の最新 |
+| `try` | 同じ成果物で、`check`、`voice`、`export` と、ブラウザーのある環境では `shot` を、`tests/fixtures/guides` の写しに対して直接呼ぶ。5 つの環境（`ubuntu-22.04`、`ubuntu-22.04-arm`、`macos-15-intel`、`macos-15`、`windows-latest`）の Node 24 の最新と、`ubuntu-latest` の 22.21.0、24.0.0、22 と 26 の最新 |
 | `publish` | 元のコミットの上に、エンジンの入ったコミットを `git add -f` で作り、タグだけをプッシュする。GitHub のリリースも作る（ファイルは添えない） |
 | `fetch` | タグの `plugin/owlcast/` だけをリポジトリの外に写し、Linux、macOS、Windows で `check` を動かす。Node.js のある PATH と、ない PATH の両方。Windows は sh と cmd の両方 |
 | `deliver` | 元のコミットの上に `--deliver` のコミットを作り、`main` にプッシュする（早送りだけ）。続けて `develop` に取り込んでプッシュする |
 
-- [ ] `try` と `fetch` のうち、公開しなくても動かせる部分を、手元で同じコマンドにして確かめる。`fetch` は、`deno task release 9.9.9` の後の `plugin/owlcast/` をリポジトリの外に写して試し、終わったら戻す
+- [ ] `try` と `fetch` のうち、公開しなくても動かせる部分を、手元で同じコマンドにして確かめる。`fetch` は、`npm run release -- 9.9.9` の後の `plugin/owlcast/` をリポジトリの外に写して試し、終わったら戻す
 - [ ] `actionlint` で `release.yml` と `ci.yml` を確かめる
 - [ ] 作ったエンジンが `git status` に出ないことを確かめ、コミットする
 
@@ -155,7 +152,7 @@ export function withVersion(plugin: string, version: string): string;
 - [ ] `README.md`：「対応する環境」「入れ方」の取得するものの表、「開発する」「ライセンス」を直す。Node.js があればそれを使い、なければ公式のものを取得すること（Linux と macOS は約 50〜64 MB、Windows は約 41 MB。大きさは配布元で確かめる）、koffi を取得することを書く
 - [ ] `docs/wiki/release.adoc`：`develop` から動かす手順、`node.txt` を新しくする手順、`deliver` だけが失敗したときの直し方に書き替える
 - [ ] `docs/wiki/deno-compile.adoc`：実行ファイルを作らなくなったので、今も使う知識（1 つの JavaScript、Node.js、koffi）だけを残し、題と置き場を中身に合わせる。取捨選択の記録の根拠になっている計測は消さない
-- [ ] `figure_test.ts` のときどき失敗するテストの原因を調べて直す。ページの不具合なら、テストではなくページを直す
+- [ ] ホイールで拡大している間に次の寄りが始まると、図が台本の映し方に戻らないことがあるのを調べ、ページの不具合なら直す
 - [ ] `browser.ts` の `spawn` がその場で例外を投げたとき（Windows で `OWLCAST_BROWSER` に `.cmd` を書いたときなど）も、「ブラウザーを起動できませんでした」と伝える
 - [ ] このフェーズの差分全体のレビューを、サブエージェントに 1 回だけ頼み、指摘を確かめて直す
 - [ ] owldex の検査を通し、このファイルを消して、コミットしてプッシュする
@@ -163,9 +160,9 @@ export function withVersion(plugin: string, version: string): string;
 ## 受け持つ置き場
 
 - `plugin/owlcast/bin/`、`.github/workflows/release.yml`、`.gitignore`
-- `project/engine/scripts/` の `release.ts` と `licenses.ts`、`project/engine/tests/` の `launcher_test.ts`、`release_test.ts`、`licenses_test.ts`
+- `project/engine/scripts/release.ts`、`project/engine/tests/` の `launcher.test.ts` と `release.test.ts`
 - `README.md`、`.claude/CLAUDE.md`、`docs/wiki/`
-- `project/engine/src/check/browser.ts`、`project/engine/tests/figure_test.ts` と、その原因になっているページのコード
+- `project/engine/src/check/browser.ts` と、図の拡大を受け持つページのコード（`project/engine/src/viewer/`）
 
 ## 完了条件
 

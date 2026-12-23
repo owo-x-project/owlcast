@@ -44,8 +44,8 @@ const player: Player = {
   openScene(name) {
     const { scenes, place } = playback;
     move(
-      scenes.findIndex(({ guide, item, scene }) =>
-        guide === place.guide && `${item}/${scene.id}` === name
+      scenes.findIndex(
+        ({ guide, item, scene }) => guide === place.guide && `${item}/${scene.id}` === name,
       ),
     );
   },
@@ -69,7 +69,7 @@ function build(state: Look) {
       const [base] = state.figure.split(".");
       const marks = guide.marks.map((mark) => ({
         ...mark,
-        at: mark.at.flatMap((at) => at.startsWith(`${base}.`) ? [at.slice(base.length + 1)] : []),
+        at: mark.at.flatMap((at) => (at.startsWith(`${base}.`) ? [at.slice(base.length + 1)] : [])),
       }));
       const icons = { ...page.icons, ...guide.images };
       view = new FigureView(shown, icons, marks, "図", cards.input(state.figure));
@@ -104,18 +104,20 @@ function draw() {
   if (state.board) board?.show(state, state.board.shown, false, cards.width);
 
   notes.className = state.board ? "beside" : "";
-  notes.replaceChildren(...state.notes.map(({ title, text, stamp, shown }) => {
-    const note = html(
-      "div",
-      stamp ? "note stamp" : "note",
-      ...stamp ? [iconElement(page.icons.ban, {})] : [],
-      html("b", "", title),
-      text ?? "",
-    );
-    note.style.opacity = `${shown}`;
-    note.style.translate = `0 ${(1 - shown) * 8}px`;
-    return note;
-  }));
+  notes.replaceChildren(
+    ...state.notes.map(({ title, text, stamp, shown }) => {
+      const note = html(
+        "div",
+        stamp ? "note stamp" : "note",
+        ...(stamp ? [iconElement(page.icons.ban, {})] : []),
+        html("b", "", title),
+        text ?? "",
+      );
+      note.style.opacity = `${shown}`;
+      note.style.translate = `0 ${(1 - shown) * 8}px`;
+      return note;
+    }),
+  );
 
   if (clock.playing) all = false;
   drawLine(place.scene, state.line);
@@ -139,7 +141,7 @@ function drawLine({ lines, evidence }: PageScene, index: number) {
   const { faq, basis } = lines[index];
   find("subtitle").replaceChildren(
     ...(all ? lines : [lines[index]]).map((line) =>
-      html("p", `${line.speaker} ${line === lines[index] ? "now" : ""}`, ...words(line))
+      html("p", `${line.speaker} ${line === lines[index] ? "now" : ""}`, ...words(line)),
     ),
   );
   find("basis").textContent = BASIS[basis ?? ""] ?? "";
@@ -154,11 +156,9 @@ function drawLine({ lines, evidence }: PageScene, index: number) {
 function words({ text, terms = [] }: Line): (Node | string)[] {
   let rest = text;
   const parts: (Node | string)[] = [];
-  for (
-    const { phrase, term } of terms.toSorted((a, b) =>
-      text.indexOf(a.phrase) - text.indexOf(b.phrase)
-    )
-  ) {
+  for (const { phrase, term } of terms.toSorted(
+    (a, b) => text.indexOf(a.phrase) - text.indexOf(b.phrase),
+  )) {
     const at = rest.indexOf(phrase);
     if (at < 0) continue; // 前の用語と重なっている
     const open = html("button", "term", phrase);
@@ -211,21 +211,23 @@ function buildGuide(): Row[] {
     names.length > 1 ? html("ul", "guides", ...names) : html("h1", "", guide.title),
     html("h2", "", "本編"),
     list(guide.main),
-    ...deep.length ? [html("h2", "", "深掘り")] : [],
+    ...(deep.length ? [html("h2", "", "深掘り")] : []),
     ...deep.flatMap(({ group, items }) => [html("h3", "", group), list(items)]),
   );
 
   const options = guide.options ?? [];
   find("options").hidden = !options.length;
-  find("options").replaceChildren(...options.map(({ id, name }) => {
-    const option = html("button", "", name);
-    option.value = id;
-    option.onclick = () => {
-      playback.choose(id);
-      draw();
-    };
-    return option;
-  }));
+  find("options").replaceChildren(
+    ...options.map(({ id, name }) => {
+      const option = html("button", "", name);
+      option.value = id;
+      option.onclick = () => {
+        playback.choose(id);
+        draw();
+      };
+      return option;
+    }),
+  );
   const open = Object.keys(guide["open-items"]).length;
   button("open-items").hidden = !open;
   button("open-items").textContent = `未決事項 ${open}`;
@@ -269,13 +271,15 @@ function drawControls(state: Look) {
   const inItem = scenesOf(place.guide, place.item);
   const ticks = find("ticks");
   if (changed(ticks, first)) {
-    ticks.replaceChildren(...inItem.map(({ seconds }, i) => {
-      const tick = html("button", "", html("i"));
-      tick.style.flexGrow = `${seconds}`;
-      tick.ariaLabel = `場面 ${i + 1} / ${inItem.length}`;
-      tick.onclick = () => go(first + i);
-      return tick;
-    }));
+    ticks.replaceChildren(
+      ...inItem.map(({ seconds }, i) => {
+        const tick = html("button", "", html("i"));
+        tick.style.flexGrow = `${seconds}`;
+        tick.ariaLabel = `場面 ${i + 1} / ${inItem.length}`;
+        tick.onclick = () => go(first + i);
+        return tick;
+      }),
+    );
   }
   for (const [i, tick] of [...ticks.children].entries()) {
     const at = first + i;

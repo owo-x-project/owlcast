@@ -1,7 +1,10 @@
 // owldex-test: authoring.guided-steps
 // スキルの format.md と figures.md が、コードと食い違わないことを確かめる
 import assert from "node:assert/strict";
-import { dirname } from "node:path";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { test } from "vitest";
 import { parse } from "yaml";
 import { assets } from "../src/assets.ts";
 import { checkGuide } from "../src/check/check.ts";
@@ -13,8 +16,8 @@ import type { Problem } from "../src/model/types.ts";
 import { GUIDES } from "./guides.ts";
 
 const REFERENCES = "../../plugin/owlcast/skills/guide/references";
-const FORMAT = Deno.readTextFileSync(`${REFERENCES}/format.md`);
-const FIGURES = Deno.readTextFileSync(`${REFERENCES}/figures.md`);
+const FORMAT = readFileSync(`${REFERENCES}/format.md`, "utf8");
+const FIGURES = readFileSync(`${REFERENCES}/figures.md`, "utf8");
 
 /** 見出しの下の、最初の表の行。見出しも表も、なければ落とす */
 function tableUnder(text: string, heading: string): string[][] {
@@ -22,26 +25,38 @@ function tableUnder(text: string, heading: string): string[][] {
   assert.ok(section, `見出しがありません：${heading}`);
   const table = section.split("\n\n").find((part) => part.startsWith("|"));
   assert.ok(table, `表がありません：${heading}`);
-  return table.trim().split("\n").slice(2)
-    .map((row) => row.split("|").slice(1, -1).map((cell) => cell.trim()));
+  return table
+    .trim()
+    .split("\n")
+    .slice(2)
+    .map((row) =>
+      row
+        .split("|")
+        .slice(1, -1)
+        .map((cell) => cell.trim()),
+    );
 }
 /** 「`a`、`b`」の、a と b */
 const codes = (text: string) => [...text.matchAll(/`([^`\n]+)`/g)].map(([, code]) => code);
 
 const sorted = <T>(items: Iterable<T>) => [...items].sort();
 
-Deno.test("決まった言葉から選ぶ項目は、コードにある言葉をすべて示す", () => {
+test("決まった言葉から選ぶ項目は、コードにある言葉をすべて示す", () => {
   const words = ["annotations", "figure", "load", "script"].flatMap((file) => {
-    const code = Deno.readTextFileSync(`src/model/${file}.ts`);
-    return [...code.matchAll(/oneOf\(\s*"[^"]+",\s*\[([^\]]+)\]/g)]
-      .flatMap(([, list]) => [...list.matchAll(/"([^"]+)"/g)].map(([, word]) => word));
+    const code = readFileSync(`src/model/${file}.ts`, "utf8");
+    return [...code.matchAll(/oneOf\(\s*"[^"]+",\s*\[([^\]]+)\]/g)].flatMap(([, list]) =>
+      [...list.matchAll(/"([^"]+)"/g)].map(([, word]) => word),
+    );
   });
   assert.ok(words.length > 15, words.join());
   const known = codes(FORMAT);
-  assert.deepEqual([...words, ...SCREEN_PARTS].filter((word) => !known.includes(word)), []);
+  assert.deepEqual(
+    [...words, ...SCREEN_PARTS].filter((word) => !known.includes(word)),
+    [],
+  );
 });
 
-Deno.test("根拠の組み合わせの表は、検査と同じ", () => {
+test("根拠の組み合わせの表は、検査と同じ", () => {
   const rows = tableUnder(FORMAT, "根拠の種類と、裏付けられること");
   for (const [supports, sources, notInIntroduction] of rows) {
     const [name] = codes(supports);
@@ -54,40 +69,49 @@ Deno.test("根拠の組み合わせの表は、検査と同じ", () => {
   assert.equal(rows.length, 5);
 });
 
-Deno.test("コマンドと引数は、使い方に出るものをすべて示す", () => {
-  const [, usage] = Deno.readTextFileSync("src/cli.ts").match(/const USAGE = `([^`]*)`/)!;
+test("コマンドと引数は、使い方に出るものをすべて示す", () => {
+  const [, usage] = readFileSync("src/cli.ts", "utf8").match(/const USAGE = `([^`]*)`/)!;
   const section = FORMAT.slice(FORMAT.indexOf("\n## コマンド"));
   const commands = [...usage.matchAll(/owlcast ([a-z]+)/g)].map(([, command]) => command);
   assert.ok(commands.length >= 4);
-  assert.deepEqual(commands.filter((command) => !section.includes(`owlcast ${command} `)), []);
+  assert.deepEqual(
+    commands.filter((command) => !section.includes(`owlcast ${command} `)),
+    [],
+  );
   const flags = [...usage.matchAll(/(?<=[ [])--?[a-z][a-z-]*/g)].map(([flag]) => flag);
-  assert.deepEqual(flags.filter((flag) => !section.includes(flag)), []);
+  assert.deepEqual(
+    flags.filter((flag) => !section.includes(flag)),
+    [],
+  );
 });
 
 // ---- 例
 
 /** 1 行目に「# <パス>」のある YAML の例 */
 const examplesIn = (text: string) =>
-  [...text.matchAll(/^```yaml\n# (\S+\.yaml)[^\n]*\n([^]*?)^```$/gm)]
-    .map(([, file, yaml]) => ({ file, yaml }));
+  [...text.matchAll(/^```yaml\n# (\S+\.yaml)[^\n]*\n([^]*?)^```$/gm)].map(([, file, yaml]) => ({
+    file,
+    yaml,
+  }));
 const blocks = (text: string) => [...text.matchAll(/^```yaml$/gm)].length;
 
 /** ファイルを一時の場所に置いて読み、check と同じように確かめる */
 function problemsOf(files: { file: string; yaml: string }[], name: string): Problem[] {
-  const dir = Deno.makeTempDirSync();
+  const dir = mkdtempSync(join(tmpdir(), "owlcast-test-"));
   try {
     for (const { file, yaml } of files) {
-      Deno.mkdirSync(dirname(`${dir}/${file}`), { recursive: true });
-      Deno.writeTextFileSync(`${dir}/${file}`, yaml);
+      mkdirSync(dirname(`${dir}/${file}`), { recursive: true });
+      writeFileSync(`${dir}/${file}`, yaml);
     }
     const { guide, problems } = loadGuide(`${dir}/docs/guides`, name);
     if (!guide) return problems.map((p) => ({ ...p, file: p.file.slice(dir.length + 1) }));
-    const lengths = PACES.map((pace) => (line: Parameters<typeof estimateSeconds>[1]) =>
-      estimateSeconds(guide, line) * pace
+    const lengths = PACES.map(
+      (pace) => (line: Parameters<typeof estimateSeconds>[1]) =>
+        estimateSeconds(guide, line) * pace,
     );
     return checkGuide(guide, ...lengths);
   } finally {
-    Deno.removeSync(dir, { recursive: true });
+    rmSync(dir, { recursive: true });
   }
 }
 
@@ -95,7 +119,7 @@ const EXAMPLE = "order-flow";
 const examples = examplesIn(FORMAT);
 const root = `docs/guides/${EXAMPLE}`;
 
-Deno.test("例の YAML は、合わせると 1 つの解説になり、検査を通る", () => {
+test("例の YAML は、合わせると 1 つの解説になり、検査を通る", () => {
   assert.equal(examples.length, blocks(FORMAT), "1 行目にパスのない例があります");
   assert.equal(new Set(examples.map(({ file }) => file)).size, examples.length);
   assert.deepEqual(problemsOf(examples, EXAMPLE), []);
@@ -109,12 +133,13 @@ const withLines = (lines: string[]) => [
   })),
   {
     file: `${root}/scripts/extra.yaml`,
-    yaml: `title: 足した項目\nscenes:\n  - id: extra\n    figure: overview\n    lines:\n` +
+    yaml:
+      `title: 足した項目\nscenes:\n  - id: extra\n    figure: overview\n    lines:\n` +
       lines.map((line) => `      - ${line}\n`).join(""),
   },
 ];
 
-Deno.test("部品の書き方の例は、どれも読める", () => {
+test("部品の書き方の例は、どれも読める", () => {
   const lines = tableUnder(FORMAT, "部品の書き方").map(([part, example]) => {
     const motion = JSON.stringify(parse(codes(example)[0]));
     const wrapped = codes(part)[0] === "wait" ? `{sequence: [${motion}]}` : motion;
@@ -127,7 +152,7 @@ Deno.test("部品の書き方の例は、どれも読める", () => {
   assert.deepEqual(unread, []);
 });
 
-Deno.test("文字の長さの上限は、検査と同じ", () => {
+test("文字の長さの上限は、検査と同じ", () => {
   const line: Record<string, (text: string) => string> = {
     字幕: (text) => `{metan: ${text}}`,
     メモの題: (text) => `{metan: 受けるわ。, motion: [{note: {title: ${text}}}]}`,
@@ -143,7 +168,7 @@ Deno.test("文字の長さの上限は、検査と同じ", () => {
   }
 });
 
-Deno.test("図の変わらない文を続けられる数は、検査と同じ", () => {
+test("図の変わらない文を続けられる数は、検査と同じ", () => {
   const rows = tableUnder(FORMAT, "図の変わらない文");
   const still = [
     () => "{metan: 受けるわ。}",
@@ -164,7 +189,7 @@ Deno.test("図の変わらない文を続けられる数は、検査と同じ", 
   }
 });
 
-Deno.test("画面に入る表の行と棒の数は、検査と同じ", () => {
+test("画面に入る表の行と棒の数は、検査と同じ", () => {
   const table = (length: number) =>
     "type: table\ntitle: 表\ncolumns: [{id: a, label: 案}, {id: b, label: 案}]\nrows:\n" +
     Array.from({ length }, (_, i) => `  - {id: r${i}, label: 行, cells: [はい, いいえ]}\n`).join(
@@ -179,22 +204,28 @@ Deno.test("画面に入る表の行と棒の数は、検査と同じ", () => {
     箱と線の図に重ねる: "{metan: 受けるわ。, motion: [{show: board}]}",
   };
   const rows = tableUnder(FORMAT, "表とグラフの大きさ");
-  assert.deepEqual(rows.map(([how]) => how), Object.keys(line));
+  assert.deepEqual(
+    rows.map(([how]) => how),
+    Object.keys(line),
+  );
   for (const [how, ...most] of rows) {
     for (const [i, make] of [table, bars].entries()) {
       const count = (length: number) =>
-        problemsOf([
-          ...withLines([line[how]]).map(({ file, yaml }) => ({
-            file,
-            yaml: file.endsWith("extra.yaml") && how.startsWith("単独")
-              ? yaml.replace("figure: overview", "figure: board").replace(
-                "{show: board}",
-                "{highlight: r0}",
-              )
-              : yaml,
-          })),
-          { file: `${root}/figures/board.yaml`, yaml: make(length) },
-        ], EXAMPLE).filter(({ message }) => message.startsWith("画面に入りきりません")).length;
+        problemsOf(
+          [
+            ...withLines([line[how]]).map(({ file, yaml }) => ({
+              file,
+              yaml:
+                file.endsWith("extra.yaml") && how.startsWith("単独")
+                  ? yaml
+                      .replace("figure: overview", "figure: board")
+                      .replace("{show: board}", "{highlight: r0}")
+                  : yaml,
+            })),
+            { file: `${root}/figures/board.yaml`, yaml: make(length) },
+          ],
+          EXAMPLE,
+        ).filter(({ message }) => message.startsWith("画面に入りきりません")).length;
       assert.deepEqual([count(Number(most[i])), count(Number(most[i]) + 1)], [0, 1], how);
     }
   }
@@ -202,27 +233,30 @@ Deno.test("画面に入る表の行と棒の数は、検査と同じ", () => {
 
 // ---- 図の置き方
 
-Deno.test("図の良い例は、見本の図と同じ", () => {
+test("図の良い例は、見本の図と同じ", () => {
   const good = examplesIn(FIGURES).filter(({ file }) => !file.startsWith("bad/"));
   assert.ok(good.length >= 3);
   for (const { file, yaml } of good) {
-    assert.equal(yaml, Deno.readTextFileSync(`${GUIDES}/order-renewal/figures/${file}`), file);
+    assert.equal(yaml, readFileSync(`${GUIDES}/order-renewal/figures/${file}`, "utf8"), file);
   }
 });
 
 /** 図 1 枚だけの解説を検査したときの、問題の文 */
 function messagesOf(yaml: string): string[] {
-  const guide = "title: 例\nkind: planning\naudience: 人\ngoal: 知る\nas-of: 2026-12-22\n" +
-    "main: [item]\n";
+  const guide =
+    "title: 例\nkind: planning\naudience: 人\ngoal: 知る\nas-of: 2026-12-22\n" + "main: [item]\n";
   const script = "title: 項目\nscenes:\n  - {id: one, figure: map, lines: [{metan: 受けるわ。}]}\n";
-  return problemsOf([
-    { file: "docs/guides/one/guide.yaml", yaml: guide },
-    { file: "docs/guides/one/scripts/item.yaml", yaml: script },
-    { file: "docs/guides/one/figures/map.yaml", yaml },
-  ], "one").map(({ message }) => message);
+  return problemsOf(
+    [
+      { file: "docs/guides/one/guide.yaml", yaml: guide },
+      { file: "docs/guides/one/scripts/item.yaml", yaml: script },
+      { file: "docs/guides/one/figures/map.yaml", yaml },
+    ],
+    "one",
+  ).map(({ message }) => message);
 }
 
-Deno.test("図の悪い例は、書いてある問題だけが check で見つかる", () => {
+test("図の悪い例は、書いてある問題だけが check で見つかる", () => {
   const bad = examplesIn(FIGURES).filter(({ file }) => file.startsWith("bad/"));
   assert.ok(bad.length >= 3);
   assert.equal(examplesIn(FIGURES).length, blocks(FIGURES));
@@ -232,7 +266,7 @@ Deno.test("図の悪い例は、書いてある問題だけが check で見つ�
   }
 });
 
-Deno.test("ノードに収まる文字の数は、検査と同じ", () => {
+test("ノードに収まる文字の数は、検査と同じ", () => {
   const rows = tableUnder(FIGURES, "ノードの大きさ（`node-width`）");
   for (const [width, ...most] of rows) {
     for (const [i, count] of most.entries()) {
@@ -240,7 +274,7 @@ Deno.test("ノードに収まる文字の数は、検査と同じ", () => {
         const text = "あ".repeat(length);
         const words = i % 2 ? `label: 名, note: ${text}` : `label: ${text}`;
         return messagesOf(
-          `type: diagram\nsize: [400, 160]\nnode-width: ${parseInt(width)}\nnodes:\n` +
+          `type: diagram\nsize: [400, 160]\nnode-width: ${Number.parseInt(width, 10)}\nnodes:\n` +
             `  - {id: a, at: [40, 40], ${i < 2 ? "icon: user, " : ""}${words}}\n`,
         ).length;
       };
@@ -250,15 +284,22 @@ Deno.test("ノードに収まる文字の数は、検査と同じ", () => {
   }
 });
 
-Deno.test("DESIGN.md のアイコンの名前は、すべて同梱のアイコンにある", () => {
-  const names = tableUnder(Deno.readTextFileSync("DESIGN.md"), "アイコン")
-    .flatMap(([, icons]) => codes(icons));
+test("DESIGN.md のアイコンの名前は、すべて同梱のアイコンにある", () => {
+  const names = tableUnder(readFileSync("DESIGN.md", "utf8"), "アイコン").flatMap(([, icons]) =>
+    codes(icons),
+  );
   assert.ok(names.length > 15);
-  assert.deepEqual(names.filter((name) => !Object.hasOwn(assets.icons, name)), []);
+  assert.deepEqual(
+    names.filter((name) => !Object.hasOwn(assets.icons, name)),
+    [],
+  );
 });
 
-Deno.test("アイコンの表の名前は、すべて同梱のアイコンにある", () => {
+test("アイコンの表の名前は、すべて同梱のアイコンにある", () => {
   const names = tableUnder(FIGURES, "アイコンの選び方").flatMap(([, icons]) => codes(icons));
   assert.ok(names.length > 20);
-  assert.deepEqual(names.filter((name) => !Object.hasOwn(assets.icons, name)), []);
+  assert.deepEqual(
+    names.filter((name) => !Object.hasOwn(assets.icons, name)),
+    [],
+  );
 });
