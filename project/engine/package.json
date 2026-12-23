@@ -10,6 +10,7 @@
     "check": "npm run assets && tsc && biome check",
     "format": "biome check --write",
     "licenses": "npm run assets && node scripts/licenses.ts",
+    "release": "node scripts/release.ts",
     "test": "npm run assets && vitest run --testTimeout=60000"
   },
   "dependencies": {

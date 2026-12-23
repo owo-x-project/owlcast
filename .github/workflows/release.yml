@@ -12,43 +12,39 @@ concurrency: release
 defaults:
   run:
     shell: bash
-    # deno.json のある場所
-    working-directory: project/engine
 env:
   VERSION: ${{ inputs.version }}
-  # ルートからの場所。アクションの引数には working-directory が効かない
-  RELEASE: project/engine/dist/release
-  PLUGIN: plugin/owlcast
+  DIST: project/engine/dist
 
 jobs:
   build:
-    if: github.ref_name == github.event.repository.default_branch
+    if: github.ref_name == 'develop'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: 始めてよいかを確かめる
+        run: |
+          [[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::バージョンは 1.2.3 の形で書いてください"; exit 1; }
+          if git rev-parse -q --verify "refs/tags/v$VERSION"; then echo "::error::v$VERSION は、もうあります"; exit 1; fi
+          git merge-base --is-ancestor origin/main HEAD || { echo "::error::main の変更が develop に入っていません"; exit 1; }
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           # 配るものに、ほかのワークフローが置いたキャッシュを混ぜない
           cache: false
-      - run: deno task release "$VERSION"
-      - run: deno task licenses dist/release/THIRD-PARTY-LICENSES.txt
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
+      - run: mise run build
+      - run: npm run licenses -- dist/THIRD-PARTY-LICENSES.txt
+        working-directory: project/engine
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: release
-          path: ${{ env.RELEASE }}
-          if-no-files-found: error
-          retention-days: 3
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: plugin
-          # 共通の親の plugin/owlcast/ からのパスで入る
+          name: engine
           path: |
-            ${{ env.PLUGIN }}/bin/release.txt
-            ${{ env.PLUGIN }}/.claude-plugin/plugin.json
-          include-hidden-files: true
+            ${{ env.DIST }}/owlcast.mjs
+            ${{ env.DIST }}/opus.wasm
+            ${{ env.DIST }}/simd.wasm
+            ${{ env.DIST }}/THIRD-PARTY-LICENSES.txt
           if-no-files-found: error
           retention-days: 3
 
@@ -58,26 +54,46 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # 対応する中で古い方の glibc（2.35）で確かめる
-          - { os: ubuntu-22.04, file: owlcast-linux-x86_64 }
-          - { os: ubuntu-22.04-arm, file: owlcast-linux-aarch64 }
-          - { os: macos-15-intel, file: owlcast-darwin-x86_64 }
-          - { os: macos-15, file: owlcast-darwin-aarch64 }
-          - { os: windows-latest, file: owlcast-windows-x86_64.exe }
+          # 声を作れる中で古い方の glibc（2.35）で確かめる
+          - { os: ubuntu-22.04, node: 24 }
+          # ブラウザーがない
+          - { os: ubuntu-22.04-arm, node: 24, shot: false }
+          - { os: macos-15-intel, node: 24 }
+          - { os: macos-15, node: 24 }
+          - { os: windows-latest, node: 24 }
+          - { os: ubuntu-latest, node: 22.21.0 }
+          - { os: ubuntu-latest, node: 24.0.0 }
+          - { os: ubuntu-latest, node: 22 }
+          - { os: ubuntu-latest, node: 26 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          cache: false
+          node-version: ${{ matrix.node }}
+          check-latest: true
+          package-manager-cache: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: release
-          path: ${{ env.RELEASE }}
-      - run: chmod +x "$OWLCAST_EXE" && deno task assets && deno test --allow-all tests/executable_test.ts
+          name: engine
+          path: ${{ env.DIST }}
+      - name: 検査、画像、声、HTML まで作る
         env:
-          OWLCAST_EXE: dist/release/${{ matrix.file }}
+          SHOT: ${{ matrix.shot }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/try/docs"
+          cp -R project/engine/tests/fixtures/guides "$RUNNER_TEMP/try/docs/"
+          cd "$RUNNER_TEMP/try"
+          owlcast() { node "$GITHUB_WORKSPACE/$DIST/owlcast.mjs" "$@"; }
+          node --version
+          owlcast check order-system
+          if [ "$SHOT" != false ]; then owlcast shot order-system -o shots; fi
+          owlcast setup --accept-voicevox-terms
+          owlcast voice order-system
+          owlcast check order-system
+          owlcast export order-system -o order-system.html
+          test -s order-system.html
 
   publish:
     needs: try
@@ -88,28 +104,28 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
+      # 始めたときのコミットの上に作る。その後 develop に入ったものは混ぜない
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
+          ref: ${{ github.sha }}
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          cache: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: release
-          path: ${{ env.RELEASE }}
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: plugin
-          path: ${{ env.PLUGIN }}
-      - name: チェックサムを書いたコミットにタグを付けて、リリースを公開する
-        working-directory: .
+          name: engine
+          path: ${{ env.DIST }}
+      - name: エンジンの入ったコミットに、タグを付けて公開する
         run: |
+          (cd project/engine && npm run release -- "$VERSION")
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add "$PLUGIN"
+          git add -f plugin/owlcast
           git commit -m "リリース v$VERSION"
           git tag "v$VERSION"
           git push origin "v$VERSION"
-          gh release create "v$VERSION" "$RELEASE"/* LICENSE-MIT LICENSE-APACHE --verify-tag \
-            --title "v$VERSION" --notes "入っている依存の一覧とライセンスの文面は、THIRD-PARTY-LICENSES.txt にあります。"
+          gh release create "v$VERSION" --verify-tag --title "v$VERSION" \
+            --notes "Claude Code のプラグインとして届きます。入っている依存の一覧とライセンスの文面は、plugin/owlcast/THIRD-PARTY-LICENSES.txt にあります。"
 
   fetch:
     needs: publish
@@ -119,22 +135,48 @@ jobs:
         os: [ubuntu-latest, macos-15, windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
-    env:
-      # private の間は、起動スクリプトが gh の認証で取得する
-      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: v${{ inputs.version }}
-      - run: mkdir -p "$RUNNER_TEMP/try/docs" && cp -R tests/fixtures/guides "$RUNNER_TEMP/try/docs/"
-      - name: Windows の cmd で、公開したものを取得して動かす
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Claude Code と同じように、プラグインだけを置く
+        run: |
+          mkdir -p "$RUNNER_TEMP/try/docs"
+          cp -R plugin/owlcast "$RUNNER_TEMP/plugin"
+          cp -R project/engine/tests/fixtures/guides "$RUNNER_TEMP/try/docs/"
+      - name: sh で、Node.js のある環境
+        working-directory: ${{ runner.temp }}/try
+        run: ../plugin/bin/owlcast check order-system
+      - name: sh で、Node.js のない環境
+        working-directory: ${{ runner.temp }}/try
+        run: |
+          PATH=/usr/bin:/bin:/usr/sbin:/sbin
+          if [ "$RUNNER_OS" = Windows ]; then PATH=/mingw64/bin:$PATH; fi
+          if command -v node; then echo "::error::node が見つかる"; exit 1; fi
+          if ../plugin/bin/owlcast check order-system; then echo "::error::同意なしで動いた"; exit 1; fi
+          ../plugin/bin/owlcast install-node
+          ../plugin/bin/owlcast check order-system
+      - name: cmd で、Node.js のある環境
         if: runner.os == 'Windows'
         shell: cmd
         working-directory: ${{ runner.temp }}/try
-        run: call "%GITHUB_WORKSPACE%\plugin\owlcast\bin\owlcast.cmd" check order-system
-      - name: sh で、公開したものを取得して動かす
-        # Windows では、cmd が置いたものを使う
-        run: cd "$RUNNER_TEMP/try" && "$GITHUB_WORKSPACE/$PLUGIN/bin/owlcast" check order-system
+        run: call ..\plugin\bin\owlcast.cmd check order-system
+      - name: cmd で、Node.js のない環境
+        if: runner.os == 'Windows'
+        shell: cmd
+        working-directory: ${{ runner.temp }}/try
+        run: |
+          set "PATH=%SystemRoot%\System32"
+          rem sh が置いたものを使わない
+          set "LOCALAPPDATA=%RUNNER_TEMP%\cmd"
+          where node && exit /b 1
+          call ..\plugin\bin\owlcast.cmd check order-system && exit /b 1
+          call ..\plugin\bin\owlcast.cmd install-node || exit /b 1
+          call ..\plugin\bin\owlcast.cmd check order-system
 
   deliver:
     needs: fetch
@@ -145,12 +187,22 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.sha }}
           fetch-depth: 0
-      - name: 使う人のプラグインに届ける
-        # 作っている間にブランチが進んでいたら、まとめてから入れる
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          cache: false
+      - name: main を進めて、使う人に届ける
         run: |
+          (cd project/engine && npm run release -- "$VERSION" --deliver)
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git pull --no-rebase --no-edit origin "$GITHUB_REF_NAME"
-          git merge --no-edit "v$VERSION"
-          git push origin "HEAD:$GITHUB_REF_NAME"
+          git commit -am "v$VERSION を届ける"
+          git push origin HEAD:main
+      - name: develop に取り込む
+        run: |
+          delivered=$(git rev-parse HEAD)
+          git fetch origin develop
+          git checkout --detach origin/develop
+          git merge --no-edit "$delivered"
+          git push origin HEAD:develop

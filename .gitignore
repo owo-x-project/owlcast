@@ -8,3 +8,7 @@
 /**/CLAUDE.override.md
 /project/engine/dist/
 /project/engine/node_modules/
+# リリースのコミットにだけ入れる
+/plugin/owlcast/bin/owlcast.mjs
+/plugin/owlcast/bin/*.wasm
+/plugin/owlcast/THIRD-PARTY-LICENSES.txt
