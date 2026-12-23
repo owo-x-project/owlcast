@@ -11,6 +11,7 @@ import { GUIDES, loadFiles, orderSystem, script, small } from "./guides.ts";
 
 // 同時に動くほかのブラウザーの一時ファイルを数えないよう、このテストだけの置き場を使う
 const temporary = Deno.makeTempDirSync({ prefix: "shot-test-" });
+Deno.test.afterAll(() => Deno.removeSync(temporary, { recursive: true }));
 for (const name of ["TMPDIR", "TMP", "TEMP"]) Deno.env.set(name, temporary);
 
 /** 場面 2 つの解説。change で台本を書き換える */
