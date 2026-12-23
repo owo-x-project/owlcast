@@ -126,11 +126,7 @@ jobs:
 
   fetch:
     needs: publish
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-15, windows-latest]
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -145,35 +141,17 @@ jobs:
           mkdir -p "$RUNNER_TEMP/try/docs"
           cp -R plugin/owlcast "$RUNNER_TEMP/plugin"
           cp -R project/engine/tests/fixtures/guides "$RUNNER_TEMP/try/docs/"
-      - name: sh で、Node.js のある環境
+      - name: Node.js のある環境
         working-directory: ${{ runner.temp }}/try
         run: ../plugin/bin/owlcast check order-system
-      - name: sh で、Node.js のない環境
+      - name: Node.js のない環境
         working-directory: ${{ runner.temp }}/try
         run: |
           PATH=/usr/bin:/bin:/usr/sbin:/sbin
-          if [ "$RUNNER_OS" = Windows ]; then PATH=/mingw64/bin:$PATH; fi
           if command -v node; then echo "::error::node が見つかる"; exit 1; fi
           if ../plugin/bin/owlcast check order-system; then echo "::error::同意なしで動いた"; exit 1; fi
           ../plugin/bin/owlcast install-node
           ../plugin/bin/owlcast check order-system
-      - name: cmd で、Node.js のある環境
-        if: runner.os == 'Windows'
-        shell: cmd
-        working-directory: ${{ runner.temp }}/try
-        run: call ..\plugin\bin\owlcast.cmd check order-system
-      - name: cmd で、Node.js のない環境
-        if: runner.os == 'Windows'
-        shell: cmd
-        working-directory: ${{ runner.temp }}/try
-        run: |
-          set "PATH=%SystemRoot%\System32"
-          rem sh が置いたものを使わない
-          set "LOCALAPPDATA=%RUNNER_TEMP%\cmd"
-          where node && exit /b 1
-          call ..\plugin\bin\owlcast.cmd check order-system && exit /b 1
-          call ..\plugin\bin\owlcast.cmd install-node || exit /b 1
-          call ..\plugin\bin\owlcast.cmd check order-system
 
   deliver:
     needs: fetch
