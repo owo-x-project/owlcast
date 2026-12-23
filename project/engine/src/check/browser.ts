@@ -85,7 +85,7 @@ export async function settled(shoot: () => Promise<Uint8Array>): Promise<Uint8Ar
 
 /**
  * Windows では、ブラウザーが終わった直後のファイルをまだ消せないことがあるので、消せるまで試す。
- * Deno の rmSync は maxRetries を無視する。
+ * テストを動かす Deno では、rmSync の maxRetries が効かないので、使わない。
  */
 export async function removeBusy(
   dir: string,
@@ -123,7 +123,8 @@ export async function openBrowser(
     const closed = connecting?.then((send) => send("Browser.close"))
       .then(() => ended);
     const limit = () => delay(CLOSE_SECONDS * 1000, null, { ref: false });
-    await Promise.race([closed, limit()]).catch(() => {});
+    // Ctrl+C はブラウザーにも届く。接続が切れても、自分の一時フォルダを片付け終えるのを待つ
+    await Promise.race([closed?.catch(() => ended), limit()]);
     // 接続や標準エラーが残ると、owlcast が終われない
     connecting?.then((send) => send.close(), () => {});
     child?.stderr?.destroy();
@@ -211,9 +212,11 @@ export async function openBrowser(
       features: [{ name: "prefers-reduced-motion", value: "no-preference" }],
     }, sessionId);
     await call("Page.enable", {}, sessionId);
-    const loaded = call.once("Page.loadEventFired");
-    await call("Page.navigate", { url: pathToFileURL(`${dir}/page.html`).href }, sessionId);
-    await loaded;
+    // 一緒に待つ。別々に待つと、途中で接続が切れたときに、片方の失敗でプロセスごと落ちる
+    await Promise.all([
+      call.once("Page.loadEventFired"),
+      call("Page.navigate", { url: pathToFileURL(`${dir}/page.html`).href }, sessionId),
+    ]);
     const capture = async () => {
       const { data } = await call("Page.captureScreenshot", { format: "png" }, sessionId);
       return Buffer.from(data, "base64");

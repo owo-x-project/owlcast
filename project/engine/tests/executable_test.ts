@@ -5,8 +5,9 @@
 // owldex-test: distribution.platforms
 // owldex-test: check.screenshots
 import assert from "node:assert/strict";
-import { cpSync, readdirSync } from "node:fs";
+import { cpSync, existsSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { cacheDir, fetchVoicevox } from "../src/voice/fetch.ts";
 import { addProblems, GUIDES } from "./guides.ts";
 
@@ -16,9 +17,10 @@ const { os, arch } = Deno.build;
 if (node) await new Deno.Command(node, { args: ["-v"], stdout: "inherit" }).output();
 
 type Run = (...args: string[]) => Promise<{ code: number; stdout: string; stderr: string }>;
+type Spawn = (args: string[], more?: Record<string, string>) => Deno.ChildProcess;
 
 /** 解説を写した一時の場所で動かす。キャッシュと一時フォルダも、その中に置く */
-async function withProject(test: (owlcast: Run, dir: string) => Promise<void>) {
+async function withProject(test: (owlcast: Run, dir: string, spawn: Spawn) => Promise<void>) {
   const dir = Deno.makeTempDirSync();
   const temporary = join(dir, "t");
   Deno.mkdirSync(temporary);
@@ -38,22 +40,28 @@ async function withProject(test: (owlcast: Run, dir: string) => Promise<void>) {
   for (const name of readdirSync(from).filter((name) => !name.startsWith("koffi-"))) {
     Deno.symlinkSync(join(from, name), join(to, name), { type: "junction" });
   }
-  const owlcast: Run = async (...args) => {
-    const { code, stdout, stderr } = await new Deno.Command(node!, {
+  const spawn: Spawn = (args, more) =>
+    new Deno.Command(node!, {
       args: [resolve("dist/owlcast.mjs"), ...args],
       cwd: dir,
-      env,
+      env: { ...env, ...more },
+      stdout: "piped",
+      stderr: "piped",
       // 接続や子プロセスが残って終わらなければ、失敗にする
       signal: AbortSignal.timeout(60_000),
-    }).output();
-    const [out, error] = [stdout, stderr].map((bytes) => new TextDecoder().decode(bytes));
-    return { code, stdout: out, stderr: error };
-  };
+    }).spawn();
+  const owlcast: Run = (...args) => finished(spawn(args));
   try {
-    await test(owlcast, dir);
+    await test(owlcast, dir, spawn);
   } finally {
     Deno.removeSync(dir, { recursive: true });
   }
+}
+
+async function finished(child: Deno.ChildProcess): ReturnType<Run> {
+  const { code, stdout, stderr } = await child.output();
+  const [out, error] = [stdout, stderr].map((bytes) => new TextDecoder().decode(bytes));
+  return { code, stdout: out, stderr: error };
 }
 
 /** 成功したことを確かめて、標準出力を返す */
@@ -61,6 +69,19 @@ async function succeeded(result: ReturnType<Run>): Promise<string> {
   const { code, stdout, stderr } = await result;
   assert.equal(code, 0, stdout + stderr);
   return stdout;
+}
+
+const leftovers = (dir: string) =>
+  readdirSync(join(dir, "t")).filter((name) => name.startsWith("owlcast-shot-"));
+
+/** 見せかけのブラウザー（fake_browser.ts）を使って shot を呼ぶ。起動用のスクリプトは、本体の終わりを待つ */
+function shotWithFake(dir: string, spawn: Spawn, how: Record<string, string>) {
+  const file = join(dir, "browser");
+  const fake = `"${Deno.execPath()}" run -A "${resolve("tests/fake_browser.ts")}"`;
+  Deno.writeTextFileSync(file, `#!/bin/sh\n${fake}\nexit 0\n`);
+  Deno.chmodSync(file, 0o755);
+  const env = { SILENT: "", FAILING: "", ...how, LOG: join(dir, "log"), OWLCAST_BROWSER: file };
+  return spawn(["shot", "order-system", "-o", "shots"], env);
 }
 
 /** 動いているすべてのプロセスの、起動したときの引数 */
@@ -109,12 +130,41 @@ Deno.test({
       const files = (await succeeded(owlcast("shot", "order-system", "-o", "shots")))
         .trim().split("\n");
       for (const file of files) assert.ok(Deno.statSync(join(dir, file)).size > 1000, file);
-      assert.deepEqual(
-        readdirSync(join(dir, "t")).filter((name) => name.startsWith("owlcast-shot-")),
-        [],
-      );
+      assert.deepEqual(leftovers(dir), []);
       const left = (await processes()).split("\n").filter((line) => line.includes("owlcast-shot-"))
         .filter((line) => line.includes(dir));
       assert.deepEqual(left, []);
+    }),
+});
+
+Deno.test({
+  name: "Node.js で、ページを開いている間に止めても、一時フォルダも、よけいな出力も残さない",
+  ignore: !node || os === "windows",
+  fn: () =>
+    withProject(async (_owlcast, dir, spawn) => {
+      const child = shotWithFake(dir, spawn, { SILENT: "Page.navigate" });
+      const log = join(dir, "log");
+      const opening = () =>
+        existsSync(log) && Deno.readTextFileSync(log).includes("Page.navigate\n");
+      for (let i = 0; i < 400 && !opening(); i++) await delay(50);
+      child.kill("SIGTERM");
+      assert.deepEqual(await finished(child), { code: 1, stdout: "", stderr: "" });
+      assert.deepEqual(leftovers(dir), []);
+    }),
+});
+
+Deno.test({
+  name: "Node.js で、起動用のスクリプト越しのブラウザーが閉じなくても、owlcast は終わる",
+  ignore: !node || os === "windows",
+  fn: () =>
+    withProject(async (_owlcast, dir, spawn) => {
+      const how = { FAILING: "Page.navigate", SILENT: "Browser.close" };
+      try {
+        const { code, stderr } = await finished(shotWithFake(dir, spawn, how));
+        assert.deepEqual([code, stderr], [1, "失敗\n"]);
+        assert.deepEqual(leftovers(dir), []);
+      } finally {
+        Deno.kill(Number(Deno.readTextFileSync(join(dir, "log")).split("\n")[0]), "SIGKILL");
+      }
     }),
 });

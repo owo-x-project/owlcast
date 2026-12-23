@@ -110,15 +110,20 @@ async function shot(name: string, dir: string, scenes: string[]) {
     );
   }
   const seconds = secondsOf(guide, readClips(guide, cacheDir()).clips);
-  const files = await makeShots(
-    guide,
-    name,
-    seconds,
-    dir,
-    scenes,
-    (html) => openBrowser(browser, html),
-  );
-  console.log(files.length ? files.join("\n") : "前に作ったときから変わった場面はありません");
+  try {
+    const files = await makeShots(
+      guide,
+      name,
+      seconds,
+      dir,
+      scenes,
+      (html) => openBrowser(browser, html),
+    );
+    console.log(files.length ? files.join("\n") : "前に作ったときから変わった場面はありません");
+  } finally {
+    // 起動用のスクリプト越しのブラウザーが固まると、接続を閉じきれずに残る。そのときだけ、ここで終わる
+    setTimeout(() => process.exit(), 5_000).unref();
+  }
 }
 
 async function voice(name: string, accepted: boolean) {
