@@ -1,1 +1,2 @@
 {"id": "no-faster-base-speed", "about": "voice/requirements.adoc#voice.base-speed", "rejected": "VOICEVOX の 1.75 倍速を等倍とする", "reason": "ユーザーが四国めたんとずんだもんの掛け合いを 1.75 倍で聞き、少し早いと判断して 1.5 倍を選んだ"}
+{"id": "no-node-ffi", "about": "voice/design.adoc#synthesis", "rejected": "koffi を使わず、Node.js の標準の `node:ffi` で VOICEVOX CORE を呼び出す", "reason": "Node.js 26.15.1 で声は作れたが、26.1 で入った実験的な機能で、22 と 24 では使えない。2026 年 7 月にいちばん多くダウンロードされた Node.js は 24 で、次が 22 だった。22 と 24 の保守が終わり、`node:ffi` が安定版になれば、結論は変わりうる"}

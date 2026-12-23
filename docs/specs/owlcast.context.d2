@@ -7,12 +7,16 @@ owlcast: owlcast\nClaude Code のプラグイン
 repo: 使う側のリポジトリ\n解説のデータ {shape: cylinder}
 html: 解説のページ\n1 つの HTML {shape: page}
 
-release: GitHub Releases\nowlcast の実行ファイル
+release: GitHub のリポジトリ\nリリースのタグの owlcast
+node: Node.js の公式の配布元
 voicevox: VOICEVOX の公式の配布元\n音声合成のライブラリと声
+npm: npm\nライブラリを呼び出す koffi
 
 author -> owlcast: 題材と、伝える相手を決める
 owlcast -> repo: データを読み書きする
 owlcast -> html: エクスポートする
 viewer -> html: ブラウザーで見る
-owlcast -> release: 初回に取得する
-owlcast -> voicevox: 同意を得て初回に取得する
+release -> owlcast: プラグインとして届く
+owlcast -> node: Node.js がなければ取得する
+owlcast -> voicevox: 同意を得て、初めて声を作るときに取得する
+owlcast -> npm: 初めて声を作るときに取得する

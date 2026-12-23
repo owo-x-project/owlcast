@@ -6,32 +6,33 @@ html: 解説のページ\n1 つの HTML {shape: page}
 
 plugin: プラグイン {
   skill: スキル\n作り方を案内する
-  launcher: 起動スクリプト\n実行ファイルを取得して起動する
+  launcher: 起動スクリプト\n使える Node.js を探して起動する
+  engine: エンジン\nどの環境でも同じ JavaScript {
+    loader: データの読み込み\n形と参照を確かめる
+    timeline: 時刻から姿を求めるコード
+    check: 検査
+    voice: 音声合成
+    export: エクスポート
+  }
 }
 
-exe: 実行ファイル {
-  loader: データの読み込み\n形と参照を確かめる
-  timeline: 時刻から姿を求めるコード
-  check: 検査
-  voice: 音声合成
-  export: エクスポート
-}
-
+node: Node.js\nPATH にあるものか、取得したもの
 cache: 音声のキャッシュ {shape: cylinder}
 core: VOICEVOX CORE\n動的ライブラリ
 
 ai -> plugin.skill: 読む
 ai -> data: 書く
 ai -> plugin.launcher: 検査とエクスポートを頼む
-plugin.launcher -> exe: 起動する
-exe.loader -> data: 読む
-exe.check -> exe.loader: 解説を受け取る
-exe.check -> exe.timeline: 時刻ごとの姿を求める
-exe.check -> cache: クリップの長さを読む
-exe.voice -> exe.loader: 文を受け取る
-exe.voice -> core: 声を合成する
-exe.voice -> cache: クリップを置く
-exe.export -> exe.loader: 解説を受け取る
-exe.export -> exe.timeline: 再生のコードとして入れる
-exe.export -> cache: クリップを読む
-exe.export -> html: 書く
+plugin.launcher -> node: 使えるか確かめ、なければ取得する
+node -> plugin.engine: 動かす
+plugin.engine.loader -> data: 読む
+plugin.engine.check -> plugin.engine.loader: 解説を受け取る
+plugin.engine.check -> plugin.engine.timeline: 時刻ごとの姿を求める
+plugin.engine.check -> cache: クリップの長さを読む
+plugin.engine.voice -> plugin.engine.loader: 文を受け取る
+plugin.engine.voice -> core: 声を合成する
+plugin.engine.voice -> cache: クリップを置く
+plugin.engine.export -> plugin.engine.loader: 解説を受け取る
+plugin.engine.export -> plugin.engine.timeline: 再生のコードとして入れる
+plugin.engine.export -> cache: クリップを読む
+plugin.engine.export -> html: 書く
