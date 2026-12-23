@@ -395,6 +395,28 @@ Deno.test("起動できないブラウザーを指しても、一時フォルダ
   assert.deepEqual(leftovers(), before);
 });
 
+Deno.test({
+  name: "閉じるように頼んでも、止める合図を送っても終わらないブラウザーを、残さない",
+  ignore: Deno.build.os !== "linux" || !findBrowser(),
+  fn: async () => {
+    const dir = Deno.makeTempDirSync();
+    const slow = `${dir}/slow`;
+    // 本体が終わった後も動き続ける、起動用のスクリプト
+    Deno.writeTextFileSync(
+      slow,
+      `#!/bin/sh\ntrap '' TERM\necho $$ >${dir}/pid\n"${findBrowser()}" "$@"\nwhile :; do sleep 0.1; done\n`,
+    );
+    Deno.chmodSync(slow, 0o755);
+    const browser = await openBrowser(slow, exportHtml([orderSystem()], new Map(), () => 3));
+    await browser.close();
+    const pid = Number(Deno.readTextFileSync(`${dir}/pid`));
+    const alive = existsSync(`/proc/${pid}`);
+    if (alive) Deno.kill(pid, "SIGKILL");
+    assert.equal(alive, false);
+    Deno.removeSync(dir, { recursive: true });
+  },
+});
+
 Deno.test("使用中で消せない一時フォルダは、消せるまで試し、消せなくても失敗にしない", async () => {
   let tries = 0;
   const busy = (until: number) => () => {

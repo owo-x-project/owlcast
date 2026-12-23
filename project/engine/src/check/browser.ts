@@ -122,13 +122,15 @@ export async function openBrowser(
     // ファイルが起動用のスクリプトだと、それを止めても本体が残る。つながってから、本体に閉じさせる
     const closed = connecting?.then((send) => send("Browser.close"))
       .then(() => ended);
-    const limit = delay(CLOSE_SECONDS * 1000, null, { ref: false });
-    await Promise.race([closed, limit]).catch(() => {});
-    child?.kill();
-    // 残ったものがあっても、owlcast が終わるのを妨げないようにする
-    child?.stderr?.destroy();
-    if (child?.pid) child.unref(); // 起動できていないと、テストを動かす Deno では失敗する
+    const limit = () => delay(CLOSE_SECONDS * 1000, null, { ref: false });
+    await Promise.race([closed, limit()]).catch(() => {});
+    // 接続や標準エラーが残ると、owlcast が終われない
     connecting?.then((send) => send.close(), () => {});
+    child?.stderr?.destroy();
+    child?.kill();
+    await Promise.race([ended, limit()]);
+    child?.kill("SIGKILL");
+    await ended;
     await removeBusy(dir);
   };
   let closing: Promise<void> | undefined;
