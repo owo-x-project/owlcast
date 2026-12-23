@@ -2,6 +2,7 @@
 // owldex-impl: viewer.no-internal-notes
 // owldex-impl: viewer.export-selection
 // owldex-impl: distribution.notices
+import { Buffer } from "node:buffer";
 import { assets } from "../assets.ts";
 import { usedIcons } from "../model/load.ts";
 import type { Guide, Line, Speaker } from "../model/types.ts";
@@ -106,8 +107,7 @@ ${audio.join("\n")}
 }
 
 function dataUri(type: string, body: string | Uint8Array<ArrayBuffer>): string {
-  const bytes = typeof body === "string" ? new TextEncoder().encode(body) : body;
-  return `data:${type};base64,${bytes.toBase64()}`;
+  return `data:${type};base64,${Buffer.from(body).toString("base64")}`;
 }
 
 function escape(text: string): string {

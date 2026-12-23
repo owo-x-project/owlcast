@@ -22,6 +22,12 @@ export function loadChanged(changes: Record<string, (old: string) => string>) {
   }
 }
 
+/** 解説の置き場にある共有の用語に、読めない語を count 件足す */
+export function addProblems(dir: string, count: number) {
+  const words = Array.from({ length: count }, (_, i) => `読めない語${i}: 1\n`);
+  Deno.writeTextFileSync(`${dir}/shared/glossary.yaml`, words.join(""), { append: true });
+}
+
 function fixture(name: string): Guide {
   const { guide, problems } = loadGuide(GUIDES, name);
   if (!guide) throw new Error(JSON.stringify(problems));

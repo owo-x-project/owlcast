@@ -1,4 +1,5 @@
-import { existsSync } from "node:fs";
+import { existsSync, statSync, writeFileSync } from "node:fs";
+import process from "node:process";
 import { parseArgs } from "node:util";
 import { checkGuide, checkReadable } from "./check/check.ts";
 import { estimateSeconds, PACES } from "./check/estimate.ts";
@@ -98,7 +99,7 @@ function check(name: string) {
 
 async function shot(name: string, dir: string, scenes: string[]) {
   const guide = load(name);
-  if (existsSync(dir) && !Deno.statSync(dir).isDirectory) {
+  if (existsSync(dir) && !statSync(dir).isDirectory()) {
     throw new Stop(`画像の置き場がフォルダではありません：${dir}`);
   }
   const browser = findBrowser();
@@ -144,7 +145,7 @@ function exportGuides(names: string[], file: string) {
   const clips = new Map(guides.flatMap(({ clips }) => [...clips]));
   const html = exportHtml(guides.map(({ guide }) => guide), clips);
   try {
-    Deno.writeTextFileSync(file, html);
+    writeFileSync(file, html);
   } catch {
     throw new Stop(
       `HTML を書けません。フォルダがあるか、書いてよい所かを確かめてください：${file}`,
@@ -189,13 +190,10 @@ function mistake({ tokens, positionals: [command, name, ...rest] }: Parsed): str
 }
 const MISSING_OUTPUT = "-o で、作ったものを置く所を書いてください";
 
-try {
-  const parsed = parse(Deno.args);
+async function main(args: string[]) {
+  const parsed = parse(args);
   const { values, positionals: [command, name, ...rest] } = parsed;
-  if (values.help) {
-    console.log(USAGE);
-    Deno.exit(0);
-  }
+  if (values.help) return console.log(USAGE);
   const wrong = mistake(parsed);
   if (wrong) throw new Stop(`${wrong}\n\n${USAGE}`, 2);
   const output = `${values.output}`;
@@ -203,7 +201,12 @@ try {
   else if (command === "check") check(name);
   else if (command === "shot") await shot(name, output, rest);
   else exportGuides([...new Set([name, ...rest])], output);
+}
+
+try {
+  await main(process.argv.slice(2));
 } catch (error) {
   console.error((error as Error).message);
-  Deno.exit(error instanceof Stop ? error.code : 1);
+  // process.exit で止めると、パイプに出している途中の文が切れる
+  process.exitCode = error instanceof Stop ? error.code : 1;
 }

@@ -3,7 +3,7 @@
 // owldex-impl: guide.as-of
 // owldex-impl: guide.independent
 // owldex-impl: check.all-problems
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import type { Node } from "yaml";
 import { assets } from "../assets.ts";
 import { wrongNames } from "../check/names.ts";
@@ -58,8 +58,8 @@ function filesIn(
   ok: (extension: string) => boolean,
 ): { file: string; stem: string }[] {
   if (!existsSync(dir)) return [];
-  return [...Deno.readDirSync(dir)]
-    .map(({ name }) => ({ file: `${dir}/${name}`, stem: name.slice(0, name.lastIndexOf(".")) }))
+  return readdirSync(dir)
+    .map((name) => ({ file: `${dir}/${name}`, stem: name.slice(0, name.lastIndexOf(".")) }))
     .filter(({ file }) => ok(extensionOf(file)))
     .sort((a, b) => a.file < b.file ? -1 : 1);
 }
@@ -184,8 +184,8 @@ export function loadGuide(
   const used = usedIcons(guide);
   for (const { file, stem } of icons.filter(({ stem }) => used.has(stem))) {
     try {
-      const bytes = Deno.readFileSync(file);
-      guide.images[stem] = `data:${imageType(extensionOf(file))};base64,${bytes.toBase64()}`;
+      const bytes = readFileSync(file, "base64");
+      guide.images[stem] = `data:${imageType(extensionOf(file))};base64,${bytes}`;
     } catch (error) {
       problems.push(unreadable(file, error));
     }

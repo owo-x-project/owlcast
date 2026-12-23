@@ -1,5 +1,10 @@
+import { Buffer } from "node:buffer";
+import { type ChildProcess, spawn } from "node:child_process";
 import { existsSync, rmSync } from "node:fs";
+import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
+import { join } from "node:path";
+import process from "node:process";
 import { setTimeout as delay } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 
@@ -11,7 +16,7 @@ const MAX_SHOTS = 10;
 /** これより長い一時フォルダでは、中に作るソケットのパスが Linux の上限を超え、ブラウザーが起動しない */
 const MAX_TEMP_BYTES = 62;
 /** 途中で止められたときも、ブラウザーと一時フォルダを片付ける */
-const SIGNALS: Deno.Signal[] = Deno.build.os === "windows" ? ["SIGINT"] : ["SIGINT", "SIGTERM"];
+const SIGNALS: NodeJS.Signals[] = process.platform === "win32" ? ["SIGINT"] : ["SIGINT", "SIGTERM"];
 
 const APPS = {
   linux: [
@@ -21,7 +26,7 @@ const APPS = {
     ["brave", "brave-browser"],
   ].flat(),
   darwin: ["Google Chrome", "Chromium", "Microsoft Edge", "Brave Browser"],
-  windows: [
+  win32: [
     "Google\\Chrome\\Application\\chrome.exe",
     "Chromium\\Application\\chrome.exe",
     "Microsoft\\Edge\\Application\\msedge.exe",
@@ -31,12 +36,12 @@ const APPS = {
 
 /** 入っている Chrome 系のブラウザー。なければ undefined */
 export function findBrowser(
-  os: typeof Deno.build.os = Deno.build.os,
-  env: Record<string, string> = Deno.env.toObject(),
+  os: NodeJS.Platform = process.platform,
+  env: Record<string, string | undefined> = process.env,
   exists: (file: string) => boolean = existsSync,
 ): string | undefined {
   // Windows の環境変数は、ProgramFiles のように大文字と小文字が混ざった名前で返る
-  if (os === "windows") {
+  if (os === "win32") {
     env = Object.fromEntries(Object.entries(env).map(([key, value]) => [key.toUpperCase(), value]));
   }
   const own = env.OWLCAST_BROWSER;
@@ -44,8 +49,8 @@ export function findBrowser(
     if (exists(own)) return own;
     throw new Error(`環境変数 OWLCAST_BROWSER のファイルが見つかりません：${own}`);
   }
-  const files = os === "windows"
-    ? APPS.windows.flatMap((app) =>
+  const files = os === "win32"
+    ? APPS.win32.flatMap((app) =>
       [env.PROGRAMFILES, env["PROGRAMFILES(X86)"], env.LOCALAPPDATA]
         .flatMap((dir) => dir ? [`${dir}\\${app}`] : [])
     )
@@ -106,51 +111,63 @@ export async function openBrowser(
   html: string,
 ): Promise<Browser & { call(method: string, params?: object): Promise<Reply> }> {
   // ユーザーの使っているブラウザーの設定に触らないよう、設定の置き場も一時のものにする
-  const dir = await Deno.makeTempDir({ prefix: "owlcast-shot-" });
-  await Deno.writeTextFile(`${dir}/page.html`, html);
-  const long = Deno.build.os === "linux" &&
+  const dir = await mkdtemp(join(tmpdir(), "owlcast-shot-"));
+  await writeFile(`${dir}/page.html`, html);
+  const long = process.platform === "linux" &&
     new TextEncoder().encode(tmpdir()).length > MAX_TEMP_BYTES;
-  let process: Deno.ChildProcess | undefined;
-  let stderr: Promise<void> = Promise.resolve();
+  let child: ChildProcess | undefined;
+  let ended: Promise<unknown> | undefined;
   let connecting: Promise<Send> | undefined;
   const close = async () => {
     // ファイルが起動用のスクリプトだと、それを止めても本体が残る。つながってから、本体に閉じさせる
     const closed = connecting?.then((send) => send("Browser.close"))
-      .then(() => Promise.all([process?.status, stderr]));
+      .then(() => ended);
     const limit = delay(CLOSE_SECONDS * 1000, null, { ref: false });
     await Promise.race([closed, limit]).catch(() => {});
-    try {
-      process?.kill();
-    } catch { /* もう終わっている */ }
+    child?.kill();
+    // 残ったものがあっても、owlcast が終わるのを妨げないようにする
+    child?.stderr?.destroy();
+    if (child?.pid) child.unref(); // 起動できていないと、テストを動かす Deno では失敗する
+    connecting?.then((send) => send.close(), () => {});
     await removeBusy(dir);
   };
   let closing: Promise<void> | undefined;
   const quit = () => {
-    for (const signal of SIGNALS) Deno.removeSignalListener(signal, stop);
+    for (const signal of SIGNALS) process.off(signal, stop);
     return closing ??= close();
   };
-  const stop = () => quit().finally(() => Deno.exit(1));
-  for (const signal of SIGNALS) Deno.addSignalListener(signal, stop);
+  const stop = () => quit().finally(() => process.exit(1));
+  for (const signal of SIGNALS) process.on(signal, stop);
   try {
-    process = new Deno.Command(file, {
-      args: [
-        "--headless=new",
-        "--remote-debugging-port=0",
-        `--user-data-dir=${dir}/profile`,
-        "--no-first-run",
-        "--no-default-browser-check",
-        // 更新を取りに行き、一時フォルダに残していく
-        "--disable-component-update",
-        "--hide-scrollbars",
-        "about:blank",
-      ],
-      env: long ? { TMPDIR: "/tmp" } : {},
-      stdin: "null",
-      stdout: "null",
-      stderr: "piped",
-    }).spawn();
+    child = spawn(file, [
+      "--headless=new",
+      "--remote-debugging-port=0",
+      `--user-data-dir=${dir}/profile`,
+      "--no-first-run",
+      "--no-default-browser-check",
+      // 更新を取りに行き、一時フォルダに残していく
+      "--disable-component-update",
+      "--hide-scrollbars",
+      "about:blank",
+    ], {
+      env: long ? { ...process.env, TMPDIR: "/tmp" } : process.env,
+      stdio: ["ignore", "ignore", "pipe"],
+    });
     const listening = Promise.withResolvers<string>();
-    stderr = readAddress(process.stderr, listening);
+    const failed = (reason: string) =>
+      listening.reject(new Error(`ブラウザーを起動できませんでした。\n${reason}`));
+    // 起動できなかったことは、例外ではなく error で届く
+    child.on("error", ({ message }) => failed(message));
+    // ブラウザーは、標準エラーに接続先の URL を出す。後の出力も、詰まらないよう読み続ける
+    let text = "";
+    child.stderr!.setEncoding("utf8").on("data", (part: string) => {
+      text = (text + part).slice(-10_000);
+      const address = text.match(/DevTools listening on (ws:\S+)\s/)?.[1];
+      if (address) listening.resolve(address);
+    });
+    // close は、終わって、標準エラーも読み終えたときに届く
+    ended = new Promise((done) => child!.once("close", done));
+    ended.then(() => failed(text.trim()));
     const timer = setTimeout(
       () => listening.reject(new Error(`ブラウザーが ${START_SECONDS} 秒で起動しませんでした`)),
       START_SECONDS * 1000,
@@ -197,7 +214,7 @@ export async function openBrowser(
     await loaded;
     const capture = async () => {
       const { data } = await call("Page.captureScreenshot", { format: "png" }, sessionId);
-      return Uint8Array.fromBase64(data);
+      return Buffer.from(data, "base64");
     };
     // 起動して最初の 1 枚は、画面の一部が並んだ壊れた画像になることがあるので、捨てる。
     // 負荷が高いと続けて壊れるので、背景の止まる show の後でも、始めの 1 枚は定まるまで撮り直す
@@ -222,25 +239,12 @@ export async function openBrowser(
   }
 }
 
-/** ブラウザーが標準エラーに出す、接続先の URL を見つける。後の出力も、詰まらないよう読み続ける */
-async function readAddress(
-  stderr: ReadableStream<Uint8Array>,
-  listening: PromiseWithResolvers<string>,
-) {
-  let text = "";
-  for await (const part of stderr.pipeThrough(new TextDecoderStream() as never)) {
-    text = (text + part).slice(-10_000);
-    const address = text.match(/DevTools listening on (ws:\S+)\s/)?.[1];
-    if (address) listening.resolve(address);
-  }
-  listening.reject(new Error(`ブラウザーを起動できませんでした。\n${text.trim()}`));
-}
-
 // deno-lint-ignore no-explicit-any -- 応答の形は、命令ごとに違う
 type Reply = any;
 type Send = {
   (method: string, params?: object, sessionId?: string): Promise<Reply>;
   once(event: string): Promise<void>;
+  close(): void;
 };
 
 /** Chrome DevTools Protocol（ブラウザーを外から操作する決まり）でつなぐ */
@@ -279,5 +283,5 @@ async function connect(address: string): Promise<Send> {
     socket.send(JSON.stringify({ id: last, method, params, sessionId }));
     return reply;
   };
-  return Object.assign(send, { once: wait });
+  return Object.assign(send, { once: wait, close: () => socket.close() });
 }

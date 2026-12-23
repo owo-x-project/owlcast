@@ -1,7 +1,8 @@
 // owldex-impl: voice.two-speakers
 // owldex-impl: voice.base-speed
-import { createHash } from "node:crypto";
-import { existsSync } from "node:fs";
+import { createHash, randomUUID } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
+import { mkdir, rename, writeFile } from "node:fs/promises";
 import type { Guide, Line, Speaker } from "../model/types.ts";
 import { listedItems } from "../timeline/events.ts";
 import { VERSIONS } from "./fetch.ts";
@@ -13,7 +14,8 @@ export const VOICE = { styles: STYLES, query: QUERY, versions: VERSIONS, bitrate
 
 // owldex-impl: voice.readings
 export function applyReadings(text: string, readings: Record<string, string>): string {
-  const words = Object.keys(readings).sort((a, b) => b.length - a.length).map(RegExp.escape);
+  const words = Object.keys(readings).sort((a, b) => b.length - a.length)
+    .map((word) => word.replace(/[\\^$.*+?()[\]{}|\/]/g, "\\$&"));
   if (!words.length) return text;
   return text.replace(new RegExp(words.join("|"), "g"), (word) => readings[word]);
 }
@@ -60,15 +62,15 @@ export async function makeClips(
       .filter(([key]) => !existsSync(clipFile(cache, key))),
   );
   if (!wanted.size) return 0;
-  await Deno.mkdir(`${cache}/clips`, { recursive: true });
+  await mkdir(`${cache}/clips`, { recursive: true });
   const synthesizer = await open();
   try {
     for (const [key, line] of wanted) {
       const webm = encodeWebm(synthesizer.speak(spokenText(guide, line), line.speaker));
       // 途中で止まっても、壊れたクリップを正しい名前で残さない
-      const temporary = await Deno.makeTempFile({ dir: `${cache}/clips`, prefix: ".part-" });
-      await Deno.writeFile(temporary, webm);
-      await Deno.rename(temporary, clipFile(cache, key));
+      const temporary = `${cache}/clips/.part-${randomUUID()}`;
+      await writeFile(temporary, webm);
+      await rename(temporary, clipFile(cache, key));
     }
   } finally {
     synthesizer.close();
@@ -82,7 +84,7 @@ export function readClips(guide: Guide, cache: string) {
   const missing: Line[] = [];
   for (const line of spokenLines(guide)) {
     const key = lineKey(guide, line);
-    if (existsSync(clipFile(cache, key))) clips.set(key, Deno.readFileSync(clipFile(cache, key)));
+    if (existsSync(clipFile(cache, key))) clips.set(key, readFileSync(clipFile(cache, key)));
     else missing.push(line);
   }
   return { clips, missing };

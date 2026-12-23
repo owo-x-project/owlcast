@@ -6,7 +6,7 @@ import { listedItems } from "../src/timeline/events.ts";
 import { compileScene, SCENE_GAP } from "../src/timeline/timeline.ts";
 import { lineKey, makeClips, readClips } from "../src/voice/clips.ts";
 import { webmSeconds } from "../src/voice/webm.ts";
-import { GUIDES, orderRenewal, orderSystem } from "./guides.ts";
+import { addProblems, GUIDES, orderRenewal, orderSystem } from "./guides.ts";
 
 /** 解説とキャッシュを一時の場所に置いて、コマンドを呼ぶ */
 async function withProject(
@@ -140,6 +140,16 @@ Deno.test("check は、声がなくても検査し、読み込みと図と動き
     ];
     assert.ok(order[0] >= 0 && order[0] < order[1] && order[1] < order[2], text);
     assert.match(text, /3 件の問題/);
+  });
+});
+
+// owldex-test: check.all-problems
+Deno.test("問題がたくさんあっても、最後まで出してから止まる", async () => {
+  await withProject(async (owlcast, dir) => {
+    addProblems(`${dir}/docs/guides`, 3000);
+    const { code, text } = await owlcast("check", "order-system");
+    assert.equal(code, 1);
+    assert.equal(text.trimEnd().split("\n").at(-1), "3000 件の問題があります");
   });
 });
 

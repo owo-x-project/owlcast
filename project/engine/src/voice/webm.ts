@@ -1,3 +1,4 @@
+import { Buffer } from "node:buffer";
 import { Encoder } from "@evan/opus/wasm/index.mjs";
 import { ArrayBufferTarget, Muxer } from "webm-muxer";
 
@@ -8,7 +9,9 @@ const FRAME = SAMPLE_RATE / 50; // 20 ミリ秒
 const PRE_SKIP = 156;
 
 /** 48 kHz で数えた PRE_SKIP（312）の入った、モノラルの OpusHead */
-const OPUS_HEAD = Uint8Array.fromHex("4f707573486561640101380180bb0000000000");
+const OPUS_HEAD = new Uint8Array(
+  Buffer.from("4f707573486561640101380180bb0000000000", "hex"),
+);
 
 // shortcut: webm-muxer が空きを約 8 KB 残すので、短いクリップは割高になる。
 // エクスポートの大きさが困るほどになったら、空きを詰める

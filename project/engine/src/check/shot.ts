@@ -1,6 +1,6 @@
 // owldex-impl: check.screenshots
 import { createHash } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { exportHtml, marksOf } from "../export/html.ts";
 import type { Guide, Line, Scene } from "../model/types.ts";
 import { listedItems, optionsOf } from "../timeline/events.ts";
@@ -47,11 +47,11 @@ export async function makeShots(
 
   const record = `${dir}/shots.json`;
   const made = readRecord(record);
-  const save = () => Deno.writeTextFileSync(record, JSON.stringify(made, null, 2));
+  const save = () => writeFileSync(record, JSON.stringify(made, null, 2));
   const forget = (name: string) => {
     for (let i = 0; i < made[name]?.count; i++) {
       const file = fileOf(dir, name, i);
-      if (existsSync(file)) Deno.removeSync(file);
+      rmSync(file, { force: true });
     }
     delete made[name];
   };
@@ -71,12 +71,12 @@ export async function makeShots(
   const browser = await open(exportHtml([guide], new Map(), (_, line) => seconds(line)));
   const files: string[] = [];
   try {
-    Deno.mkdirSync(dir, { recursive: true });
+    mkdirSync(dir, { recursive: true });
     for (const { name, index, option, times, hash } of wanted) {
       forget(name);
       for (const [i, time] of times.entries()) {
         const file = fileOf(dir, name, i);
-        Deno.writeFileSync(file, await browser.capture(index, time, option));
+        writeFileSync(file, await browser.capture(index, time, option));
         files.push(file);
       }
       made[name] = { hash, count: times.length };
@@ -92,7 +92,7 @@ export async function makeShots(
 function readRecord(file: string): Made {
   if (!existsSync(file)) return {};
   try {
-    const made = JSON.parse(Deno.readTextFileSync(file));
+    const made = JSON.parse(readFileSync(file, "utf8"));
     if (typeof made === "object" && made && !Array.isArray(made)) return made;
   } catch { /* 下で伝える */ }
   // 空として続けると、どの画像を消してよいかが分からなくなる

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import {
   type Alias,
   isMap,
@@ -38,10 +39,10 @@ export class Source {
   read<T>(parse: Parse<T>): T | undefined {
     let text: string;
     try {
-      text = Deno.readTextFileSync(this.file);
+      text = readFileSync(this.file, "utf8");
     } catch (error) {
       this.problems.push(
-        error instanceof Deno.errors.NotFound
+        (error as NodeJS.ErrnoException).code === "ENOENT"
           ? { file: this.file, line: 1, message: "ファイルが見つかりません" }
           : unreadable(this.file, error),
       );

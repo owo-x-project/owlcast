@@ -261,7 +261,7 @@ Deno.test("案で姿の変わる場面は、案ごとに作る", async () => {
 });
 
 Deno.test("ブラウザーは、環境変数、Chrome、Chromium、Edge、Brave の順に探す", () => {
-  const find = (os: typeof Deno.build.os, env: Record<string, string>, ...files: string[]) =>
+  const find = (os: NodeJS.Platform, env: Record<string, string>, ...files: string[]) =>
     findBrowser(os, env, (file) => files.includes(file));
   assert.equal(find("linux", { PATH: "/a:/b" }, "/b/brave", "/b/chromium"), "/b/chromium");
   assert.equal(find("linux", { PATH: "/a:/b" }, "/b/ls"), undefined);
@@ -274,9 +274,9 @@ Deno.test("ブラウザーは、環境変数、Chrome、Chromium、Edge、Brave 
   assert.equal(find("darwin", { HOME: "/Users/a" }, edge), edge);
   const edge64 = "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe";
   // Windows の環境変数は、大文字と小文字が混ざった名前で返る
-  assert.equal(find("windows", { "ProgramFiles(x86)": "C:\\Program Files (x86)" }, edge64), edge64);
+  assert.equal(find("win32", { "ProgramFiles(x86)": "C:\\Program Files (x86)" }, edge64), edge64);
   const chrome = "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
-  assert.equal(find("windows", { PROGRAMFILES: "C:\\Program Files" }, chrome), chrome);
+  assert.equal(find("win32", { PROGRAMFILES: "C:\\Program Files" }, chrome), chrome);
 });
 
 Deno.test({
@@ -391,7 +391,7 @@ Deno.test({
 
 Deno.test("起動できないブラウザーを指しても、一時フォルダを残さない", async () => {
   const before = leftovers();
-  await assert.rejects(openBrowser(tmpdir(), "<p></p>"));
+  await assert.rejects(openBrowser(tmpdir(), "<p></p>"), /起動できませんでした/);
   assert.deepEqual(leftovers(), before);
 });
 
