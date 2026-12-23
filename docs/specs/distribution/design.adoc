@@ -24,6 +24,7 @@
 * OS と CPU ごとの実行ファイルを置いていたフォルダ（キャッシュの場所の `owlcast/bin/`）が残っていれば、消す。約 76〜116 MB あり、もう使わないため
 * 対応していない環境なら、同意を求めずに、対応する環境を示して止まる
 * 取得のときは、環境変数 `HTTPS_PROXY` のプロキシを使う。エンジンの中からの取得でも使えるよう、`NODE_USE_ENV_PROXY=1` を付けてエンジンを動かす。画像を作るときのブラウザーとの接続がプロキシに送られないよう、`NO_PROXY` に `127.0.0.1` を足す
+* Node.js は、プロキシの値が URL でないと起動もできない。`http://` のない値には、curl と同じように補う。`http` と `https` のほかの種類なら、`NODE_USE_ENV_PROXY` を付けない
 * owlcast のリポジトリの中で sh を呼ぶと、手元のビルド（`project/engine/dist/owlcast.mjs`）を動かす。ビルドがないか、ソースより古ければ、作り直すよう伝えて止まる。プラグインとして入れたものには `plugin/owlcast/` の中だけが入るので、使う人の手元では働かない
 
 満たす要件: xref:requirements.adoc#distribution.no-setup[使う人が入れるのは Claude Code だけ]、xref:requirements.adoc#distribution.node[Node.js 22 以降があればそれを使い、なければ同意を得て公式のものを取得する]、xref:requirements.adoc#distribution.one-build[エンジンは、どの環境でも同じファイルにする]、xref:requirements.adoc#distribution.platforms[Linux、macOS、Windows で動く]、xref:requirements.adoc#distribution.verified-download[取得したものは、チェックサムを確かめてから使う]
@@ -47,7 +48,7 @@
 |`owlcast setup --accept-voicevox-terms`（エンジンが受け持つ）
 |===
 
-* 使える Node.js がなければ、起動スクリプトは、どのコマンドで呼ばれても、案内を出して終了コード 1 で止まる。エンジンが動かず VOICEVOX があるかを確かめられないので、VOICEVOX を置くフォルダがなければ、その案内も続けて出す。人への質問を 1 回にまとめるため
+* 使える Node.js がなければ、起動スクリプトは、どのコマンドで呼ばれても、案内を出して終了コード 1 で止まる。エンジンが動かず VOICEVOX があるかを確かめられないので、VOICEVOX を置くフォルダがなければ、その案内も続けて出す。人への質問を 1 回にまとめるため。声を作れない環境では出さない
 * `setup` は、足りないものがなければ「準備はできています」と出す
 * `voice` も、VOICEVOX がなければ同じ案内を出して止まる。取得はしない
 * キャッシュに、前に取得した Node.js があれば、同意を得ているとみなす。バージョンが違っても、壊れていても、案内を出さずに取得する

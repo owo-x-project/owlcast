@@ -185,3 +185,17 @@ test("配布元が誤りを返したら、置かずに止まる", async () => {
     },
   );
 });
+
+test("つながらなければ、どこから取得できなかったかと、使える所を伝える", async () => {
+  await withServer(
+    () => new Response(BODY),
+    async (pack, cache) => {
+      // 誰も待っていないポート
+      const url = "http://127.0.0.1:1/0.vvm";
+      await assert.rejects(
+        fetchVoicevox(true, [{ ...pack, url }], cache),
+        /取得できませんでした[^]*127\.0\.0\.1:1\/0\.vvm[^]*check と shot/,
+      );
+    },
+  );
+});

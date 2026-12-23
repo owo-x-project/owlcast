@@ -108,14 +108,14 @@ type Setup = {
   ) => Promise<{ code: number; stdout: string; stderr: string }>;
 };
 
-/** 空白と日本語を含む場所に起動スクリプトを写し、手元の HTTP サーバーから配る */
+/** 空白、日本語、丸括弧を含む場所に起動スクリプトを写し、手元の HTTP サーバーから配る */
 async function withLauncher(
   launcher: Launcher,
   check: (setup: Setup) => Promise<void>,
   respond: (count: number) => Response | Promise<Response> = () => new Response(archive),
 ) {
   const dir = mkdtempSync(join(tmpdir(), "owlcast-test-"));
-  const [bin, home, fakes] = ["プラグイン の場所", "ホーム の場所", "fakes"].map((name) =>
+  const [bin, home, fakes] = ["プラグイン の場所", "ホーム (仕事)", "fakes (x86)"].map((name) =>
     join(dir, name),
   );
   copyBin(bin);
@@ -197,6 +197,7 @@ for (const launcher of LAUNCHERS) {
       const other = process.arch === "x64" ? "arm64" : "x64";
       const unusable = [
         ["exit 1", "@exit /b 1"],
+        ["echo だめ >&2; exit 1", "@echo SHIM ERROR>&2\r\n@exit /b 1"],
         ["echo こわれている", "@echo broken"],
         ...["22.20.0", "23.11.0", "8.17.0"].map((old) => [nodeSh(old), nodeCmd(old)]),
         [nodeSh("24.0.0", other), nodeCmd("24.0.0", other)],
@@ -370,6 +371,27 @@ for (const launcher of LAUNCHERS) {
     });
   });
 
+  test(name("Node.js が読めないプロキシの書き方でも、起動できる"), async () => {
+    await withLauncher(launcher, async ({ fakes, run }) => {
+      fake(
+        fakes,
+        "node",
+        `[ "$1" = -p ] && { echo "24.0.0 ${process.arch}"; exit; }\necho "$NODE_USE_ENV_PROXY|$HTTPS_PROXY"`,
+        `@if "%~1"=="-p" (echo 24.0.0 ${process.arch}& exit /b 0)\r\n@echo %NODE_USE_ENV_PROXY%^|%HTTPS_PROXY%`,
+      );
+      for (const [value, seen] of [
+        ["proxy.corp:8080", "1|http://proxy.corp:8080"],
+        ["http://a:b%40c@proxy.corp:8080", "1|http://a:b%40c@proxy.corp:8080"],
+        ["https://proxy.corp", "1|https://proxy.corp"],
+        // 使えない種類のプロキシは、読ませない
+        ["socks5://127.0.0.1:1080", "|socks5://127.0.0.1:1080"],
+      ]) {
+        const { stdout, stderr } = await run(["check"], { HTTPS_PROXY: value });
+        assert.equal(stdout, `${seen}\n`, stderr);
+      }
+    });
+  });
+
   test(name("HTTPS_PROXY を通して取得する"), async () => {
     const asked: string[] = [];
     const proxy = createServer().on("connect", ({ url }, socket) => {
@@ -486,6 +508,19 @@ test("sh：対応しない OS、CPU、古い glibc では、対応する環境�
     });
   }
 });
+
+test(
+  "sh：声を作れない古い glibc では、VOICEVOX の同意を求めない",
+  {
+    skip: process.platform !== "linux",
+  },
+  () =>
+    withLauncher("sh", async ({ bin, fakes, run }) => {
+      fake(fakes, "getconf", "echo glibc 2.31", "");
+      const { stderr } = await run();
+      assert.equal(stderr, readFileSync(join(bin, "install-node.txt"), "utf8"));
+    }),
+);
 
 test("cmd：対応しない CPU では、対応する環境を示して止まる", { skip: !windows }, () =>
   withLauncher("cmd", (setup) => assertUnsupported(setup, { PROCESSOR_ARCHITEW6432: "ARM64" })),

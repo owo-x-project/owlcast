@@ -181,12 +181,23 @@ export async function fetchVoicevox(
 }
 
 async function download({ url, sha256 }: Package): Promise<Uint8Array<ArrayBuffer>> {
-  const response = await fetch(url);
-  if (!response.ok) {
-    await response.body?.cancel();
-    throw new Error(`取得できませんでした（${response.status}）：${url}`);
+  let bytes: Uint8Array<ArrayBuffer>;
+  try {
+    const response = await fetch(url);
+    if (!response.ok) {
+      await response.body?.cancel();
+      throw new Error(`${response.status}`);
+    }
+    bytes = new Uint8Array(await response.arrayBuffer());
+  } catch (error) {
+    // つながらなかった理由は、fetch では cause に入る
+    const { message, cause } = error as Error;
+    const reason = (cause instanceof Error && cause.message) || message;
+    throw new Error(
+      `取得できませんでした（${reason}）：${url}\n` +
+        "ネットワークとプロキシの設定を確かめてください。取得できるまでは、check と shot まで使えます。",
+    );
   }
-  const bytes = new Uint8Array(await response.arrayBuffer());
   const actual = createHash("sha256").update(bytes).digest("hex");
   if (actual !== sha256) {
     throw new Error(

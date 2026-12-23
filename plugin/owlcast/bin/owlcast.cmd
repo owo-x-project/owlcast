@@ -46,6 +46,7 @@ set "NODE_USE_ENV_PROXY=1"
 if not defined NO_PROXY (
   set "NO_PROXY=127.0.0.1"
 ) else if not "%NO_PROXY%"=="*" set "NO_PROXY=%NO_PROXY%,127.0.0.1"
+for %%p in (HTTP_PROXY HTTPS_PROXY) do call :proxy %%p
 rem call would expand percent signs and carets in the arguments again, so use it only for batch files
 if /i "%node:~-4%"==".exe" (
   "%node%" "%main%" %*
@@ -64,13 +65,23 @@ if defined node exit /b
 for %%e in (.exe .cmd .bat) do if /i "%~2"=="%%e" set "node=%~1"
 exit /b
 
+rem The outer quotes are escaped so that %~1 stays quoted. Otherwise a parenthesis in it ends the "for"
 :usable
 if not exist "%~1" exit /b 1
-for /f "tokens=1-4 delims=. " %%a in ('""%~1" -p "process.versions.node + ' ' + process.arch" 2^>nul ^<nul"') do if "%%d"=="%cpu%" (
+for /f "tokens=1-4 delims=. " %%a in ('^""%~1" -p "process.versions.node + ' ' + process.arch" 2^>nul ^<nul^"') do if "%%d"=="%cpu%" (
   if %%a geq 24 exit /b 0
   if %%a equ 22 if %%b geq 21 exit /b 0
 )
 exit /b 1
+
+rem Node.js cannot even start with a proxy it cannot read. Add http:// as curl does, or hide other kinds
+:proxy
+call set "value=%%%1%%"
+if not defined value exit /b
+if /i "%value:~0,7%"=="http://" exit /b
+if /i "%value:~0,8%"=="https://" exit /b
+if not "%value:://=%"=="%value%" (set "NODE_USE_ENV_PROXY=") else set "%1=http://%value%"
+exit /b
 
 :in_utf8
 for /f "tokens=2 delims=:." %%c in ('chcp') do set "codepage=%%c"
@@ -99,6 +110,7 @@ if not defined want (
   >&2 echo 使える Node.js がなく、取得もできない、対応していない環境です：
   >&2 echo   Windows %cpu%
   >&2 echo 対応しているのは、Linux（glibc 2.28 以降。声を作るには 2.34 以降）と macOS の x86_64 と arm64、Windows の x64 です。
+  >&2 echo 人が自分で Node.js を入れれば、check と shot は使えることがあります。
   exit /b 1
 )
 set "agreed=%install%"

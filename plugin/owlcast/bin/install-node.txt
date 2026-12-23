@@ -3,5 +3,5 @@ owlcast を動かす Node.js（22.21 以降の 22 か、24 以降）が見つか
   取得するもの：Node.js v24.24.0（約 38〜59 MB）
   取得元：https://nodejs.org/dist/v24.24.0
   置き場所：OS のキャッシュの場所の owlcast/node。owlcast だけが使い、今ある Node.js や PATH の設定は変えない
-人がよいと答えたら：owlcast install-node を呼ぶ
+人がよいと答えたら：owlcast install-node を呼び、終わったら、もう一度 owlcast setup を呼ぶ
 断られたら：取得しない。人が自分で Node.js を入れれば使えることを伝える

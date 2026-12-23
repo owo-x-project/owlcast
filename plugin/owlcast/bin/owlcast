@@ -76,6 +76,7 @@ fetch() {
   name=node-$version-$os-$cpu
   file=$name.$ext
   want=
+  voice=1
   while read -r sum listed; do
     if [ "$listed" = "$file" ]; then want=$sum; fi
   done <"$here/node.txt"
@@ -85,10 +86,12 @@ fetch() {
     minor=${glibc#"glibc 2."}
     minor=${minor%%[!0-9]*}
     if [ "${minor:-0}" -lt 28 ]; then want=; fi
+    if [ "${minor:-0}" -lt 34 ]; then voice=; fi
   fi
   if [ -z "$want" ]; then
     stop "使える Node.js がなく、取得もできない、対応していない環境です：$(uname -s) $(uname -m)" \
-      "対応しているのは、Linux（glibc 2.28 以降。声を作るには 2.34 以降）と macOS の x86_64 と arm64、Windows の x64 です。"
+      "対応しているのは、Linux（glibc 2.28 以降。声を作るには 2.34 以降）と macOS の x86_64 と arm64、Windows の x64 です。" \
+      "人が自分で Node.js を入れれば、check と shot は使えることがあります。"
   fi
 
   # 前に取得したものがあれば、同意を得ている
@@ -99,7 +102,8 @@ fetch() {
   if [ -z "$agreed" ]; then
     cat "$here/install-node.txt" >&2
     # 質問を 1 回にまとめる。Node.js がないと、エンジンは VOICEVOX があるかを調べられない
-    if [ ! -d "$cache/voicevox" ]; then cat "$here/voicevox.txt" >&2; fi
+    # 声を作れない環境では、同意を求めても無駄になる
+    if [ -n "$voice" ] && [ ! -d "$cache/voicevox" ]; then cat "$here/voicevox.txt" >&2; fi
     exit 1
   fi
 
@@ -166,4 +170,14 @@ fi
 no_proxy=${no_proxy:-${NO_PROXY:-}}
 if [ "$no_proxy" != '*' ]; then no_proxy=${no_proxy:+$no_proxy,}127.0.0.1; fi
 export no_proxy NO_PROXY="$no_proxy" NODE_USE_ENV_PROXY=1
+# Node.js は、読めない値があると起動もできない。curl と同じように http:// を補い、使えない種類なら読ませない
+value=
+for name in http_proxy https_proxy HTTP_PROXY HTTPS_PROXY; do
+  eval "value=\${$name:-}"
+  case $value in
+    '' | http://* | https://*) ;;
+    *://*) unset NODE_USE_ENV_PROXY ;;
+    *) export "$name=http://$value" ;;
+  esac
+done
 exec "$node" "$main" "$@"

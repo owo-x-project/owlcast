@@ -26,8 +26,18 @@ gh workflow run release.yml --ref develop -f version=1.2.3
 * タグを付ける前に止まったら、直してから同じバージョンでやり直せる
 * マシンが割り当てられずにジョブが `cancelled` になったら、`gh run rerun <番号> --failed` で、そのジョブから先だけをやり直す。タグを付けた後でも、タグは消さない
 * タグを付けた後、リリースを作る途中で止まったら（通信の失敗など）、リリースが残っていれば消し、タグも消してから、`gh run rerun <番号> --failed` でやり直す。タグが残っていると、同じ所で止まる
+* `publish` のタグのプッシュが、ワークフローのファイルを理由に断られたら、手元から同じことをする。その後に `gh run rerun` を使うと `publish` でまた止まるので、`fetch` の確かめ方と `deliver` も手元で行う
++
+[source,sh]
+----
+git switch --detach <リリースの元のコミット>   # ワークフローを動かしたときの develop の先頭
+gh run download <番号> --name engine --dir project/engine/dist
+(cd project/engine && npm run release -- 1.2.3)
+git add -f plugin/owlcast && git commit -m "リリース v1.2.3" && git tag v1.2.3
+git push origin v1.2.3 && gh release create v1.2.3 --verify-tag --title v1.2.3
+----
 * タグを付けた後に、作ったものの問題で止まったら、使う人にはまだ届いていない。リリースとタグを消してから、やり直す
-* 最後の `deliver` だけが失敗したら、手元から同じことをする。`GITHUB_TOKEN` では、ワークフローのファイルが変わるプッシュを GitHub が断ることがある
+* 最後の `deliver` だけが失敗したら、これも手元から行う。`GITHUB_TOKEN` では、ワークフローのファイルが変わるプッシュを GitHub が断ることがある
 +
 [source,sh]
 ----
