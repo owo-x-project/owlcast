@@ -116,6 +116,44 @@ pageTest("図をドラッグで動かし、ホイールで拡大と縮小がで�
   );
 });
 
+pageTest("ホイールの拡大は、少しずつ進み、次の寄りが始まるとやめる", html, async (page) => {
+  await show(page, LARGE, 9.3);
+  const width = `document.querySelector('${node("待ち行列")}').getBoundingClientRect().width`;
+  const before = await page.run<number>(width);
+  const at = await page.center(node("待ち行列"));
+  await page.run(`{
+    globalThis.widths = [];
+    const watch = () => { widths.push(${width}); requestAnimationFrame(watch); };
+    requestAnimationFrame(watch);
+  }`);
+  await page.wheel(at, -200);
+  await page.until(`${width} > ${before * 1.349}`);
+  const widths = await page.run<number[]>("widths");
+  assert.ok(widths.some((w) => w > before * 1.01 && w < before * 1.33), "途中の大きさがない");
+  assert.ok(widths.every((w, i) => !i || w >= widths[i - 1] - 0.01), "大きさが戻った");
+  // 4 文目の寄りが終わった所では、台本の映し方に戻っている
+  await show(page, LARGE, 12.3);
+  const target = await page.box(node("待ち行列"));
+  await show(page, LARGE, 9.3);
+  await page.wheel(at, -200);
+  await seek(page, 12.3);
+  await page.still();
+  (await page.box(node("待ち行列"))).forEach((side, i) => near(side, target[i]));
+});
+
+pageTest("ピンチの動きは、そのままの倍率で図に伝わる", html, async (page) => {
+  await show(page, LARGE, 9.3);
+  const width = `document.querySelector('${node("待ち行列")}').getBoundingClientRect().width`;
+  const before = await page.run<number>(width);
+  const pinch = (deltaY: number) =>
+    page.run(`document.querySelector("#map").dispatchEvent(new WheelEvent("wheel",
+      { deltaY: ${deltaY}, ctrlKey: true, clientX: 600, clientY: 300, cancelable: true }))`);
+  // Chrome は、1.2 倍に広げる動きを -100 × ln(1.2) で送る
+  await pinch(-100 * Math.log(1.2));
+  await page.still();
+  near(await page.run<number>(width), before * 1.2);
+});
+
 pageTest("マークやノードの上からドラッグしても、押したことにしない", html, async (page) => {
   await show(page, LARGE, 9.3);
   const line = await text(page, "#subtitle");

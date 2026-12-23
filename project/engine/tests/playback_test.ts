@@ -55,10 +55,13 @@ function playbackOf(...guides: Guide[]) {
     currentTime: 0,
     playbackRate: 1,
     preservesPitch: true,
-    // 自動再生を止めるブラウザーと同じ
+    // 自動再生を止めるブラウザーと同じ。手で時間を進めるので、待たずに済むよう、すぐに断る
     play: () => {
       played.count++;
-      return Promise.reject(new DOMException("", "NotAllowedError"));
+      return {
+        then: (_: unknown, refused: (error: DOMException) => void) =>
+          refused(new DOMException("", "NotAllowedError")),
+      } as unknown as Promise<void>;
     },
     pause: () => {},
   };

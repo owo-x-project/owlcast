@@ -82,7 +82,7 @@ pageTest("声が鳴らないと印が出て、押すとその文の頭から鳴�
   await page.click("#play");
   await answer("NotAllowedError");
   await page.click("#play");
-  await page.run("advance(1.3)"); // 2 文目の途中
+  await page.run("advance(1.4)"); // 2 文目の途中
   assert.equal(await shown(), true);
   const [line, before] = [await subtitle(page), await page.run<number>("owlcast.clock.now()")];
   await page.run("advance(0.4)");

@@ -107,6 +107,12 @@ function pressable(element: SVGElement, label: string, press: () => void) {
 
 const DRAG_START = 5; // これより短い動きは、押しただけとみなす
 const [MIN_OWN_ZOOM, MAX_OWN_ZOOM] = [0.5, 4];
+/** ホイールの拡大が、残りの約 6 割を進む秒。目盛りのあるマウスでも、段にならないようにする */
+const ZOOM_SECONDS = 0.05;
+/** Chrome がピンチで送る deltaY は、倍率の対数の 100 倍 */
+const PINCH = 0.01;
+/** Ctrl を押したままのホイールも、ピンチとして届く。1 回で動きすぎないようにする */
+const MAX_PINCH = 25;
 
 /** 図 1 枚を描く。姿が変わっても作り直さず、show で変わる所だけを動かす。 */
 export class FigureView {
@@ -125,6 +131,8 @@ export class FigureView {
   /** 次の寄りが始まり、台本の映し方に戻しているか */
   #returning = false;
   #moved: Look["moved"] = { count: 0, passed: 1 };
+  /** ホイールで向かっている倍率と、動かさない所。向かっていなければ null */
+  #zooming: { to: number; x: number; y: number } | null = null;
 
   /** marks は、この図のノードに付くもの。at はノードの名前にしておく */
   constructor(
@@ -246,16 +254,42 @@ export class FigureView {
     }, { capture: true });
     map.addEventListener("wheel", (event) => {
       event.preventDefault();
-      const { zoom, x, y } = this.#ownNow();
       const lines = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1;
-      const wanted = zoom * Math.exp(-event.deltaY * lines * 0.0015);
-      const next = Math.min(MAX_OWN_ZOOM, Math.max(MIN_OWN_ZOOM, wanted));
-      // 指している所を動かさない
+      const amount = event.ctrlKey
+        ? Math.min(MAX_PINCH, Math.max(-MAX_PINCH, event.deltaY)) * PINCH
+        : event.deltaY * lines * 0.0015;
+      const wanted = (this.#zooming?.to ?? this.#ownNow().zoom) * Math.exp(-amount);
       const { left, top } = map.getBoundingClientRect();
-      const [px, py] = [event.clientX - left, event.clientY - top];
+      const waiting = this.#zooming !== null;
+      this.#zooming = {
+        to: Math.min(MAX_OWN_ZOOM, Math.max(MIN_OWN_ZOOM, wanted)),
+        x: event.clientX - left,
+        y: event.clientY - top,
+      };
+      if (!waiting) this.#zoom();
+    }, { passive: false });
+  }
+
+  /** ホイールで決めた倍率へ、指している所を動かさずに、少しずつ近づける */
+  #zoom() {
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let before = performance.now();
+    const step = () => {
+      if (!this.#zooming) return; // 次の寄りが始まった
+      const { to, x: px, y: py } = this.#zooming;
+      const now = performance.now();
+      const { zoom, x, y } = this.#ownNow();
+      const left = calm ? 0 : Math.exp(-(now - before) / 1000 / ZOOM_SECONDS);
+      before = now;
+      const near = to * (zoom / to) ** left;
+      const next = Math.abs(near / to - 1) < 0.001 ? to : near;
+      if (next === to) this.#zooming = null;
       const ratio = next / zoom;
       this.#moveTo({ zoom: next, x: px - (px - x) * ratio, y: py - (py - y) * ratio });
-    }, { passive: false });
+      if (this.#zooming) requestAnimationFrame(step);
+    };
+    if (calm) step();
+    else requestAnimationFrame(step);
   }
 
   #moveTo(own: { zoom: number; x: number; y: number }) {
@@ -335,6 +369,7 @@ export class FigureView {
     if (state.moved.count !== this.#moved.count) {
       this.#own = this.#ownNow();
       this.#returning = true;
+      this.#zooming = null;
     }
     this.#moved = state.moved;
     const seenBy = this.#ownNow();
