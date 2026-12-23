@@ -2,7 +2,7 @@
   "tasks": {
     "assets": "deno run --allow-run --allow-read --allow-write=dist scripts/assets.ts",
     "build": {
-      "command": "deno task compile --output dist/owlcast src/main.ts",
+      "command": "deno run --allow-run --allow-read --allow-write=dist scripts/build.ts",
       "dependencies": ["assets"]
     },
     "check": {

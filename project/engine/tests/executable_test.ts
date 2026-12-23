@@ -1,19 +1,24 @@
-// ビルドした実行ファイルを、使う人と同じように動かす。環境変数 OWLCAST_EXE で渡したときだけ試す。
+// ビルドした dist/owlcast.mjs を、使う人と同じように Node.js で動かす。環境変数 OWLCAST_NODE で Node.js の
+// コマンドを渡したときだけ試す。
+// owldex-test: distribution.one-build
+// owldex-test: distribution.node
 // owldex-test: distribution.platforms
 // owldex-test: check.screenshots
 import assert from "node:assert/strict";
-import { cpSync } from "node:fs";
+import { cpSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { cacheDir, fetchVoicevox } from "../src/voice/fetch.ts";
-import { GUIDES } from "./guides.ts";
+import { addProblems, GUIDES } from "./guides.ts";
 
-const exe = Deno.env.get("OWLCAST_EXE");
+const node = Deno.env.get("OWLCAST_NODE");
 const { os, arch } = Deno.build;
+// PATH によっては、思ったものと違う版が動くので、動かす版を出す
+if (node) await new Deno.Command(node, { args: ["-v"], stdout: "inherit" }).output();
+
+type Run = (...args: string[]) => Promise<{ code: number; stdout: string; stderr: string }>;
 
 /** 解説を写した一時の場所で動かす。キャッシュと一時フォルダも、その中に置く */
-async function withProject(
-  test: (owlcast: (...args: string[]) => Promise<string>, dir: string) => Promise<void>,
-) {
+async function withProject(test: (owlcast: Run, dir: string) => Promise<void>) {
   const dir = Deno.makeTempDirSync();
   const temporary = join(dir, "t");
   Deno.mkdirSync(temporary);
@@ -26,25 +31,36 @@ async function withProject(
     TEMP: temporary,
     TMP: temporary,
   };
-  // 声は作り直し、VOICEVOX は取得済みのものを使う
-  Deno.mkdirSync(cacheDir(env), { recursive: true });
-  Deno.symlinkSync(await fetchVoicevox(true), join(cacheDir(env), "voicevox"), {
-    type: "junction",
-  });
+  // 声は作り直し、VOICEVOX は取得済みのものを使う。koffi は置かず、Node.js で取得させる
+  const from = await fetchVoicevox(true);
+  const to = join(cacheDir(env), "voicevox");
+  Deno.mkdirSync(to, { recursive: true });
+  for (const name of readdirSync(from).filter((name) => !name.startsWith("koffi-"))) {
+    Deno.symlinkSync(join(from, name), join(to, name), { type: "junction" });
+  }
+  const owlcast: Run = async (...args) => {
+    const { code, stdout, stderr } = await new Deno.Command(node!, {
+      args: [resolve("dist/owlcast.mjs"), ...args],
+      cwd: dir,
+      env,
+      // 接続や子プロセスが残って終わらなければ、失敗にする
+      signal: AbortSignal.timeout(60_000),
+    }).output();
+    const [out, error] = [stdout, stderr].map((bytes) => new TextDecoder().decode(bytes));
+    return { code, stdout: out, stderr: error };
+  };
   try {
-    await test(async (...args) => {
-      const { code, stdout, stderr } = await new Deno.Command(resolve(exe!), {
-        args,
-        cwd: dir,
-        env,
-      }).output();
-      const [out, error] = [stdout, stderr].map((bytes) => new TextDecoder().decode(bytes));
-      assert.equal(code, 0, `${args.join(" ")}\n${out}${error}`);
-      return out;
-    }, dir);
+    await test(owlcast, dir);
   } finally {
     Deno.removeSync(dir, { recursive: true });
   }
+}
+
+/** 成功したことを確かめて、標準出力を返す */
+async function succeeded(result: ReturnType<Run>): Promise<string> {
+  const { code, stdout, stderr } = await result;
+  assert.equal(code, 0, stdout + stderr);
+  return stdout;
 }
 
 /** 動いているすべてのプロセスの、起動したときの引数 */
@@ -58,29 +74,43 @@ async function processes(): Promise<string> {
   return new TextDecoder().decode(stdout);
 }
 
+// owldex-test: distribution.voicevox-consent
 Deno.test({
-  name: "実行ファイルで、声を作り、検査し、1 つの HTML にできる",
-  ignore: !exe,
+  name: "Node.js で、koffi を同意なしで取得して声を作り、検査し、1 つの HTML にできる",
+  ignore: !node,
   fn: () =>
     withProject(async (owlcast, dir) => {
-      assert.match(await owlcast("voice", "order-system", "--accept-voicevox-terms"), /3 文の声/);
-      await owlcast("check", "order-system");
-      await owlcast("export", "order-system", "-o", "out.html");
+      assert.match(await succeeded(owlcast("voice", "order-system")), /3 文の声/);
+      await succeeded(owlcast("check", "order-system"));
+      await succeeded(owlcast("export", "order-system", "-o", "out.html"));
       assert.match(Deno.readTextFileSync(join(dir, "out.html")), /<audio src="data:audio\/webm/);
     }),
 });
 
+// owldex-test: check.all-problems
 Deno.test({
-  name: "実行ファイルで、場面を画像にでき、終わった後にブラウザーと一時フォルダが残らない",
-  // GitHub の Linux の arm64 の環境には、Chrome 系のブラウザーがない
-  ignore: !exe || os === "linux" && arch === "aarch64",
+  name: "Node.js で、問題がたくさんあっても、最後まで出してから止まる",
+  ignore: !node,
   fn: () =>
     withProject(async (owlcast, dir) => {
-      const files = (await owlcast("shot", "order-system", "-o", "shots")).trim().split("\n");
+      addProblems(join(dir, "docs/guides"), 3000);
+      const { code, stderr } = await owlcast("check", "order-system");
+      assert.equal(code, 1);
+      assert.equal(stderr.trimEnd().split("\n").at(-1), "3000 件の問題があります");
+    }),
+});
+
+Deno.test({
+  name: "Node.js で、場面を画像にでき、終わった後にブラウザーと一時フォルダが残らない",
+  // GitHub の Linux の arm64 の環境には、Chrome 系のブラウザーがない
+  ignore: !node || os === "linux" && arch === "aarch64",
+  fn: () =>
+    withProject(async (owlcast, dir) => {
+      const files = (await succeeded(owlcast("shot", "order-system", "-o", "shots")))
+        .trim().split("\n");
       for (const file of files) assert.ok(Deno.statSync(join(dir, file)).size > 1000, file);
       assert.deepEqual(
-        [...Deno.readDirSync(join(dir, "t"))].map(({ name }) => name)
-          .filter((name) => name.startsWith("owlcast-shot-")),
+        readdirSync(join(dir, "t")).filter((name) => name.startsWith("owlcast-shot-")),
         [],
       );
       const left = (await processes()).split("\n").filter((line) => line.includes("owlcast-shot-"))

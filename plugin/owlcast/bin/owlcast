@@ -16,14 +16,17 @@ here=$(dirname "$0")
 # owlcast のリポジトリの中では、手元のビルドを使う。プラグインとして入れると bin の外は付いて来ないので、働かない
 root=$here/../../..
 engine=$root/project/engine
-if [ -x "$engine/dist/owlcast" ]; then
+if [ -d "$engine/src" ]; then
+  if [ ! -f "$engine/dist/owlcast.mjs" ]; then
+    stop "手元のビルドがありません。mise run build で作ってください。"
+  fi
   # ファイルを消したことは、フォルダの時刻で分かる
-  newer=$(find "$engine/src" "$engine/scripts/assets.ts" "$engine/deno.json" "$engine/deno.lock" \
-    "$root/mise.toml" -newer "$engine/dist/owlcast")
+  newer=$(find "$engine/src" "$engine/scripts/assets.ts" "$engine/scripts/build.ts" \
+    "$engine/deno.json" "$engine/deno.lock" "$root/mise.toml" -newer "$engine/dist/owlcast.mjs")
   if [ -n "$newer" ]; then
     stop "手元のビルドが、ソースより古くなっています。mise run build で作り直してください。変わったもの：" "$newer"
   fi
-  exec "$engine/dist/owlcast" "$@"
+  exec node "$engine/dist/owlcast.mjs" "$@"
 fi
 
 IFS= read -r base <"$here/release.txt"

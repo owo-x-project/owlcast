@@ -222,30 +222,35 @@ for (const launcher of LAUNCHERS) {
   });
 }
 
-/** リポジトリの中と同じ並びに、起動スクリプト、ソース、手元のビルドを置いて動かす */
-async function runInRepository(newer: string | null) {
+/** リポジトリの中と同じ並びに、起動スクリプト、ソース、手元のビルドを置いて動かす。newer は、ビルドより新しくするもの */
+async function runInRepository({ newer, built = true }: { newer?: string; built?: boolean } = {}) {
   const dir = Deno.makeTempDirSync();
   const bin = join(dir, "plugin/owlcast/bin");
   const engine = join(dir, "project/engine");
   cpSync(BIN, bin, { recursive: true });
   const old = new Date(Date.now() - 60_000);
-  for (const file of ["src/check/check.ts", "scripts/assets.ts", "deno.json", "deno.lock"]) {
+  const sources = ["src/check/check.ts", "scripts/assets.ts", "scripts/build.ts"];
+  for (const file of [...sources, "deno.json", "deno.lock"]) {
     Deno.mkdirSync(join(engine, file, ".."), { recursive: true });
     Deno.writeTextFileSync(join(engine, file), "");
   }
   Deno.writeTextFileSync(join(dir, "mise.toml"), "");
-  Deno.mkdirSync(join(engine, "dist"));
-  Deno.writeTextFileSync(join(engine, "dist/owlcast"), `#!/bin/sh\necho 手元 "$@"\nexit 3\n`);
-  Deno.chmodSync(join(engine, "dist/owlcast"), 0o755);
+  if (built) {
+    Deno.mkdirSync(join(engine, "dist"));
+    Deno.writeTextFileSync(join(engine, "dist/owlcast.mjs"), "");
+  }
+  const fakes = join(dir, "fakes");
+  Deno.mkdirSync(fakes);
+  fake(fakes, "node", `echo "$@"\nexit 3`, "");
   for (const path of [".", ...readdirSync(dir, { recursive: true }) as string[]]) {
-    if (!path.endsWith(join("dist", "owlcast"))) utimesSync(join(dir, path), old, old);
+    if (!path.endsWith("owlcast.mjs")) utimesSync(join(dir, path), old, old);
   }
   if (newer) {
     const later = new Date(Date.now() + 60_000);
     utimesSync(join(dir, newer), later, later);
   }
   try {
-    const env = { HOME: dir, XDG_CACHE_HOME: dir };
+    const env = { HOME: dir, XDG_CACHE_HOME: dir, PATH: `${fakes}:${Deno.env.get("PATH")}` };
     const { code, stdout, stderr } = await new Deno.Command(join(bin, "owlcast"), {
       args: ["a b"],
       env,
@@ -261,10 +266,22 @@ async function runInRepository(newer: string | null) {
 }
 
 Deno.test({
-  name: "sh：リポジトリの中では、手元のビルドを起動する",
+  name: "sh：リポジトリの中では、手元のビルドを Node.js で起動する",
   ignore: windows,
   fn: async () => {
-    assert.deepEqual(await runInRepository(null), { code: 3, stdout: "手元 a b\n", stderr: "" });
+    const { code, stdout, stderr } = await runInRepository();
+    assert.deepEqual([code, stderr], [3, ""]);
+    assert.match(stdout, /^\S*\/project\/engine\/dist\/owlcast\.mjs a b\n$/);
+  },
+});
+
+Deno.test({
+  name: "sh：リポジトリの中で、手元のビルドがなければ、伝えて止まる",
+  ignore: windows,
+  fn: async () => {
+    const { code, stdout, stderr } = await runInRepository({ built: false });
+    assert.deepEqual([code, stdout], [1, ""]);
+    assert.match(stderr, /ビルドがありません[^]*mise run build/);
   },
 });
 
@@ -277,11 +294,12 @@ Deno.test({
       const newer of [
         "project/engine/src/check/check.ts",
         "project/engine/src/check",
+        "project/engine/scripts/build.ts",
         "project/engine/deno.lock",
         "mise.toml",
       ]
     ) {
-      const { code, stdout, stderr } = await runInRepository(newer);
+      const { code, stdout, stderr } = await runInRepository({ newer });
       assert.deepEqual([code, stdout], [1, ""], newer);
       assert.match(stderr, /古[^]*mise run build/);
     }

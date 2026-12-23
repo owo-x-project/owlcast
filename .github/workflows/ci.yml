@@ -51,8 +51,15 @@ jobs:
         run: deno task check && deno task licenses
       - run: deno task build
       # VOICEVOX やブラウザーがないと、後のテストは一部を飛ばす。先に、どちらも使えることを確かめる
-      - name: 実行ファイルで声と画像を作る
-        run: deno test --allow-all tests/executable_test.ts
+      - name: Node.js で声と画像を作る
+        run: |
+          for version in $VERSIONS; do
+            mise install "node@$version"
+            # Windows の node.exe は、bin ではなく、入れた場所の直下にある
+            node=$(mise where "node@$version")
+            if [ "$RUNNER_OS" = Windows ]; then node=$node/node.exe; else node=$node/bin/node; fi
+            OWLCAST_NODE=$node deno test --allow-all tests/executable_test.ts
+          done
         env:
-          OWLCAST_EXE: dist/owlcast${{ runner.os == 'Windows' && '.exe' || '' }}
+          VERSIONS: ${{ runner.os == 'Linux' && '24 22.21.0 24.0.0 22 26' || '24' }}
       - run: deno task test
