@@ -38,8 +38,8 @@ description: 仕様書、コード、要件の資料、MR（マージリクエ�
 | 6. 根拠などを付ける | [annotations.md](references/annotations.md) | 根拠のない断言がなく、段階 2 で拾ったものがすべて入り、`check` が「問題はありません」になる |
 | 7. 見直して渡す | [review.md](references/review.md) | 画像を見て直し、声を作り、HTML にした |
 
-データを書き始める前（段階 1 で `guide.yaml` を書くとき）に [format.md](references/format.md) を読み、項目の名前は、そこにあるものだけを使う。
-[annotations.md](references/annotations.md) は 2 回使う。段階 2 では、何を拾うかを知るために読み、段階 6 で、拾ったものを書き込む。
+データを書き始める前（段階 1 で `guide.yaml` を書くとき）に [format.md](references/format.md) を読み、項目の名前は、そこ（描くなら `cloud.md` と `boards.md` も）にあるものだけを使う。
+[annotations.md](references/annotations.md) は 2 回使う。段階 2 では何を拾うかを知るために、段階 6 では拾ったものを書き込むために読む。
 
 声は、段階 7 で画像を見て直し終えてから、最後の台本で一度に作る。
 
@@ -51,7 +51,7 @@ description: 仕様書、コード、要件の資料、MR（マージリクエ�
 | 種類 | 見る人と、見た後にすること | 読むもの |
 |---|---|---|
 | 現状整理（`onboarding`） | 開発に加わる人が、開発に加わる | [kind-onboarding.md](references/kind-onboarding.md) |
-| 計画（`planning`） | 見積もりや設計の前に確かめる人が、案を選ぶか、進め方に合意する | [kind-planning.md](references/kind-planning.md) |
+| 計画（`planning`） | 見積もりや設計の前に確かめる人が、案を選ぶか、進め方に合意する。方針を決めるための解説もこれ | [kind-planning.md](references/kind-planning.md) |
 | 紹介（`introduction`） | 開発に加わらない人が、使うか、協力するかを判断する | [kind-introduction.md](references/kind-introduction.md) |
 | 変更（`change`） | MR をレビューする人が、差分をレビューする | [kind-change.md](references/kind-change.md) |
 
