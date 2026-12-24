@@ -6,7 +6,7 @@ description: 仕様書、コード、要件の資料、MR（マージリクエ�
 # 解説を作る
 
 解説は、話している所を図の上で示しながら、質問（ずんだもん）と答え（四国めたん）で進む、声付きの 1 つの HTML にする。
-データは、使う側のリポジトリの `docs/guides/<解説の名前>/` に YAML で書く。MR の変更の解説だけは、リポジトリに残さず、作業フォルダに書く。
+データは、使う側のリポジトリの `docs/guides/<解説の名前>/` に YAML で書く。変更の解説だけは、別の場所に書く（[種類の 1 枚](#種類ごとの-1-枚) に従う）。
 **見る人の判断に要ることだけを、裏付けのある言葉で話す。** 資料にあることを並べ直すだけにしない。
 
 始めに `owlcast setup` を呼ぶ。「準備はできています」のほかが出たら、そのとおりに進める。人に聞くことが出たら、段階 1 の質問にまとめる。
@@ -30,33 +30,30 @@ description: 仕様書、コード、要件の資料、MR（マージリクエ�
 
 | 段階 | 読むもの | 次へ進む条件 |
 |---|---|---|
-| 1. 方針を決める | [policy.md](references/policy.md) | 種類、見る人、伝えること、見せてはいけないこと、案の有無が決まり、`guide.yaml` に書いた |
+| 1. 方針を決める | [policy.md](references/policy.md)、[種類ごとの 1 枚](#種類ごとの-1-枚) | 種類、見る人、伝えること、見せてはいけないこと、案の有無が決まり、`guide.yaml` に書いた |
 | 2. 目次を作る | [structure.md](references/structure.md)、[annotations.md](references/annotations.md) | 資料から、判断、食い違い、未決事項、リスクを拾い終え、本編と深掘りに分けた。本編の最後が「残っていること」になっている |
 | 3. 台本を書く | [script.md](references/script.md)、[format.md](references/format.md) | どの場面もずんだもんの質問で始まり、めたんの答えで終わる。声に出して読んだ |
-| 4. 図表を描く | [figures.md](references/figures.md) | 台本に出る部品がすべて図にあり、図の問題が `check` に出ない |
+| 4. 図表を描く | [figures.md](references/figures.md)。描くときだけ、クラウドの構成図は [cloud.md](references/cloud.md)、比較表とグラフは [boards.md](references/boards.md) | 台本に出る部品がすべて図にあり、図の問題が `check` に出ない |
 | 5. 動きを付ける | [motion.md](references/motion.md) | どの文でも、話していることが図で起きている |
 | 6. 根拠などを付ける | [annotations.md](references/annotations.md) | 根拠のない断言がなく、段階 2 で拾ったものがすべて入り、`check` が「問題はありません」になる |
 | 7. 見直して渡す | [review.md](references/review.md) | 画像を見て直し、声を作り、HTML にした |
 
-**MR などの変更を説明するときは、始めに [change.md](references/change.md) を読む。** 素材の集め方、データの置き場、本編の並びがほかの種類と違い、段階ごとのファイルより優先する。
-
-データを書き始める前（段階 1 で `guide.yaml` を書くとき）に [format.md](references/format.md) を読み、項目の名前は、そこにあるものだけを使う。
-[annotations.md](references/annotations.md) は 2 回使う。段階 2 では、何を拾うかを知るために読み、段階 6 で、拾ったものを書き込む。
+データを書き始める前（段階 1 で `guide.yaml` を書くとき）に [format.md](references/format.md) を読み、項目の名前は、そこ（描くなら `cloud.md` と `boards.md` も）にあるものだけを使う。
+[annotations.md](references/annotations.md) は 2 回使う。段階 2 では何を拾うかを知るために、段階 6 では拾ったものを書き込むために読む。
 
 声は、段階 7 で画像を見て直し終えてから、最後の台本で一度に作る。
 
-## 種類ごとの違い
+## 種類ごとの 1 枚
 
-| | 現状整理（`onboarding`） | 計画（`planning`） | 紹介（`introduction`） | 変更（`change`） |
-|---|---|---|---|---|
-| 見る人 | 開発に加わる人 | 見積もりや設計の前に確かめる人 | 開発に加わらない人 | MR をレビューする人 |
-| 作るもの | 本編と深掘り | 本編だけ。深掘りは頼まれたときだけ | 本編と、要る深掘り | 3 分ほどの本編だけ |
-| コードの根拠 | 今の動きだけに使う | 今あるシステムの制約だけに使う | 使わない | 変更前と変更後の動きに使う |
-| 未決事項 | 範囲にあるものをすべて | 範囲にあるものをすべて | 見る人に影響するものだけ | 範囲にあるものをすべて |
+種類は、見る人が次にすることで選ぶ。**種類を決めたら、人に質問する前に、その種類の 1 枚をすぐに読む。** ほかの種類のものは読まない。
+中身、長さ、本編の並び、根拠と未決事項の選び方は、この 1 枚で決まる。段階ごとのファイルと食い違えば、この 1 枚に従う。
 
-計画は、方針が決まってから 1 時間以内に見られるようにする。
-段階 2 と 3 に 15 分、段階 4 から 6 に 25 分、段階 7 に 15 分を目安にする。
-遅れたら、場面の数を減らす。図の見やすさ、文に合わせた動き、画像での見直しは省かない。
+| 種類 | 見る人と、見た後にすること | 読むもの |
+|---|---|---|
+| 現状整理（`onboarding`） | 開発に加わる人が、開発に加わる | [kind-onboarding.md](references/kind-onboarding.md) |
+| 計画（`planning`） | 見積もりや設計の前に確かめる人が、案を選ぶか、進め方に合意する。方針を決めるための解説もこれ | [kind-planning.md](references/kind-planning.md) |
+| 紹介（`introduction`） | 開発に加わらない人が、使うか、協力するかを判断する | [kind-introduction.md](references/kind-introduction.md) |
+| 変更（`change`） | MR をレビューする人が、差分をレビューする | [kind-change.md](references/kind-change.md) |
 
 ## 渡すときに伝えること
 

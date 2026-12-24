@@ -1,5 +1,5 @@
 // owldex-test: authoring.guided-steps
-// スキルの format.md と figures.md が、コードと食い違わないことを確かめる
+// スキルの案内が、コードと食い違わないことを確かめる
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -18,7 +18,20 @@ import { GUIDES } from "./guides.ts";
 const SKILL = "../../plugin/owlcast/skills/guide";
 const REFERENCES = `${SKILL}/references`;
 const FORMAT = readFileSync(`${REFERENCES}/format.md`, "utf8");
+const ANNOTATIONS = readFileSync(`${REFERENCES}/annotations.md`, "utf8");
+const CLOUD = readFileSync(`${REFERENCES}/cloud.md`, "utf8");
+const BOARDS = readFileSync(`${REFERENCES}/boards.md`, "utf8");
 const FIGURES = readFileSync(`${REFERENCES}/figures.md`, "utf8");
+
+/** 「`a`、`b`」の、a と b */
+const codes = (text: string) => [...text.matchAll(/`([^`\n]+)`/g)].map(([, code]) => code);
+
+/** `kind` に書ける言葉 */
+const GUIDE_KINDS = codes(
+  readFileSync("src/model/load.ts", "utf8")
+    .match(/oneOf\("解説の種類", \[([^\]]+)\]/)![1]
+    .replaceAll('"', "`"),
+);
 
 /** 見出しの下の、最初の表の行。見出しも表も、なければ落とす */
 function tableUnder(text: string, heading: string): string[][] {
@@ -37,9 +50,6 @@ function tableUnder(text: string, heading: string): string[][] {
         .map((cell) => cell.trim()),
     );
 }
-/** 「`a`、`b`」の、a と b */
-const codes = (text: string) => [...text.matchAll(/`([^`\n]+)`/g)].map(([, code]) => code);
-
 const sorted = <T>(items: Iterable<T>) => [...items].sort();
 
 test("決まった言葉から選ぶ項目は、コードにある言葉をすべて示す", () => {
@@ -50,24 +60,29 @@ test("決まった言葉から選ぶ項目は、コードにある言葉をす�
     );
   });
   assert.ok(words.length > 15, words.join());
-  const known = codes(FORMAT);
+  const known = codes(FORMAT + ANNOTATIONS + CLOUD + BOARDS);
   assert.deepEqual(
     [...words, ...SCREEN_PARTS].filter((word) => !known.includes(word)),
     [],
   );
 });
 
-test("根拠の組み合わせの表は、検査と同じ", () => {
-  const rows = tableUnder(FORMAT, "根拠の種類と、裏付けられること");
-  for (const [supports, sources, notInIntroduction] of rows) {
-    const [name] = codes(supports);
-    const usable = (kind: string) =>
-      KINDS.filter((source) => !mismatch({ title: "", checked: "", source, supports: name }, kind));
-    assert.deepEqual(sorted(codes(sources)), sorted(usable("planning")), name);
-    const lost = usable("planning").filter((source) => !usable("introduction").includes(source));
-    assert.deepEqual(sorted(codes(notInIntroduction)), sorted(lost), name);
-  }
+test("根拠の組み合わせの表と、種類ごとの使わない根拠は、検査と同じ", () => {
+  const rows = tableUnder(ANNOTATIONS, "根拠は、言っていることの種類で選ぶ").map(
+    ([, supports, sources]) => ({ name: codes(supports)[0], sources: codes(sources) }),
+  );
   assert.equal(rows.length, 5);
+  for (const kind of GUIDE_KINDS) {
+    const guide = readFileSync(`${REFERENCES}/kind-${kind}.md`, "utf8");
+    const banned = codes(guide.match(/^\| 使わない `source` \|(.*)\|$/m)?.[1] ?? "");
+    for (const { name, sources } of rows) {
+      const usable = KINDS.filter(
+        (source) => !mismatch({ title: "", checked: "", source, supports: name }, kind),
+      );
+      const said = sources.filter((source) => !banned.includes(source));
+      assert.deepEqual(sorted(said), sorted(usable), `${kind} の ${name}`);
+    }
+  }
 });
 
 test("コマンドと引数は、使い方に出るものをすべて示す", () => {
@@ -87,6 +102,17 @@ test("コマンドと引数は、使い方に出るものをすべて示す", ()
   );
 });
 
+// owldex-test: authoring.by-kind
+test("種類ごとの案内が、書ける種類のすべてにあり、SKILL.md から指されている", () => {
+  const skill = readFileSync(`${SKILL}/SKILL.md`, "utf8");
+  const files = readdirSync(REFERENCES).filter((file) => file.startsWith("kind-"));
+  assert.deepEqual(sorted(files), sorted(GUIDE_KINDS.map((kind) => `kind-${kind}.md`)));
+  for (const kind of GUIDE_KINDS) {
+    assert.ok(skill.includes(`](references/kind-${kind}.md)`), kind);
+    assert.ok(readFileSync(`${REFERENCES}/kind-${kind}.md`, "utf8").includes(`\`kind: ${kind}\``));
+  }
+});
+
 // owldex-test: authoring.setup-on-demand
 test("取得するものと規約の案内は、スキルには書かず、足りないときにコマンドが出す", () => {
   const files = ["SKILL.md", ...readdirSync(REFERENCES).map((file) => `references/${file}`)];
@@ -94,6 +120,17 @@ test("取得するものと規約の案内は、スキルには書かず、足�
     const text = readFileSync(`${SKILL}/${file}`, "utf8");
     assert.doesNotMatch(text, /install-node|accept-voicevox-terms|TERMS\.txt| MB/, file);
   }
+});
+
+// owldex-test: authoring.guidance-on-demand
+test("現状整理で読む案内は 42,000 字以下", () => {
+  const common = readdirSync(REFERENCES).filter((file) => !/^(kind-|cloud|boards)/.test(file));
+  const files = [
+    `${SKILL}/SKILL.md`,
+    ...[...common, "kind-onboarding.md"].map((f) => `${REFERENCES}/${f}`),
+  ];
+  const count = files.reduce((sum, file) => sum + [...readFileSync(file, "utf8")].length, 0);
+  assert.ok(count <= 42_000, `${count} 字あります`);
 });
 
 // ---- 例
@@ -130,18 +167,30 @@ const EXAMPLE = "order-flow";
 const examples = examplesIn(FORMAT);
 const root = `docs/guides/${EXAMPLE}`;
 
-test("例の YAML は、合わせると 1 つの解説になり、検査を通る", () => {
-  assert.equal(examples.length, blocks(FORMAT), "1 行目にパスのない例があります");
-  assert.equal(new Set(examples.map(({ file }) => file)).size, examples.length);
-  assert.deepEqual(problemsOf(examples, EXAMPLE), []);
+/** 例の解説の本編に、項目を足す */
+const withItem = (item: string) =>
+  examples.map(({ file, yaml }) => ({
+    file,
+    yaml: file === `${root}/guide.yaml` ? yaml.replace(/^main: \[/m, `main: [${item}, `) : yaml,
+  }));
+
+// owldex-test: authoring.guidance-on-demand
+test.each([
+  ["format.md だけ", FORMAT, undefined],
+  ["cloud.md を足す", CLOUD, "placement"],
+  ["boards.md を足す", BOARDS, "compare"],
+])("例の YAML は、合わせると 1 つの解説になり、検査を通る：%s", (_, text, item) => {
+  const added = examplesIn(text);
+  assert.ok(added.length > 0);
+  assert.equal(added.length, blocks(text), "1 行目にパスのない例があります");
+  const files = item ? [...withItem(item), ...added] : added;
+  assert.equal(new Set(files.map(({ file }) => file)).size, files.length);
+  assert.deepEqual(problemsOf(files, EXAMPLE), []);
 });
 
 /** 例の解説に、文ごとの YAML を並べた項目を足す */
 const withLines = (lines: string[]) => [
-  ...examples.map(({ file, yaml }) => ({
-    file,
-    yaml: file === `${root}/guide.yaml` ? yaml.replace(/^main: \[/m, "main: [extra, ") : yaml,
-  })),
+  ...withItem("extra"),
   {
     file: `${root}/scripts/extra.yaml`,
     yaml:
@@ -214,7 +263,7 @@ test("画面に入る表の行と棒の数は、検査と同じ", () => {
     "単独で、メモも出す場面": "{metan: 受けるわ。, motion: [{show: board}, {note: {title: メモ}}]}",
     箱と線の図に重ねる: "{metan: 受けるわ。, motion: [{show: board}]}",
   };
-  const rows = tableUnder(FORMAT, "表とグラフの大きさ");
+  const rows = tableUnder(BOARDS, "表とグラフの大きさ");
   assert.deepEqual(
     rows.map(([how]) => how),
     Object.keys(line),
@@ -269,7 +318,7 @@ function messagesOf(yaml: string): string[] {
 
 test("図の悪い例は、書いてある問題だけが check で見つかる", () => {
   const bad = examplesIn(FIGURES).filter(({ file }) => file.startsWith("bad/"));
-  assert.ok(bad.length >= 3);
+  assert.ok(bad.length > 0);
   assert.equal(examplesIn(FIGURES).length, blocks(FIGURES));
   for (const { file, yaml } of bad) {
     const said = [...yaml.matchAll(/^# check: (.+)$/gm)].map(([, message]) => message);
