@@ -364,6 +364,23 @@ test("アイコンの形のノードでは、線はアイコンの横の空い�
   );
 });
 
+// owldex-test: check.how-to-fix
+test("収まらない文字の直し方は、ノード、枠、帯で違う", () => {
+  const long = "とても長い名前なので、どこに置いても入りきらないくらい長くて困る名前";
+  const fixes = (name: string) => {
+    const lane = "lanes:\n  - {id: top, label: 帯}\nlines:\n";
+    const { guide } = loadFiles(
+      map((t) => t.replace("lines:\n", lane).replace(`label: ${name}`, `label: ${long.repeat(2)}`)),
+    );
+    return checkGuide(guide!, () => 3).flatMap(({ message, fix }) =>
+      message.startsWith("文字が") ? fix : [],
+    );
+  };
+  assert.match(fixes("処理")[0]!, /node-width/);
+  assert.match(fixes("サイト")[0]!, /box の幅/);
+  assert.equal(fixes("帯")[0], "名前を短くして残りを台本で話す");
+});
+
 test("アイコンの形のノードでは、線はアイコンの縁か、ノードの上下の縁に付く", () => {
   const { guide } = loadFiles(icons(300));
   const figure = guide!.figures.map as Diagram;
@@ -781,12 +798,47 @@ test("名前が文に出るのに画面の外にあるノードを見つける",
   assert.deepEqual(check({ ...asked, ...hidden }), []);
 });
 
+// owldex-test: check.in-view
+test("ほかのノードの長い名前の一部としてだけ文に出る名前は、画面の外にあっても問題にしない", () => {
+  const said = (text: string) =>
+    check({
+      ...map((t) => t.replace("知らせ", "受付票")),
+      "demo/scripts/item.yaml": script(["focus: [c]"]).replace("入口から出口", text),
+    });
+  assert.deepEqual(said("受付票が先"), []);
+  expectOne(said("受付票を受付"), /画面の外にあります：受付$/);
+});
+
 test("照らしたノードの一部でも画面の外にあれば、名前が文に出なくても見つける", () => {
   expectOne(
     check(scene(["focus: [a]", "spotlight: [b]"])),
     /item\.yaml:6: 話している部品が画面の外にあります：処理$/,
   );
   assert.deepEqual(check(scene(["focus: [a, b]", "spotlight: [b]"])), []);
+});
+
+test("画面の左、上、下に外れたノードも見つける", () => {
+  const seen = (near: string, lit: string, files = {}) =>
+    check({ ...files, ...scene([`focus: [${near}]`, `spotlight: [${lit}]`]) });
+  expectOne(seen("c", "b"), /画面の外にあります：処理$/);
+  const below = map((t) => t.replace("[880, 200]", "[480, 480]"));
+  expectOne(seen("b", "c", below), /画面の外にあります：知らせ$/);
+  expectOne(seen("c", "b", below), /画面の外にあります：処理$/);
+});
+
+test("メモの場所の分だけ、図は小さくなる。表を重ねると、メモを 2 段まで積む", () => {
+  const tall = (height: number, ...motions: string[]) =>
+    check({
+      "demo/figures/list.yaml": TABLE,
+      "demo/figures/map.yaml":
+        `type: diagram\nsize: [400, ${height}]\nnodes:\n  - {id: a, at: [80, 80], label: 上}\n` +
+        `  - {id: b, at: [80, ${height - 160}], label: 下}\nlines:\n  - {id: a-b, from: a, to: b}\n`,
+      ...scene(["spotlight: [a]"], ["spotlight: [b]", ...motions], ["show: list"]),
+    });
+  const memo = "note: {title: メモ}";
+  assert.deepEqual(tall(800), []);
+  expectOne(tall(800, memo), /item\.yaml:9: .*（およそ 9\.2px）：下$/);
+  expectOne(tall(680, memo, "show: list"), /item\.yaml:9: .*（およそ 8\.7px）：下$/);
 });
 
 test("照らしたノードの名前が 10px より小さければ、始めの文のほかで見つける", () => {

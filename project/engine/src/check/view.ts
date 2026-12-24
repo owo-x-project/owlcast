@@ -51,13 +51,15 @@ function lineProblems(scene: CompiledScene, line: Line, index: number): Problem[
   const placing = fit(state.view, roomFor(WIDTH, HEIGHT, hasNotes(scene), right, board));
   // 重ねた表とグラフの後ろも、見えない
   const seen = board ? WIDTH - right - PAD : WIDTH;
+  const labels = figure.nodes.map(({ label }) => label);
   return figure.nodes
     .filter(({ id }) => (state.hidden[id] ?? 0) < 1)
     .flatMap(({ id, icon, label }) => {
       const lit = state.lit[id] > 0;
       const size = NAME_SIZE * placing[0];
       return [
-        ...((lit || (icon && line.text.includes(label))) && !contains(figure, id, placing, seen)
+        ...((lit || (icon && says(line.text, label, labels))) &&
+        !contains(figure, id, placing, seen)
           ? [problemAt(line, `話している部品が画面の外にあります：${label}`, OUTSIDE_FIX)]
           : []),
         ...(lit && index > 0 && size < LEAST_NAME
@@ -72,6 +74,12 @@ function lineProblems(scene: CompiledScene, line: Line, index: number): Problem[
           : []),
       ];
     });
+}
+
+/** 名前が文に出るか。「受付票」の中の「受付」のように、ほかの長い名前の一部としてだけ出るものは数えない */
+function says(text: string, label: string, labels: string[]): boolean {
+  const longer = labels.filter((other) => other !== label && other.includes(label));
+  return longer.reduce((rest, other) => rest.replaceAll(other, "\n"), text).includes(label);
 }
 
 /** ノードの全体が、画面の左から width までに映っているか */

@@ -114,8 +114,11 @@ export async function makeShots(
       writeFileSync(file, await browser.sheet(sheetHtml(page)));
       sheets.push(file);
     }
-    made[sheet] = { hash: "", count: sheets.length };
-    save();
+    // 前の回が途中で止まっていれば、場面を選ばない回ですべての文を載せるまで、一覧がないままにする
+    if (listed || !scenes.length) {
+      made[sheet] = { hash: "", count: sheets.length };
+      save();
+    }
     return { files: cells.map(({ file }) => file), sheets };
   } finally {
     await browser.close();

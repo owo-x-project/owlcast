@@ -360,6 +360,10 @@ test("一覧がないまま止まっていたら、すべての文を載せて�
   sheets.length = 0;
   await make(["item/two"]);
   assert.deepEqual(sheets, [labels("two", 2)]);
+  // その次に場面を選ばなければ、止まった回の画像も載せる
+  sheets.length = 0;
+  await make();
+  assert.deepEqual(sheets, [every]);
 
   // 作っている途中で止まったときは、前の一覧も残っていない
   const changed = twoScenes((t) => t.replaceAll("metan: ", "metan: では、"));

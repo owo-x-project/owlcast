@@ -27,7 +27,9 @@ const VIA_GRID = 10;
 const GRID_FIX = "いちばん近い倍数に直し、同じ行と列のノードもそろえる";
 const SLANTED_FIX = "via: [[<to の真ん中の横>, <from の真ん中の縦>]] を足して曲げる";
 const CROSSED_FIX = "間のノードを別の行に移すか、via を 2 点書いて行の間を通す";
-const TEXT_FIX = "名前を短くして残りを台本で話すか、node-width を広げる";
+const SHORTER_FIX = "名前を短くして残りを台本で話す";
+const NODE_TEXT_FIX = `${SHORTER_FIX}か、node-width を広げる`;
+const FRAME_TEXT_FIX = `${SHORTER_FIX}か、枠の box の幅を広げる`;
 
 /** 図に置いたもの。owner は、直す所を示す元の値 */
 type Placed = { box: Box; name: string; owner: object };
@@ -149,25 +151,27 @@ export function figureProblems(figure: Diagram): Problem[] {
   }
 
   // 文字
-  const fits = (owner: object, text: string, size: number, room: number) => {
+  const fits = (owner: object, text: string, size: number, room: number, fix: string) => {
     if (textWidth(text) * size > room) {
       report(
         owner,
         `文字が幅に収まりません（およそ全角 ${Math.floor(room / size)} 文字まで）：${text}`,
-        TEXT_FIX,
+        fix,
       );
     }
   };
   for (const [i, node] of nodes.entries()) {
     const room = cards[i].box[2] - (isBare(figure, node) ? 0 : node.icon ? 72 + 16 : 16 + 16);
-    fits(node, node.label, NAME_SIZE, room);
-    fits(node, node.note ?? "", NOTE_SIZE, room);
+    fits(node, node.label, NAME_SIZE, room, NODE_TEXT_FIX);
+    fits(node, node.note ?? "", NOTE_SIZE, room, NODE_TEXT_FIX);
   }
   for (const frame of frames) {
     const beside = frame.color ? (frame.icon ? 44 : 12) + 8 : 40;
-    fits(frame, frame.label, FRAME_SIZE, frame.box[2] - beside);
+    fits(frame, frame.label, FRAME_SIZE, frame.box[2] - beside, FRAME_TEXT_FIX);
   }
-  for (const lane of lanes) fits(lane, lane.label, FRAME_SIZE, LANE_LABEL_WIDTH - 16);
+  for (const lane of lanes) {
+    fits(lane, lane.label, FRAME_SIZE, LANE_LABEL_WIDTH - 16, SHORTER_FIX);
+  }
   return problems;
 }
 
