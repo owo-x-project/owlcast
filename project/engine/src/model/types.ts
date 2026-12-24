@@ -20,6 +20,7 @@ export type Motion =
   | Timed<{ flow: string[]; reverse?: boolean; token?: string }>
   | Timed<{ stop: string[] }>
   | Timed<{ start: string[] }>
+  | Timed<{ finish: string[] }>
   | Timed<{ spawn: { at: string; count: number; icon?: string } }>
   | Timed<{ remove: { at: string; count?: number } }>
   | Timed<{ count: { at: string; to: number; unit?: string } }>

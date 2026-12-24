@@ -51,6 +51,7 @@ export const motion =
       flow: filled(ids),
       stop: filled(ids),
       start: filled(ids),
+      finish: filled(ids),
       spawn: object({ at: name, count: whole }, { icon: oneOf("アイコン", names.icons) }),
       remove: object({ at: name }, { count: whole }),
       count: object({ at: name, to: number }, { unit: text }),

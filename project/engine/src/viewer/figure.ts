@@ -88,7 +88,7 @@ function markElement({ kind }: Mark, x: number, y: number) {
   );
 }
 
-type Layer = "base" | "running" | "lit" | "stopped" | "hit" | "over" | "marks";
+type Layer = "base" | "running" | "finished" | "lit" | "stopped" | "hit" | "over" | "marks";
 
 /** 押せるようにする。Enter とスペースでも押せる */
 function pressable(element: SVGElement, label: string, press: () => void) {
@@ -178,6 +178,7 @@ export class FigureView {
       this.#cards.set(node.id, {
         base: this.#card(node, "node"),
         running: this.#card(node, "node running"),
+        finished: this.#card(node, "node finished"),
         lit: this.#card(node, "node lit"),
         stopped: this.#card(node, "node stopped"),
         hit: this.#hit(node),
@@ -211,11 +212,12 @@ export class FigureView {
       ...(above ? [] : bases),
       layer("base"),
       layer("running"),
-      // 色を引いた札と線に重ねて出すもの
+      // 色を引いた札と線に重ねて出すもの。終わった札は、照らしている間は明るい札の下にする
       svg(
         "g",
         { "aria-hidden": "true" },
         ...(above ? [] : highlights),
+        layer("finished"),
         layer("lit"),
         layer("stopped"),
       ),
@@ -423,6 +425,7 @@ export class FigureView {
     for (const [id, cards] of this.#cards) {
       opacity(cards.base, seen(id));
       opacity(cards.running, own(state.running, id) ?? 0);
+      opacity(cards.finished, own(state.finished, id) ?? 0);
       opacity(cards.lit, (own(state.lit, id) ?? 0) * seen(id));
       opacity(cards.stopped, own(state.stopped, id) ?? 0);
       opacity(cards.over, seen(id));
@@ -507,11 +510,13 @@ export class FigureView {
     };
     const stopped = own(state.stopped, id);
     const running = own(state.running, id);
+    const finished = own(state.finished, id);
     const count = own(state.counts, id);
     return [
       ...(stopped ? [badge("stopped", "停止", stopped, 56)] : []),
       // 入れ替わる途中では、後から出る方だけを見せる
-      ...(running && !stopped ? [badge("running", "稼働", running, 56)] : []),
+      ...(finished && !stopped ? [badge("finished", "完了", finished, 56)] : []),
+      ...(running && !stopped && !finished ? [badge("running", "稼働", running, 56)] : []),
       ...(count ? [badge("count", count, 1, textWidth(count) * 18 + 16)] : []),
     ];
   }

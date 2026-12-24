@@ -3,7 +3,14 @@
 import { fileOf, problemAt } from "../model/parse.ts";
 import { SCREEN_PARTS } from "../model/script.ts";
 import type { Guide, Line, Problem, Scene } from "../model/types.ts";
-import { type Event, itemsIn, nodesIn, optionsOf, targetsOf } from "../timeline/events.ts";
+import {
+  type Event,
+  itemsIn,
+  nodesIn,
+  optionsOf,
+  statusOf,
+  targetsOf,
+} from "../timeline/events.ts";
 import { type CompiledScene, compileScene, type State, stateAt } from "../timeline/timeline.ts";
 import { missingNames } from "./names.ts";
 
@@ -217,14 +224,22 @@ function cuts(guide: Guide, scene: CompiledScene, event: Event, next: Event): bo
   if ("count" in a) return "count" in b && a.count.at === b.count.at;
   const figure = scene.figures[state.figure];
   const nodes = ({ motion }: Event) =>
-    ("stop" in motion ? motion.stop : "start" in motion ? motion.start : []).flatMap((id) =>
-      nodesIn(figure, id),
-    );
+    (statusOf(motion) ?? []).flatMap((id) => nodesIn(figure, id));
   if (share(nodes(event), nodes(next))) return true;
   const at = ({ motion }: Event) =>
     "spawn" in motion ? motion.spawn.at : "remove" in motion ? motion.remove.at : undefined;
   return at(event) !== undefined && at(event) === at(next);
 }
 
-const CLEARED = ["highlight", "stop", "start", "spawn", "remove", "count", "note", "stamp"];
+const CLEARED = [
+  "highlight",
+  "stop",
+  "start",
+  "finish",
+  "spawn",
+  "remove",
+  "count",
+  "note",
+  "stamp",
+];
 const ERASED_BY_SHOW = ["focus", "spotlight", "show"];

@@ -222,12 +222,40 @@ test("stop と start は、枠の中のノードをまとめて変え、同じ�
   assert.deepEqual([at(40).stopped, at(40).running], [{}, {}]);
 });
 
-test("隠したノードは start で出て、stop では出ず、clear で隠れる", () => {
+test("finish したノードは完了の姿になり、stop、start、clear で変わる", () => {
+  for (const [next, changed] of [
+    [{ stop: ["a"] }, { stopped: { a: 1 }, running: {}, finished: {} }],
+    [{ start: ["a"] }, { stopped: {}, running: { a: 1 }, finished: {} }],
+    [{ clear: true }, { stopped: {}, running: {}, finished: {} }],
+  ] as const) {
+    // 前の姿から完了へ、完了から次の姿へ変えても、変わり終えたら 1 つだけが残る
+    for (const before of [{ stop: ["a"] }, { start: ["a"] }]) {
+      const at = play([[before], [{ finish: ["a"] }], [next as Motion]]);
+      const states = (t: number) => {
+        const { stopped, running, finished } = at(t);
+        return { stopped: round(stopped), running: round(running), finished: round(finished) };
+      };
+      assert.deepEqual(at(5).finished, {});
+      between(at(L2 + 0.1).finished.a);
+      assert.deepEqual(states(L2 + 0.25), { stopped: {}, running: {}, finished: { a: 1 } });
+      assert.deepEqual(states(L3 + 0.25), changed);
+    }
+  }
+});
+
+test("finish に枠を書くと、中のノードがすべて完了の姿になる", () => {
+  const at = play([[], [{ finish: ["site"] }]]);
+  assert.deepEqual(round(at(L3).finished), { a: 1, b: 1 });
+});
+
+test("隠したノードは start で出て、stop と finish では出ず、clear で隠れる", () => {
   const at = play([[{ stop: ["c"] }], [{ start: ["c"] }], [{ stop: ["c"] }], [{ clear: true }]]);
   assert.deepEqual([at(5).hidden, at(5).stopped], [{ c: 1 }, {}]);
   between(at(L2 + 0.1).hidden.c);
   assert.deepEqual(at(L3 + 1).hidden, {});
   assert.deepEqual(round(at(40).hidden), { c: 1 });
+  const finished = play([[{ finish: ["c"] }]])(5);
+  assert.deepEqual([finished.hidden, finished.finished], [{ c: 1 }, {}]);
 });
 
 test("spawn は数だけ増やし、remove で減らし、数を省けばすべて消す", () => {
@@ -369,6 +397,7 @@ test("ノードや線の名前が constructor でも、動きがなければ何�
     "highlights",
     "stopped",
     "running",
+    "finished",
     "hidden",
     "spawned",
     "counts",

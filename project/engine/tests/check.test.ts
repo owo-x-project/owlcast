@@ -61,7 +61,7 @@ test("見本の解説は、図の種類と動きの部品を、すべて使う",
   const used = new Set(motions.map((motion) => Object.keys(motion)[0]));
   // 正本の表に載っている部品と、まとめるもの
   const parts = (
-    "focus spotlight highlight flow stop start spawn remove count note stamp option " +
+    "focus spotlight highlight flow stop start finish spawn remove count note stamp option " +
     "show pulse wait clear run sequence together"
   ).split(" ");
   assert.deepEqual([...used].sort(), parts.sort());
@@ -498,6 +498,11 @@ test("終わる前に、同じ相手の動きか、消す動きが始まると�
   assert.deepEqual(cut(["{flow: [a-b, b-c]}"], ["focus: [b]"]), []);
   expectOne(cut(["count: {at: a, to: 9}"], ["clear: true"]), /item\.yaml:8: .*count/);
   expectOne(cut(["{stop: [a], seconds: 2}"], ["start: site"]), /item\.yaml:8: .*stop/);
+  expectOne(
+    cut(["{finish: site, seconds: 2}"], ["stop: [a]"]),
+    /item\.yaml:8: finish が途中で切れます.*stop/,
+  );
+  expectOne(cut(["{finish: [a], seconds: 2}"], ["clear: true"]), /item\.yaml:8: finish .*clear/);
   expectOne(cut(["{spotlight: [a], seconds: 2}"], ["show: map"]), /item\.yaml:8: .*spotlight/);
   assert.deepEqual(cut(["{stop: [a], seconds: 2}"], ["stop: [b]"]), []);
   // 同じ文の中でも同じ
@@ -703,6 +708,14 @@ test("隠したままのノードと線への動きは、見えないので問�
     const later = motion.startsWith("pulse") ? "start: c" : "sequence: [{wait: 1}, {start: c}]";
     assert.deepEqual(check({ ...hidden, ...risk, ...scene([motion, later]) }), [], part);
   }
+});
+
+test("隠したノードへの finish は、姿が変わらない動きとして見つける", () => {
+  const hidden = map((t) => t.replace("label: 知らせ", "label: 知らせ, hidden: true"));
+  expectOne(
+    check({ ...hidden, ...scene(["finish: c"]) }),
+    /item\.yaml:8: finish を書いていますが、図の姿が変わりません$/,
+  );
 });
 
 test("名前を付けた動きは、どこで使っても変わらないときだけ問題にし、切れる所は場面を示す", () => {
