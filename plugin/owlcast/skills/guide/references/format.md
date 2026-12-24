@@ -466,8 +466,8 @@ take-one:
 | キー | 必須 | 書くもの |
 |---|---|---|
 | `title` | 必須 | 根拠の題 |
-| `source` | 必須 | 根拠の種類。下の表から選ぶ |
-| `supports` | 必須 | 裏付けるもの。下の表から選ぶ |
+| `source` | 必須 | 根拠の種類。[表](annotations.md#根拠は言っていることの種類で選ぶ) から選ぶ |
+| `supports` | 必須 | 裏付けるもの。同じ表の組み合わせにする |
 | `checked` | 必須 | 開いて確かめた日 |
 | `url` | 省ける（`source: code` 以外では、`place` とどちらか 1 つだけが必須） | 見る人が開ける `http` か `https` の URL |
 | `place` | 省ける（`source: code` には書けない） | URL がないときの、置き場所の説明 |
@@ -498,16 +498,6 @@ split-meeting:
   checked: 2026-12-22
   place: 社内の議事録
 ```
-
-### 根拠の種類と、裏付けられること
-
-| `supports` | 使える `source` | 紹介（`introduction`）では使えない `source` |
-|---|---|---|
-| `current`（今の動き。`code` なら、示したコミットの時点の動き） | `code`（コードと設定）、`observation`（実際の動作や計測） | `code` |
-| `reason`（選んだ理由） | `record`（判断の記録、議事録）、`official`（提供元の公式の文書）、`pricing`（料金表）、`observation` | — |
-| `technology`（製品や技術の性質） | `official` | — |
-| `requirement`（これから作るもの、要件） | `agreement`（要件の資料、合意、仕様書） | `agreement` |
-| `estimate`（費用、時間の見込み） | `pricing`、`observation`、`calculation`（計算の前提） | — |
 
 ## `reasons.yaml`
 

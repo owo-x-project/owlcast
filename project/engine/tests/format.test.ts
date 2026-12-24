@@ -1,5 +1,5 @@
 // owldex-test: authoring.guided-steps
-// スキルの format.md と figures.md が、コードと食い違わないことを確かめる
+// スキルの案内が、コードと食い違わないことを確かめる
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -18,7 +18,18 @@ import { GUIDES } from "./guides.ts";
 const SKILL = "../../plugin/owlcast/skills/guide";
 const REFERENCES = `${SKILL}/references`;
 const FORMAT = readFileSync(`${REFERENCES}/format.md`, "utf8");
+const ANNOTATIONS = readFileSync(`${REFERENCES}/annotations.md`, "utf8");
 const FIGURES = readFileSync(`${REFERENCES}/figures.md`, "utf8");
+
+/** 「`a`、`b`」の、a と b */
+const codes = (text: string) => [...text.matchAll(/`([^`\n]+)`/g)].map(([, code]) => code);
+
+/** `kind` に書ける言葉 */
+const GUIDE_KINDS = codes(
+  readFileSync("src/model/load.ts", "utf8")
+    .match(/oneOf\("解説の種類", \[([^\]]+)\]/)![1]
+    .replaceAll('"', "`"),
+);
 
 /** 見出しの下の、最初の表の行。見出しも表も、なければ落とす */
 function tableUnder(text: string, heading: string): string[][] {
@@ -37,9 +48,6 @@ function tableUnder(text: string, heading: string): string[][] {
         .map((cell) => cell.trim()),
     );
 }
-/** 「`a`、`b`」の、a と b */
-const codes = (text: string) => [...text.matchAll(/`([^`\n]+)`/g)].map(([, code]) => code);
-
 const sorted = <T>(items: Iterable<T>) => [...items].sort();
 
 test("決まった言葉から選ぶ項目は、コードにある言葉をすべて示す", () => {
@@ -50,24 +58,29 @@ test("決まった言葉から選ぶ項目は、コードにある言葉をす�
     );
   });
   assert.ok(words.length > 15, words.join());
-  const known = codes(FORMAT);
+  const known = codes(FORMAT + ANNOTATIONS);
   assert.deepEqual(
     [...words, ...SCREEN_PARTS].filter((word) => !known.includes(word)),
     [],
   );
 });
 
-test("根拠の組み合わせの表は、検査と同じ", () => {
-  const rows = tableUnder(FORMAT, "根拠の種類と、裏付けられること");
-  for (const [supports, sources, notInIntroduction] of rows) {
-    const [name] = codes(supports);
-    const usable = (kind: string) =>
-      KINDS.filter((source) => !mismatch({ title: "", checked: "", source, supports: name }, kind));
-    assert.deepEqual(sorted(codes(sources)), sorted(usable("planning")), name);
-    const lost = usable("planning").filter((source) => !usable("introduction").includes(source));
-    assert.deepEqual(sorted(codes(notInIntroduction)), sorted(lost), name);
-  }
+test("根拠の組み合わせの表と、種類ごとの使わない根拠は、検査と同じ", () => {
+  const rows = tableUnder(ANNOTATIONS, "根拠は、言っていることの種類で選ぶ").map(
+    ([, supports, sources]) => ({ name: codes(supports)[0], sources: codes(sources) }),
+  );
   assert.equal(rows.length, 5);
+  for (const kind of GUIDE_KINDS) {
+    const guide = readFileSync(`${REFERENCES}/kind-${kind}.md`, "utf8");
+    const banned = codes(guide.match(/^\| 使わない `source` \|(.*)\|$/m)?.[1] ?? "");
+    for (const { name, sources } of rows) {
+      const usable = KINDS.filter(
+        (source) => !mismatch({ title: "", checked: "", source, supports: name }, kind),
+      );
+      const said = sources.filter((source) => !banned.includes(source));
+      assert.deepEqual(sorted(said), sorted(usable), `${kind} の ${name}`);
+    }
+  }
 });
 
 test("コマンドと引数は、使い方に出るものをすべて示す", () => {
@@ -85,6 +98,17 @@ test("コマンドと引数は、使い方に出るものをすべて示す", ()
     flags.filter((flag) => !section.includes(flag)),
     [],
   );
+});
+
+// owldex-test: authoring.by-kind
+test("種類ごとの案内が、書ける種類のすべてにあり、SKILL.md から指されている", () => {
+  const skill = readFileSync(`${SKILL}/SKILL.md`, "utf8");
+  const files = readdirSync(REFERENCES).filter((file) => file.startsWith("kind-"));
+  assert.deepEqual(sorted(files), sorted(GUIDE_KINDS.map((kind) => `kind-${kind}.md`)));
+  for (const kind of GUIDE_KINDS) {
+    assert.ok(skill.includes(`](references/kind-${kind}.md)`), kind);
+    assert.ok(readFileSync(`${REFERENCES}/kind-${kind}.md`, "utf8").includes(`\`kind: ${kind}\``));
+  }
 });
 
 // owldex-test: authoring.setup-on-demand
