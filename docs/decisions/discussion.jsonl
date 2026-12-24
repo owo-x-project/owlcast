@@ -1,0 +1,2 @@
+{"id": "no-terminal-explanation", "about": "discussion/requirements.adoc#discussion.explain-in-page", "rejected": "説明は端末の文章で読み、ページには声のない動く図だけを出す", "reason": "ユーザーが 2 つの形を見比べ、ページの声と動きで説明を受け取る方を選んだ。図 1 枚と 4 文の声は約 2 秒でできるので、声を省いても待ち時間はほとんど変わらない"}
+{"id": "no-unasked-discussion", "about": "discussion/requirements.adoc#discussion.start-on-request", "rejected": "どの会話でも、構成や比較の話になったら AI が図を描く。または、頼まれたときだけ 1 つずつ描く", "reason": "ユーザーが 3 つの始め方を見比べ、始めるときだけ頼んで、その後は AI に任せる形を選んだ"}

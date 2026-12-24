@@ -3,6 +3,7 @@
 :toc: left
 
 AI が解説を書くときの、進め方と判断の基準を受け持つ。
+話の途中で図を描く進め方は含まない（xref:../discussion/index.adoc[壁打ち] が受け持つ）。
 データの形は xref:../guide/index.adoc[解説のデータ]、機械で見つけられる誤りは xref:../check/index.adoc[検査] が受け持つ。
 
 == 知りたいこと

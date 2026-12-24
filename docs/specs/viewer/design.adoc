@@ -31,7 +31,9 @@
 満たす要件: xref:requirements.adoc#viewer.main-and-deep-dives[本編は通しで流れ、深掘りは目次から選んで見られる]、xref:requirements.adoc#viewer.speed[再生速度を 0.25〜2.0 倍の、0.25 倍刻みの 8 つから選べる]、xref:requirements.adoc#viewer.silent-voice[声が鳴らなかったら、そのことを示し、押すとその文の頭から鳴らし直せる]、xref:requirements.adoc#viewer.current-spot[話している所が、いつも図の上で分かる]
 
 [#chosen-option]
-== 見る人が選んだ案を解説ごとに覚え、場面の始めに当て直す
+== 見る人が選んだ案を、案を決めた単位で覚え、場面の始めに当て直す
+
+案が解説の全体で 1 組なら解説ごとに、項目に案があれば項目ごとに覚える。
 
 台詞の `option` は、その場面の中だけで効く。
 場面の途中で見る人が案を選ぶと、もう済んだ台詞の切り替えを取り消して、選んだ案を出す。

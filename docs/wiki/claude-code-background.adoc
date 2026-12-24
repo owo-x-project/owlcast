@@ -1,0 +1,16 @@
+= Claude Code のバックグラウンドのコマンド
+:description: Claude Code の Bash でバックグラウンドに動かしたコマンドが、いつ止まるか、localhost につながるか
+:toc: left
+:wiki-type: reference
+:wiki-verified: 2026-12-24 ai
+:wiki-stale-after: 2027-03-31
+
+公式の文書に書かれていること。実際に動かしては確かめていない。
+
+* Claude Code を終えると、バックグラウンドのコマンドも片付けられる。Linux と macOS では、`setsid` などでシェルから切り離したものも止まる{empty}footnote:background[https://code.claude.com/docs/en/interactive-mode#background-bash-commands[Background Bash commands]]
+* セッションをバックグラウンドに送ると、コマンドは動き続ける{empty}footnote:background[]
+* 対話のセッションでは、時間の上限はない。`claude -p` などの人が使わない実行では、既定で 30 分{empty}footnote:[https://code.claude.com/docs/en/tools-reference#time-limit-for-background-commands[Time limit for background commands]]
+* `--resume` で戻っても、バックグラウンドのコマンドは動き直さない{empty}footnote:[https://code.claude.com/docs/en/sessions#what-a-resumed-session-restores[What a resumed session restores]]
+* サンドボックスを使っていると、Linux と WSL2 では、コマンドごとに別の localhost になる。macOS では `sandbox.network.allowLocalBinding` を `true` にすると、localhost を使える{empty}footnote:[https://code.claude.com/docs/en/sandbox-troubleshooting#a-sandboxed-command-cant-reach-a-server-on-localhost[A sandboxed command can't reach a server on localhost]]
+
+`/clear` したときと、端末を閉じたときに止まるかは、文書に書かれていない。

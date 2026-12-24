@@ -33,7 +33,7 @@ docs/guides/
 * 解説、項目、場面、図、ノードなどの名前は、小文字の英字、数字、ハイフンで書く
 * 知らないキーがあれば、書き間違いとして止める
 
-満たす要件: xref:requirements.adoc#guide.text-data[台本、図表、動き、根拠、理由、用語、リスクを、Git で差分を読めるテキストで持つ]、xref:requirements.adoc#guide.independent[解説は 1 つずつ独立して持ち、ほかの解説がなくてもエクスポートできる]、xref:requirements.adoc#guide.generic-location[置き場は docs/guides/ とし、製品名の付いたディレクトリを作らせない]
+満たす要件: xref:requirements.adoc#guide.text-data[台本、図表、動き、根拠、理由、用語、リスクを、Git で差分を読めるテキストで持つ]、xref:requirements.adoc#guide.independent[解説は 1 つずつ独立して持ち、ほかの解説がなくてもエクスポートできる]、xref:requirements.adoc#guide.generic-location[解説は docs/guides/ に置き、製品名の付いたものを Git に入れさせない]
 
 [#policy]
 == 方針、案、目次は guide.yaml に書く
@@ -201,8 +201,8 @@ items:
 == 案ごとの図は 1 枚ずつ別のファイルにする
 
 `figures/overview.small.yaml` のように、図の名前の後に案の名前を付けると、その案を選んでいる間はその図を出す。
-案の名前の付いていない図は、自分の名前のファイルがない案で出す。どの案にも、出す図がなければならない。
-見る人が選ぶまでは、`options` の最初の案を出す。
+案の名前の付いていない図は、自分の名前のファイルがない案で出す。その図を出す項目のどの案にも、出す図がなければならない。
+見る人が選ぶまでは、その項目で使う案の最初のものを出す。
 1 枚に複数の案を重ねると線が回り込んで読みにくくなるため、重ねて描かない。
 
 動きやマークが指す名前は、その時に出ている図の、少なくとも 1 つの案になければならない。
@@ -213,7 +213,29 @@ items:
 共通のノード、枠、帯、線は、`extends: <図のファイルの名前>` で別の図から受け継ぐ。
 同じ名前のものは、受け継いだ側で丸ごと置き換える。`size` と `node-width` も、書かなければ受け継ぐ。
 
-満たす要件: xref:requirements.adoc#guide.compare-options[解説ごとに案を決め、案ごとに図、表、グラフを切り替えられる]
+満たす要件: xref:requirements.adoc#guide.compare-options[解説か項目ごとに案を決め、案ごとに図、表、グラフを切り替えられる]
+
+[#item-options]
+=== 話題ごとに比べる案が違えば、台本に案を書く
+
+項目の台本に `options` を書くと、その項目では、`guide.yaml` の案の代わりにそれを使う。
+
+[source,yaml]
+----
+title: 知らせ方の 2 つの案
+options:
+  - {id: mail, name: メール}
+  - {id: chat, name: チャット}
+scenes:
+  - id: compare
+    figure: notice          # figures/notice.mail.yaml と figures/notice.chat.yaml
+    lines: [...]
+----
+
+* 台本の動きの `option` には、その項目で使う案だけを書ける
+* 図のファイルの名前に付ける案は、`guide.yaml` か、どれかの台本にあるものとする
+* `motions.yaml` の `option` は、その組み合わせを使う項目の案でなければならない
+* 見る人が選んだ案は、台本に案のある項目では項目ごとに、ほかの項目では解説で 1 つ覚える
 
 [#motions]
 == 動きは部品の組み合わせで書く

@@ -18,7 +18,7 @@ image::owlcast.component.d2[owlcast の構成要素]
 |構成要素 |受け持つこと
 
 |スキル
-|方針の聞き取りから見直しまでの順序、図表の選び方、根拠の選び方を AI に案内する（xref:authoring/index.adoc[解説の作り方の案内]）
+|2 つに分ける。1 つは、方針の聞き取りから見直しまでの順序、図表の選び方、根拠の選び方を AI に案内する（xref:authoring/index.adoc[解説の作り方の案内]）。もう 1 つは、話の途中で図を描くときと、その届け方を案内する（xref:discussion/index.adoc[壁打ち]）
 
 |起動スクリプト
 |使える Node.js を探して、エンジンを起動する。なければ、同意を得るための案内を出し、同意を得たら取得する（xref:distribution/index.adoc[配布とライセンス]）
@@ -37,6 +37,9 @@ image::owlcast.component.d2[owlcast の構成要素]
 
 |エクスポート
 |選んだ解説を、再生のコードと音声ごと 1 つの HTML にする（xref:viewer/index.adoc[解説のページ]）
+
+|壁打ちのサーバー
+|壁打ちのページと、その版を、同じパソコンのブラウザーに返す（xref:discussion/index.adoc[壁打ち]）
 |===
 
 [#shared-timeline]

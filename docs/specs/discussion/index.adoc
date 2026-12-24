@@ -1,0 +1,25 @@
+= 壁打ち
+:description: AI と話しながら、開いたままのページに、声の付いた動く図を増やしていく使い方
+:toc: left
+
+文章だけでは分かりにくい構成、関係、比較、流れを、話の途中で図にして、声と動きで説明する。
+見る人は、ブラウザーのページを開いたまま、端末で AI と話を続ける。
+
+いつ図を描くか、図をどうページに届けるか、話が終わった後にどう残すかを受け持つ。
+次のことは含まない。
+
+* データの書き方と、図や動きの種類（xref:../guide/index.adoc[解説のデータ] と同じものを使う）
+* 1 つの図の再生と、画面の並び（xref:../viewer/index.adoc[解説のページ] と同じものを使う）
+* 人に渡す資料を、根拠をそろえて作ること（xref:../authoring/index.adoc[解説の作り方の案内] が受け持つ）
+
+== 知りたいこと
+
+* AI が勝手に図を描き始めないか: xref:requirements.adoc#discussion.start-on-request[始めるときだけ人が頼み、その後は AI が描くかを決める]
+* 見ている途中で新しい図が届いたらどうなるか: xref:requirements.adoc#discussion.no-interruption[新しい図は、前の図を見終わっているときだけ自動で再生する]
+* 図のデータはどこに残るか: xref:requirements.adoc#discussion.local-only[図は、Git に入れない .owlcast/ に残す]
+* サーバーはいつ止まるか: xref:requirements.adoc#discussion.stop[壁打ちをやめるか、会話を終えると、サーバーも止まる]
+
+== 文書
+
+* xref:requirements.adoc[壁打ちの要件]
+* xref:design.adoc[壁打ちの設計]

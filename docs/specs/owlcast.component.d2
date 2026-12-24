@@ -1,7 +1,7 @@
 direction: right
 
 ai: AI\nClaude Code
-data: 解説のデータ\ndocs/guides/ {shape: cylinder}
+data: 解説と壁打ちのデータ\ndocs/guides/、.owlcast/ {shape: cylinder}
 html: 解説のページ\n1 つの HTML {shape: page}
 
 plugin: プラグイン {
@@ -13,6 +13,7 @@ plugin: プラグイン {
     check: 検査
     voice: 音声合成
     export: エクスポート
+    server: 壁打ちのサーバー
   }
 }
 
@@ -36,3 +37,4 @@ plugin.engine.export -> plugin.engine.loader: 解説を受け取る
 plugin.engine.export -> plugin.engine.timeline: 再生のコードとして入れる
 plugin.engine.export -> cache: クリップを読む
 plugin.engine.export -> html: 書く
+plugin.engine.server -> html: 壁打ちのページを返す

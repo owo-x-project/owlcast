@@ -1,0 +1,98 @@
+= 壁打ちの設計
+:description: スキル、2 つのコマンド、サーバー、ページの読み込み直しの分担
+:toc: left
+
+AI が図と台本を書いて `owlcast update` を呼ぶと、エンジンが検査し、声を作り、ページを書き換える。
+開いているページは、書き換わったことに気づくと、切りのよい所で自分を読み込み直す。
+
+image::discussion.sequence.d2[図が 1 つ届くまで]
+
+[#files]
+== データは .owlcast/ に、解説と同じ形で置く
+
+[source,text]
+----
+.owlcast/
+  .gitignore             中身は「*」の 1 行
+  shared/                壁打ちだけで使う用語、読み方、アイコン
+  <壁打ちの名前>/
+    guide.yaml           題、目次など
+    scripts/<図>.yaml     1 つの図の台本
+    figures/<図>.yaml
+    page.html            サーバーが返すページ
+----
+
+* `.gitignore` に `*` と書くと、`.gitignore` 自身も含めて、フォルダの中がすべて Git から外れる。`serve` と `update` が、なければ作る
+* 1 つの図を、1 つの場面だけを持つ項目にし、`guide.yaml` の `main` の最後に足す。直すときは、同じ項目のファイルを書き換える
+* `guide.yaml` の `kind` は `planning` と書く。今の動きも、これから作るものも話すので、使える根拠の種類を検査で狭めないため。計画の解説の中身や長さの決まりは当てはめない
+* コミットしていないファイルを根拠にするときは、`source: observation` とし、`place` にファイルと行と、コミットしていないことを書く。`code` にはコミットが要るため
+* 比べる案は、`guide.yaml` ではなく台本に書く（xref:../guide/design.adoc#item-options[話題ごとに比べる案が違えば、台本に案を書く]）
+* 用語、読み方、アイコンは、`docs/guides/shared/` のものも使える。同じ名前があれば `.owlcast/shared/` を使う。壁打ちで足すものは `.owlcast/shared/` に書き、Git に入るファイルを変えない
+
+満たす要件: xref:requirements.adoc#discussion.local-only[図は、Git に入れない .owlcast/ に残す]、xref:requirements.adoc#discussion.same-expression[図、動き、比較、案の切り替えは、解説と同じものを使える]、xref:requirements.adoc#discussion.growing-page[1 つのページを開いたままにし、図が届くたびに目次に増やす]
+
+[#commands]
+== serve がページを開き、update が図を届ける
+
+[cols="2,4"]
+|===
+|コマンド |すること
+
+|`owlcast serve <壁打ちの名前>`
+|サーバーを動かし、URL を出し、ブラウザーでページを開く。止められるまで動き続ける
+
+|`owlcast update <壁打ちの名前>`
+|検査し、足りない声を作り、声の本当の長さでもう一度検査し、`page.html` を書き換える。サーバーが動いていなくてもよい
+|===
+
+* `update` は、問題か、作れなかった声があれば、すべてを出して終了コード 1 で止まり、`page.html` を変えない
+* `page.html` は、一時的な名前で書き終えてから替える。書きかけのページを見せないため
+* `serve` は、まだ `page.html` がなければ、最初の図を待っていることだけを示すページを返す
+* ブラウザーを開けなければ、サーバーは止めず、URL を開くよう伝える
+* `check`、`voice`、`shot`、`export` では、解説の名前の代わりに `.owlcast/<壁打ちの名前>` と書ける。HTML にして渡すときは、`owlcast export .owlcast/<壁打ちの名前> -o <ファイル>` を使う
+
+満たす要件: xref:requirements.adoc#discussion.checked-figures[検査で問題の見つかった図は、直るまでページに出さない]、xref:requirements.adoc#discussion.voice-together[声ができるまで待ち、図と声をそろえて出す]、xref:requirements.adoc#discussion.keep-as-html[頼まれたら、オフラインで開ける 1 つの HTML にする]
+
+[#server]
+== サーバーは、1 つのページとその版だけを返す
+
+* `127.0.0.1` の、空いているポートで待ち受ける
+* 返すのは、ページと、その版（`page.html` の中身から求めた短い文字）の 2 つだけにする。フォルダの中のほかのファイルは返さない
+* `Host` が自分のアドレスとポートでない要求は断る。ほかの Web サイトが、名前の解決先を `127.0.0.1` に変えて中身を読むのを防ぐため
+* AI は、Claude Code のバックグラウンドのコマンドとして `serve` を動かす。Claude Code が、会話を終えるときに止める。「図はもういい」と言われたら、AI が止める
+
+満たす要件: xref:requirements.adoc#discussion.stop[壁打ちをやめるか、会話を終えると、サーバーも止まる]、xref:requirements.adoc#discussion.this-computer-only[ページは、同じパソコンのブラウザーからだけ開ける]
+
+[#reload]
+== ページは、切りのよい所で自分を読み込み直す
+
+`page.html` は、エクスポートした HTML に、壁打ち用だという印と、図ごとの版を足したものにする。印のないページは、版を聞かず、読み込み直しもしない。
+
+. ページは、1 秒ごとにサーバーへ版を聞く。答えがなければ、何も示さずに聞き続ける
+. 版が変わっていたら、再生が終わっていて、カードも開いていないときに読み込み直す
+. 読み込み直す前に、項目と場面の名前、時刻、手で動かした位置と大きさ、すべての文を出しているか、速さ、項目ごとに選んだ案、見終わった印、開いたことのあるマーク、開いたことのある図とその版を、`sessionStorage`（タブを閉じるまで残る、ブラウザーの保存場所）に置く
+. 読み込み直したら、置いたものを当て直す。版の変わった図は、見終わった印と、開いたことのある印を外し、時刻、位置、大きさは当て直さない
+. 見終わって止まっていたなら、まだ開いていない図のうち、目次でいちばん前のものを再生する。途中で止めていたなら、止めたままにする
+
+* 「開いたことのある図」は、画面に 1 度でも出した図とする。再生したかは問わない
+* ページが画面に出ていない間（`document.hidden`）は、読み込み直さず、出たときにすぐ版を聞く。長く隠れたタブでは、ブラウザーがタイマーを大きく遅らせるため
+* 自動で再生を始めた図の声を、ブラウザーが `NotAllowedError` で断ったら、図の頭で止める
+* 図を終えたときも、同じ決まりで次の図を選ぶ。まだ開いていない図がなければ止まる
+* 途中で止めているかは、場面の終わりまで再生したかで分ける
+* 当て直す場面がなくなっていれば、最後の図を、止めた姿で出す
+* 置いたものがないとき（初めて開いたタブ）は、最後の図を頭で止めて出し、すべての図を、開いたことのあるものとして扱う。別の日に続きを始めたときに、前の図を流さないため
+* 最初の図を待つページは、見終わって止まっているものとして扱い、図が届いたら自動で再生する
+* 図の版は、その項目の台本、出す図、名前を付けた動きから求める。ほかの図を足しただけでは変わらない
+
+満たす要件: xref:requirements.adoc#discussion.growing-page[1 つのページを開いたままにし、図が届くたびに目次に増やす]、xref:requirements.adoc#discussion.no-interruption[新しい図は、前の図を見終わっているときだけ自動で再生する]、xref:requirements.adoc#discussion.keep-place[図が届いても、見る人が選んだものを変えない]
+
+[#skill]
+== 壁打ちのスキルは、解説を作るスキルと分ける
+
+`plugin/owlcast/skills/discuss/` に置き、いつ描くか、図 1 つの作り方、コマンドだけを書く。
+解説を作るスキルの 7 つの段階、方針の聞き取り、画像での見直しは使わない。
+
+* データの書き方、図、動きの案内は、解説を作るスキルのファイルを指し、写さない。比較表とグラフ、クラウドの構成図の案内は、それを描くときだけ読む
+* 始めに `owlcast setup` を呼ぶ。足りないものがあれば、出た案内のとおりに同意を得る
+
+満たす要件: xref:requirements.adoc#discussion.start-on-request[始めるときだけ人が頼み、その後は AI が描くかを決める]、xref:requirements.adoc#discussion.explain-in-page[説明はページの声と動きで伝え、端末には結論と次の質問だけを書く]、xref:requirements.adoc#discussion.short-figure[1 つの図は 1 つの場面にし、3〜5 文、20 秒ほどで話す]、xref:requirements.adoc#discussion.honest-basis[確かめていないことを、確かめたように話さない]

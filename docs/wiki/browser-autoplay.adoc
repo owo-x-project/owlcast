@@ -1,0 +1,12 @@
+= ブラウザーの自動再生の制限
+:description: Chrome 系のブラウザーが、人の操作のない音を止める条件と、読み込み直した後の動き
+:toc: left
+:wiki-type: reference
+:wiki-verified: 2026-12-24 ai
+:wiki-stale-after: 2027-06-30
+
+Linux（NixOS）の Brave 149.1.91.168 を `--headless=new` で起動し、`127.0.0.1` のページの `audio.play()` で確かめたこと。Chrome と、画面のあるブラウザーでは確かめていない。
+
+* ページを 1 度も押していないと、`NotAllowedError` で断られる
+* 1 度クリックすると、12 秒後に新しく作った `Audio` でも鳴る
+* クリックした後は、`location.reload()` で読み込み直しても鳴る。押し直さずに 2 回続けて読み込み直しても鳴った

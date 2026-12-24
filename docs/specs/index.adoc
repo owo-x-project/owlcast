@@ -6,11 +6,12 @@
 文章だけの資料では、どこの話か見失いやすく、情報が目からしか入らない。
 話している所を図の上で示しながら声で説明し、分からない言葉や判断の理由をその場で開けるようにして、前提知識や集中力に差があっても速く理解できるようにする。
 
-使う場面は主に次の 3 つ。
+使う場面は主に次の 4 つ。
 
 * 既存の案件に新しく入る人が、現状をつかむ
 * 見積もりの前に、要件をどう実現できそうかを図と動きで素早く確かめる
 * MR（マージリクエスト）をレビューする人が、差分を読む前に、何がどう変わり、どこを疑って読めばよいかをつかむ
+* AI と話しながら、構成や案の違いを、その場で動く図にして見る（xref:discussion/index.adoc[壁打ち]）
 
 == 範囲
 
@@ -29,6 +30,7 @@
 場面:: 1 つの疑問に答える単位。1 枚の図を見せながら、質問と答えの文を順に話す。
 文:: 字幕に一度に出し、1 つの音声クリップにする単位。
 動き:: 文に合わせて図に起こす変化。部品を組み合わせて作る。
+壁打ち:: AI と話しながら、開いたままのページに図を増やしていくこと。1 つの図は、場面が 1 つだけの項目になる。
 案:: 見比べる候補。見る人が切り替えると、図と表がその案のものに替わる。
 
 == 知りたいこと
@@ -38,6 +40,7 @@
 * 話す速さの等倍はどの速さか: xref:voice/requirements.adoc#voice.base-speed[VOICEVOX の 1.5 倍速を等倍とする]
 * MR の変更の解説をどう作るか: xref:authoring/design.adoc#change[変更の解説は、動きの変化から話し、見てほしい所で終える]
 * 決まっていないことをどこまで載せるか: xref:guide/requirements.adoc#guide.open-items[決まっていないことは一覧にするが、進み具合は管理しない]
+* 話しながら図を見るには: xref:discussion/requirements.adoc#discussion.start-on-request[始めるときだけ人が頼み、その後は AI が描くかを決める]
 * 使う人が入れるもの: xref:distribution/requirements.adoc#distribution.no-setup[使う人が入れるのは Claude Code だけ]
 * 使える Node.js のバージョン: xref:distribution/requirements.adoc#distribution.node[Node.js 22 以降があればそれを使い、なければ同意を得て公式のものを取得する]
 * 使ってよい依存のライセンス: xref:distribution/requirements.adoc#distribution.permissive-only[配るものには制限の緩いライセンスの依存だけを入れる]
@@ -50,6 +53,7 @@
 
 * xref:authoring/index.adoc[解説の作り方の案内]
 * xref:check/index.adoc[検査]
+* xref:discussion/index.adoc[壁打ち]
 * xref:distribution/index.adoc[配布とライセンス]
 * xref:guide/index.adoc[解説のデータ]
 * xref:viewer/index.adoc[解説のページ]

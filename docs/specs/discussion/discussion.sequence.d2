@@ -1,0 +1,21 @@
+shape: sequence-diagram
+
+viewer: 見る人 {shape: person}
+ai: AI
+engine: エンジン
+folder: ".owlcast/"
+server: サーバー
+page: 開いているページ
+
+viewer -> ai: 図で壁打ちしよう
+ai -> server: serve で動かす
+server -> page: ブラウザーで開く
+page -> server: 1 秒ごとに、版を聞く
+viewer -> ai: 話を続ける
+ai -> folder: 図と台本を書く
+ai -> engine: update を頼む
+engine -> folder: 検査し、声を作り、ページを書く
+page -> server: 版を聞く
+server -> page: 新しい版
+page -> page: 見終わるのを待って、読み込み直す
+page -> viewer: 新しい図を再生する
