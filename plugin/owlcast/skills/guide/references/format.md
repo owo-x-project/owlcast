@@ -92,7 +92,7 @@ deep-dives:
     items: [steps]
 ```
 
-`scripts/` に置いた台本は、すべて `main` か `deep-dives` に書く。書いていない台本があると、`check` が止める。同じ項目は 1 度だけ書く。`main` と `deep-dives` の両方に書いても止まる。
+`scripts/` に置いた台本は、すべて `main` か `deep-dives` のどちらかに、1 度だけ書く。
 
 ## `scripts/<項目>.yaml`
 
@@ -121,7 +121,7 @@ deep-dives:
 | `terms[].phrase` | 必須 | 用語と違う書き方をした、文の中の語句 |
 | `terms[].term` | 必須 | その語句が指す用語 |
 | `faq` | 省ける | 文に関わる質問を 1 つ |
-| `basis` | 省ける | 根拠を付けられない文に付ける。`decision`（決め事）、`estimate`（見込み）、`unknown`（資料から分からないこと）。資料に決まっていないと書いてあることは、`unknown` ではなく `open-items` にする。場面の `evidence` で裏付けられる文には要らない。付け忘れても `check` では見つからない |
+| `basis` | 省ける | 根拠を付けられない文に付ける。`decision`（決め事）、`estimate`（見込み）、`unknown`（資料から分からないこと）。使い分けは [script.md](script.md#確かさを言い方で分ける) に従う。場面の `evidence` で裏付けられる文には要らない。付け忘れても `check` では見つからない |
 | `open-items` | 省ける | その文で話す未決事項 |
 
 ```yaml
@@ -167,15 +167,15 @@ scenes:
 title: 注文の流れ
 scenes:
   - id: accept
-    figure: order-steps
+    figure: overview
     lines:
       - zundamon: 注文したら、次に何が起きるのだ？
         motion:
-          - spotlight: order
+          - spotlight: user
       - metan: 注文サイトが中身を確かめて、受け付けるわ。
         motion:
-          - spotlight: [order, accept]
-          - flow: order-accept
+          - spotlight: [user, reception]
+          - flow: user-reception
         basis: decision
 ```
 
@@ -192,7 +192,7 @@ scenes:
 | キー | 必須 | 書くもの |
 |---|---|---|
 | `type` | 必須 | `diagram` |
-| `extends` | 省ける | 受け継ぐ図。同じ `id` のものは丸ごと置き換え、書かないものはそのまま残る。受け継いだものは消せない |
+| `extends` | 省ける | 受け継ぐ図。同じ `id` のものは丸ごと置き換え、書かないものはそのまま残る |
 | `size` | 必須（`extends` があれば省ける） | 図の `[<幅>, <高さ>]` |
 | `node-width` | 省ける | すべてのノードの幅。省けば 240。高さは 80 で変えられない |
 | `lanes` | 省ける | 帯。上から順に高さ 160 ずつ、図の幅いっぱいに積む |
@@ -258,77 +258,44 @@ lines:
   - {id: queue-worker, from: queue, to: worker}
 ```
 
-```yaml
-# docs/guides/order-flow/figures/order-steps.yaml
-type: diagram
-size: [720, 320]
-node-width: 200
-lanes:
-  - {id: customer, label: 利用者}
-  - {id: shop, label: 注文サイト}
-nodes:
-  - {id: order, at: [200, 40], label: 注文する, in: customer}
-  - {id: accept, at: [480, 200], label: 受け付ける, in: shop}
-lines:
-  - {id: order-accept, from: order, to: accept, via: [[580, 80]], label: 注文の中身}
-```
+帯を使った例は [figures.md](figures.md#流れの図を帯で分ける) にある。
 
 ## 動き
 
 文の `motion` に部品を並べる。`-` の 1 つに、部品は 1 つだけ書く。
 
 - 並べた部品は、文を話し始めるときに同時に始まる。順番に進めるときは `sequence` に入れ、その中で同時に進めるものは `together` に入れる
-- 動きは、文が終わっても続き、次の文の動きと重なってよい。ただし、同じ部品が次の文で始まるなどして途中で切れると、`check` が止める。場面の最後の動きは、終わるまで場面が待つので切れない
+- 動きは、文が終わっても続き、次の文の動きと重なってよい。ただし、同じ部品が次の文で始まるなどして途中で切れると、`check` が止める（[直し方](motion.md#動きが途中で切れないようにする)）。場面の最後の動きは、終わるまで場面が待つので切れない
 - 場面が替わると、すべて元に戻る。前の場面で出したメモ、寄り、隠しノードは、要るなら次の場面でも書く
 - `wait` は、`sequence` のすぐ下にだけ書ける。`together` の中には書けない
 
 ### 部品の書き方
 
-例は、書けるキーをすべて使っている。秒数は等倍で再生したときのもので、`{focus: [queue], seconds: 1}` のように、部品と並べて `seconds` に書くと変えられる。`flow` の `seconds` は、並べた線をすべて通る長さ。
+例は、書けるキーをすべて使っている。秒数は、等倍で再生したときの既定の長さ。`{focus: [queue], seconds: 1}` のように、部品と並べて `seconds` に書くと変えられる。「—」の部品には書けない。
 `focus: []` と `spotlight: []` は、空で書くと元に戻す。ほかの名前は、1 つ以上書く。
 
-| 部品 | 書き方 | 省けるキー | 既定の秒数 | 指せる名前 |
-|---|---|---|---|---|
-| `focus` | `focus: [reception, queue]` | — | 0.7 | ノード |
-| `spotlight` | `spotlight: [reception, queue]` | — | 0.24 | ノード |
-| `highlight` | `highlight: [queue-worker]` | — | 0.24 | 線、表の行、グラフの項目 |
-| `flow` | `{flow: [user-reception, reception-queue], reverse: true, token: key}` | `reverse`、`token` | 1.3（線 1 本あたり。`seconds` は、線の数 × 1.3 まで） | 線 |
-| `stop` | `stop: [queue]` | — | 0.24 | ノードか枠 |
-| `start` | `start: [worker]` | — | 0.24 | ノードか枠 |
-| `finish` | `finish: [worker]` | — | 0.24 | ノードか枠 |
-| `spawn` | `spawn: {at: queue, count: 3, icon: package}` | `spawn.icon` | 0.24 | ノード |
-| `remove` | `remove: {at: queue, count: 1}` | `remove.count` | 0.24 | ノード |
-| `count` | `count: {at: reception, to: 12, unit: 秒}` | `count.unit` | 1.6 | ノード |
-| `note` | `note: {title: 止めずにためる, text: 受付はすぐに返事をする}` | `note.text` | 0.24 | — |
-| `stamp` | `stamp: 受付が止まる` | — | 0.24 | — |
-| `pulse` | `pulse: [split-worker, options]` | — | 3 | 理由、リスク、未決事項か、画面の部品 |
-| `option` | `option: large` | — | 書けない | 案 |
-| `show` | `show: overview` | — | 書けない | 図 |
-| `clear` | `clear: true` | — | 書けない | — |
-| `wait` | `wait: 0.5` | — | 書けない | — |
-| `run` | `run: take-one` | — | 書けない | 名前を付けた動き |
-| `sequence` | `sequence: [{stop: queue}, {start: queue}]` | — | 書けない | — |
-| `together` | `together: [{stop: queue}, {stamp: 受付が止まる}]` | — | 書けない | — |
-
-### 部品がすることと、いつまで残るか
-
-| 部品 | すること | いつまで残るか |
-|---|---|---|
-| `focus` | 書いたノードが収まるように寄る。空なら全体を映す | 次の `focus` か `show` まで |
-| `spotlight` | 書いたノードを明るくし、ほかの色を引く。空なら戻す | 次の `spotlight` か `show` まで |
-| `highlight` | 線、表の行、グラフの項目を強調する | 次の `highlight` か `clear` まで |
-| `flow` | 線の上に印を流す。続けて通る線を順に書く。つながらない線は、`flow` を分ける。`reverse: true` で、道のりを終わりから始めへ戻る。`token` は印の形で、`dot`（丸）か `key`（鍵）。省けば `dot` | 流れ終わるまで |
-| `stop`、`start`、`finish` | ノードを、故障や中断で止まった姿（`stop`）、動いている姿（`start`）、処理を終えて正常に片付いた姿（`finish`）にする。隠したノードは `start` で出る。`stop` と `finish` では出ない。`start` したノードには「稼働」の札が付くので、`stop` の印を消すだけなら `clear` を使う。枠を書くと、中のノードをまとめて変える | 同じノードへの次の `stop`、`start`、`finish` か、`clear` まで |
-| `spawn`、`remove` | ノードの下の縁に、小さな部品を増やす、減らす。続けて `spawn` すると積み上がる。`icon` を省けばノードのアイコン、`count` を省いた `remove` はすべて消す | `remove` か `clear` まで |
-| `count` | ノードの上の縁で、0 から `to` まで数え上げる | `clear` まで |
-| `note` | 図の下に、短いメモを左から並べる | `clear` まで。`stamp` と合わせて 4 つを超えたら、古いものから消える |
-| `stamp` | 悪い結果を、赤い縁と禁止の印の付いた短い文字で出す。よい結果には `note` を使う | `note` と同じ |
-| `pulse` | 理由、リスク、未決事項のマークを光らせる。`options` は案の切り替え、`open-items` は未決事項の一覧、`premises` は「目的と前提」を光らせる。案や未決事項のない解説では、その部品が出ないので書けない | 光り終わるまで |
-| `option` | 見せる案を切り替える。寄りと明るさは残る | 次の `option` か、場面の終わりまで |
-| `show` | 図を替える。箱と線の図の上に、比較表かグラフを書くと、替えずに右へ重ねる。重ねたものは、下の図の名前を書くと閉じる。どの `show` でも、寄りと明るさは元に戻るので、要るなら同じ文に書き直す | 次の `show` か、場面の終わりまで |
-| `clear` | `highlight`、`stop`、`start`、`finish`、`spawn`、`count`、`note`、`stamp` で変えた姿を戻す。`start` で出した隠しノードは、また隠れる。寄り、明るさ、案、図は変えない | — |
-| `wait` | 書いた秒だけ待つ | — |
-| `run` | `motions.yaml` の組み合わせを使う | 中の部品ごと |
+| 部品 | 書き方 | 秒数 | 指せる名前 | すること | いつまで残るか |
+|---|---|---|---|---|---|
+| `focus` | `focus: [reception, queue]` | 0.7 | ノード | 書いたものが収まるように寄る。空なら全体を映す | 次の `focus` か `show` まで |
+| `spotlight` | `spotlight: [reception, queue]` | 0.24 | ノード | 書いたものを明るくし、ほかの色を引く | 次の `spotlight` か `show` まで |
+| `highlight` | `highlight: [queue-worker]` | 0.24 | 線、表の行、グラフの項目 | 強調する | 次の `highlight` か `clear` まで |
+| `flow` | `{flow: [user-reception, reception-queue], reverse: true, token: key}` | 線 1 本に 1.3。`seconds` は全部の線を通る長さで、線の数 × 1.3 まで | 線 | 線の上に印を流す。続けて通る線を順に書き、つながらない線は `flow` を分ける。`reverse: true` で、道のりを終わりから始めへ戻る。`token` は印の形で、`dot`（丸）か `key`（鍵）。どちらも省け、`token` は `dot` になる | 流れ終わるまで |
+| `stop` | `stop: [queue]` | 0.24 | ノードか枠 | 故障や中断で止まった姿にする。枠を書くと、中のノードをまとめて変える（`start`、`finish` も同じ） | 同じノードへの次の `stop`、`start`、`finish` か、`clear` まで |
+| `start` | `start: [worker]` | 0.24 | ノードか枠 | 動いている姿にし、「稼働」の札を付ける。`stop` の印を消すだけなら `clear` を使う。隠したノードを出せるのは `start` だけ | `stop` と同じ |
+| `finish` | `finish: [worker]` | 0.24 | ノードか枠 | 処理を終えて正常に片付いた姿にする | `stop` と同じ |
+| `spawn` | `spawn: {at: queue, count: 3, icon: package}` | 0.24 | ノード | 下の縁に、小さな部品を増やす。続けると積み上がる。`icon` を省けばノードのアイコン | `remove` か `clear` まで |
+| `remove` | `remove: {at: queue, count: 1}` | 0.24 | ノード | `spawn` した部品を減らす。`count` を省けばすべて消す | — |
+| `count` | `count: {at: reception, to: 12, unit: 秒}` | 1.6 | ノード | 上の縁で、0 から `to` まで数え上げる。`unit` は省ける | `clear` まで |
+| `note` | `note: {title: 止めずにためる, text: 受付はすぐに返事をする}` | 0.24 | — | 図の下に、短いメモを左から並べる。`text` は省ける | `clear` まで。`stamp` と合わせて 4 つを超えたら、古いものから消える |
+| `stamp` | `stamp: 受付が止まる` | 0.24 | — | 悪い結果を、赤い縁と禁止の印の付いた短い文字で出す | `note` と同じ |
+| `pulse` | `pulse: [split-worker, options]` | 3 | 理由、リスク、未決事項か、画面の部品 | マークを光らせる。`options` は案の切り替え、`open-items` は未決事項の一覧、`premises` は「目的と前提」。案や未決事項のない解説では、その部品が出ないので書けない | 光り終わるまで |
+| `option` | `option: large` | — | 案 | 見せる案を切り替える。寄りと明るさは残る | 次の `option` か、場面の終わりまで |
+| `show` | `show: overview` | — | 図 | 図を替える。箱と線の図の上に、比較表かグラフを書くと、替えずに右へ重ね、下の図の名前を書くと閉じる。寄りと明るさは元に戻るので、要るなら同じ文に書き直す | 次の `show` か、場面の終わりまで |
+| `clear` | `clear: true` | — | — | `highlight`、`stop`、`start`、`finish`、`spawn`、`count`、`note`、`stamp` で変えた姿を戻す。`start` で出した隠しノードは、また隠れる。寄り、明るさ、案、図は変えない | — |
+| `wait` | `wait: 0.5` | — | — | 書いた秒だけ待つ | — |
+| `run` | `run: take-one` | — | 名前を付けた動き | `motions.yaml` の組み合わせを使う | 中の部品ごと |
+| `sequence` | `sequence: [{stop: queue}, {start: queue}]` | — | — | 順番に進める | 中の部品ごと |
+| `together` | `together: [{stop: queue}, {stamp: 受付が止まる}]` | — | — | `sequence` の中で、同時に進める | 中の部品ごと |
 
 同時に始まるときは、`clear`、`option`、`show` の順に先に当てる。書く順で結果は変わらない。
 
@@ -336,7 +303,7 @@ lines:
 
 ### `motions.yaml`
 
-名前ごとに、同時に始める部品を並べる。順番に進めるなら `sequence` を書く。何度も使う組み合わせに名前を付ける。中から `run` で、別の組み合わせも使える。
+名前ごとに、同時に始める部品を並べる。順番に進めるなら `sequence` を書く。中から `run` で、別の組み合わせも使える。
 
 ```yaml
 # docs/guides/order-flow/motions.yaml
@@ -347,7 +314,7 @@ take-one:
 
 ## `evidence.yaml`
 
-ここから下のファイルは、どれも名前をキーにして並べる。
+ここから下のファイルは、どれも名前をキーにして並べる。「`code` だけに必須」のキーは、ほかの `source` には書けない。
 
 | キー | 必須 | 書くもの |
 |---|---|---|
@@ -357,9 +324,9 @@ take-one:
 | `checked` | 必須 | 開いて確かめた日 |
 | `url` | 省ける（`source: code` 以外では、`place` とどちらか 1 つだけが必須） | 見る人が開ける `http` か `https` の URL |
 | `place` | 省ける（`source: code` には書けない） | URL がないときの、置き場所の説明 |
-| `commit` | 省ける（`source: code` では必須。ほかには書けない） | 確かめたコミット |
-| `file` | 省ける（`source: code` では必須。ほかには書けない） | ファイルのパス |
-| `lines` | 省ける（`source: code` では必須。ほかには書けない） | 行。`10` か `10-42` |
+| `commit` | `code` だけに必須 | 確かめたコミット |
+| `file` | `code` だけに必須 | ファイルのパス |
+| `lines` | `code` だけに必須 | 行。`10` か `10-42` |
 
 ```yaml
 # docs/guides/order-flow/evidence.yaml
@@ -395,7 +362,7 @@ split-meeting:
 | `rejected[].name` | 必須 | 採らなかった案の名前 |
 | `rejected[].why` | 必須 | 採らなかった理由 |
 | `evidence` | 省ける | 根拠 |
-| `at` | 必須 | マークを付ける `<図>.<ノード>`。1 つ以上。マークからだけ開けるので、1 つは場面に出す図を指す |
+| `at` | 必須 | マークを付ける `<図>.<ノード>`。1 つ以上書き、1 つは場面に出す図を指す |
 
 ```yaml
 # docs/guides/order-flow/reasons.yaml
@@ -415,7 +382,7 @@ split-worker:
 | `title` | 必須 | 起こりうること |
 | `text` | 必須 | いつ起き、どうなるか |
 | `evidence` | 省ける | 根拠 |
-| `at` | 必須 | マークを付ける `<図>.<ノード>`。1 つ以上。マークからだけ開けるので、1 つは場面に出す図を指す |
+| `at` | 必須 | マークを付ける `<図>.<ノード>`。1 つ以上書き、1 つは場面に出す図を指す |
 
 ```yaml
 # docs/guides/order-flow/risks.yaml
@@ -447,7 +414,7 @@ queue-limit:
 | `title` | 必須 | 決まっていないこと |
 | `when` | 必須 | `blocking`（決めないと進めない）、`later`（後で決める） |
 | `candidates` | 省ける（`blocking` では必須） | 候補を 2 つ以上 |
-| `affects` | 省ける（`blocking` では必須） | 影響する所を、1 つの文字で書く |
+| `affects` | 省ける（`blocking` では必須） | 決まると変わる所（費用、流れ、日程など）を、1 つの文字で書く |
 | `decide-by` | 省ける（`later` では必須） | 決める時期か、きっかけ |
 | `at` | 省ける | マークを付ける `<図>.<ノード>` |
 | `source` | 省ける | 元になる仕様書や計画の場所。画面には出ない |
@@ -479,7 +446,7 @@ overseas:
 ワーカー: 待ち行列から注文を取り出して、処理を進めるプログラム
 ```
 
-読み方（`readings.yaml`）は、字幕の書き方をキー、読み上げの読み方を値にする。英字の略語、製品名、数と単位、読み違えやすい漢字のうち、読み間違えそうな語だけを書く。キーは、空白も含めて字幕のとおりに書く（`"EC 2": イーシーツー`）。
+読み方（`readings.yaml`）は、字幕の書き方をキー、読み上げの読み方を値にする。書く語の選び方は [script.md](script.md#声に出して自然な文にする) に従う。キーは、空白も含めて字幕のとおりに書く（`"EC 2": イーシーツー`）。
 字幕では、英単語や数字の前後に半角の空白を置いてよい。声にするときに詰めるので、そこで声は止まらない。
 
 ```yaml
@@ -491,11 +458,11 @@ API: エーピーアイ
 
 ## `check` が見つけること
 
-書く前に知っておくと、`check` を一度で通せる。図の座標の決まりは [figures.md](figures.md) に書いてある。
+書く前に知っておくと、`check` を一度で通せる。
 
 ### 文字の長さ
 
-全角の文字数で数える。半角は 0.6 文字分、半角の大文字は 0.75 文字分とする。
+全角の文字数で数える（図の文字も同じ）。半角は 0.6 文字分、半角の大文字は 0.75 文字分とする。
 
 | 書くもの | 上限 |
 |---|---|
@@ -507,8 +474,7 @@ API: エーピーアイ
 ### 動き
 
 - 文をまたいで続く動きの途中で図を替えると、次の文の動きが指す名前が、声の長さによって見つからなくなることがある。「声の長さによっては、今の図に…」と出たら、`show` を文の始めに置く
-- 書いても姿の変わらない動きは止まる。前と同じノードを `spotlight` に書く、寄る範囲の変わらない `focus` を書く、全体が映っているのに `focus: []` と書く、出ている図を `show` に書くなど（重ねた表を閉じるために、下の図を書くのはよい）。`[a, b]` の次に `[a]` と狭めるのは、`b` の色が引くのでよい。案があるときは、どれか 1 つの案で変わればよい
-- 終わる前に切れる動きは止まる。よくあるのは、短い文に長い `flow` や `count` を付け、次の文で図を替えたり `clear` したりするもの。1 文は、10 文字で 1 秒ほどと見込む。動きの方が長ければ、`seconds` で縮めるか、文を延ばすか、次の動きを後ろの文へ移す
+- 書いても姿の変わらない動きは止まる。前と同じノードを `spotlight` に書く、寄る範囲の変わらない `focus` を書く、全体が映っているのに `focus: []` と書く、出ている図を `show` に書く、`show` で図を替えた後のように、戻すものが残っていないのに `clear` を書くなど（重ねた表を閉じるために、下の図を書くのはよい）。`[a, b]` の次に `[a]` と狭めるのは、`b` の色が引くのでよい。案があるときは、どれか 1 つの案で変わればよい
 - 案があるときは、どの案を選んでいても、上の決まりを満たすこと。片方の案の図にしかないノードだけを動かす文が続くと、もう片方の案では図が止まる。先に `option` で案を選んでおくと防げる
 
 ### 図の変わらない文

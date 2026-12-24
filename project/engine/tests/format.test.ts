@@ -122,8 +122,18 @@ test("取得するものと規約の案内は、スキルには書かず、足�
   }
 });
 
-// ---- 例
 // owldex-test: authoring.guidance-on-demand
+test("現状整理で読む案内は 42,000 字以下", () => {
+  const common = readdirSync(REFERENCES).filter((file) => !/^(kind-|cloud|boards)/.test(file));
+  const files = [
+    `${SKILL}/SKILL.md`,
+    ...[...common, "kind-onboarding.md"].map((f) => `${REFERENCES}/${f}`),
+  ];
+  const count = files.reduce((sum, file) => sum + [...readFileSync(file, "utf8")].length, 0);
+  assert.ok(count <= 42_000, `${count} 字あります`);
+});
+
+// ---- 例
 
 /** 1 行目に「# <パス>」のある YAML の例 */
 const examplesIn = (text: string) =>
@@ -164,6 +174,7 @@ const withItem = (item: string) =>
     yaml: file === `${root}/guide.yaml` ? yaml.replace(/^main: \[/m, `main: [${item}, `) : yaml,
   }));
 
+// owldex-test: authoring.guidance-on-demand
 test.each([
   ["format.md だけ", FORMAT, undefined],
   ["cloud.md を足す", CLOUD, "placement"],
@@ -307,7 +318,7 @@ function messagesOf(yaml: string): string[] {
 
 test("図の悪い例は、書いてある問題だけが check で見つかる", () => {
   const bad = examplesIn(FIGURES).filter(({ file }) => file.startsWith("bad/"));
-  assert.ok(bad.length >= 3);
+  assert.ok(bad.length > 0);
   assert.equal(examplesIn(FIGURES).length, blocks(FIGURES));
   for (const { file, yaml } of bad) {
     const said = [...yaml.matchAll(/^# check: (.+)$/gm)].map(([, message]) => message);

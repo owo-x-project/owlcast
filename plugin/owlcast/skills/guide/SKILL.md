@@ -33,12 +33,11 @@ description: 仕様書、コード、要件の資料、MR（マージリクエ�
 | 1. 方針を決める | [policy.md](references/policy.md)、[種類ごとの 1 枚](#種類ごとの-1-枚) | 種類、見る人、伝えること、見せてはいけないこと、案の有無が決まり、`guide.yaml` に書いた |
 | 2. 目次を作る | [structure.md](references/structure.md)、[annotations.md](references/annotations.md) | 資料から、判断、食い違い、未決事項、リスクを拾い終え、本編と深掘りに分けた。本編の最後が「残っていること」になっている |
 | 3. 台本を書く | [script.md](references/script.md)、[format.md](references/format.md) | どの場面もずんだもんの質問で始まり、めたんの答えで終わる。声に出して読んだ |
-| 4. 図表を描く | [figures.md](references/figures.md) | 台本に出る部品がすべて図にあり、図の問題が `check` に出ない |
+| 4. 図表を描く | [figures.md](references/figures.md)。描くときだけ、クラウドの構成図は [cloud.md](references/cloud.md)、比較表とグラフは [boards.md](references/boards.md) | 台本に出る部品がすべて図にあり、図の問題が `check` に出ない |
 | 5. 動きを付ける | [motion.md](references/motion.md) | どの文でも、話していることが図で起きている |
 | 6. 根拠などを付ける | [annotations.md](references/annotations.md) | 根拠のない断言がなく、段階 2 で拾ったものがすべて入り、`check` が「問題はありません」になる |
 | 7. 見直して渡す | [review.md](references/review.md) | 画像を見て直し、声を作り、HTML にした |
 
-クラウドの構成図を描くなら [cloud.md](references/cloud.md)、比較表かグラフを描くなら [boards.md](references/boards.md) も、段階 4 で読む。描かないなら読まない。
 データを書き始める前（段階 1 で `guide.yaml` を書くとき）に [format.md](references/format.md) を読み、項目の名前は、そこにあるものだけを使う。
 [annotations.md](references/annotations.md) は 2 回使う。段階 2 では、何を拾うかを知るために読み、段階 6 で、拾ったものを書き込む。
 
