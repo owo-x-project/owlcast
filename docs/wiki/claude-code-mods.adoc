@@ -1,0 +1,27 @@
+= Claude Code の mods でできること
+:description: プラグインから Claude Code の画面や動きを変える mods の、対応する版、動く場所、1 行の表示とプロセスの扱い
+:toc: left
+:wiki-type: reference
+:wiki-verified: 2026-12-24 ai
+:wiki-stale-after: 2027-03-31
+
+mods は、プラグインに入れた TypeScript のコードで、Claude Code の画面や動きを変える仕組み。
+どれも、実際に動かしては確かめていない。
+
+== 公式の文書に書かれていること
+
+* 2.1.286 以降（ターミナルは 2.1.287 以降）で、既定で有効になっている{empty}footnote:overview[https://code.claude.com/docs/en/plugins/mods/overview[Mods overview]]
+* ターミナル、デスクトップアプリの Code タブ、VS Code の拡張（2.1.299 以降）で表示できる。`claude -p` では、動くが表示はしない{empty}footnote:overview[]
+* マーケットプレイスから配るプラグインに入れられる。組織の設定で、使う人の mods を止められることがある{empty}footnote:[https://code.claude.com/docs/en/plugins/mods/admin[Mods の管理]]
+* `$.ui.status` で、入力欄の下に 1 行を出せる{empty}footnote:[https://code.claude.com/docs/en/plugins/mods/api[Mods API]]
+
+== 2.1.357 に付いている型定義と説明に書かれていること
+
+* `$.process.run` は、コマンドを動かして終わりを待つ
+* `$.process.open` は、コマンドを動かしたままにする。セッションが終わるか、プラグインが外れるか、読み込み直されると止まる
+* `session.end` は、`/clear` のときも `reason: 'clear'` で届く。そのあとに `session.start` は届かない
+
+== 文書から分からないこと
+
+* ブラウザーを開く専用の API は見つからない。`$.process.run` で `xdg-open` などを呼べば開けると考えられる
+* mods に対応していない版で、同じプラグインのスキルとコマンドが動くか

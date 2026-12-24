@@ -57,6 +57,7 @@ export const shownFigures = (guide: Pick<Guide, "figures" | "options">, names: s
 
 **決まり**
 - 場面だけを受け取っている検査の関数には、その場面の項目も渡す。`optionsOf(guide)` を項目なしで呼ぶ所を、`src/` に残さない
+- `optionsOf` を通さずに `guide.options` を直接読む所も、項目の案に替える。`check/motion.ts` の `mergeOptions` と `glows`、`check/shot.ts` の `everywhere`、`viewer/main.ts` の案のボタンがある
 - 読む順は、方針、台本の `options` だけ、図、台本の全体とする。`options` だけを先に読むときの問題は捨てる。台本の全体を読むときに、もう一度見つかるため
 - 図のファイルの名前、表の列の `option`、`motions.yaml` の `option`、マークの `at` は、`guide.yaml` とすべての台本の案を合わせたもので確かめる。読めない `options` が 1 つでもあれば、図のファイルの名前の案は確かめない
 - 「図のない案があります」は、項目ごとに、その項目が出す図だけで確かめる。文と、問題を出すファイルは今のままにする
@@ -69,7 +70,9 @@ export const shownFigures = (guide: Pick<Guide, "figures" | "options">, names: s
   - 「使う項目にない案へ切り替える run は問題になる」
   - 「台本の options を書き間違えても、図のファイルの名前は問題にしない」
   - `check.test.ts`「図の姿が変わらない問題に付く案の名前は、項目の案の名前になる」：`mergeOptions` が `guide.options!` を読んでいる所
+  - `check.test.ts`「項目にだけ案があるとき、`pulse: options` は、姿の変わらない動きにならない」。案のない項目では、問題になる
   - `shot.test.ts`「案のある項目だけ、案ごとに画像を作る」
+  - `shot.test.ts`「項目の案の名前を変えると、その項目の画像だけを作り直す」
 - [ ] 実装する
 - [ ] `format.md` に、台本の `options` と例を 1 つ足し、コミットする
 
