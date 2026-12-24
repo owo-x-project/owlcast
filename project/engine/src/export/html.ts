@@ -3,10 +3,11 @@
 // owldex-impl: viewer.export-selection
 // owldex-impl: distribution.notices
 import { Buffer } from "node:buffer";
+import { createHash } from "node:crypto";
 import { assets } from "../assets.ts";
 import { usedIcons } from "../model/load.ts";
 import type { Guide, Line, Speaker } from "../model/types.ts";
-import { figuresIn, listedItems, shownFigures } from "../timeline/events.ts";
+import { expand, figuresIn, listedItems, shownFigures } from "../timeline/events.ts";
 import type { Mark, Page, PageGuide, PageLine } from "../viewer/page.ts";
 import { lineKey, spokenLines } from "../voice/clips.ts";
 import { webmSeconds } from "../voice/webm.ts";
@@ -43,11 +44,13 @@ export const marksOf = (guide: Guide): Mark[] =>
 /**
  * clips は、クリップの名前（lineKey）から WebM を引く。
  * 声のないページを作るときは、文の長さを渡す。
+ * live は、壁打ちのページを作るか。
  */
 export function exportHtml(
   guides: Guide[],
   clips: Map<string, Uint8Array<ArrayBuffer>>,
   seconds = (guide: Guide, line: Line) => webmSeconds(clips.get(lineKey(guide, line))!),
+  live = false,
 ): string {
   const used: string[] = [];
   const pageLine = (guide: Guide, line: Line): PageLine => {
@@ -56,6 +59,7 @@ export function exportHtml(
     return { ...line, clip: used.indexOf(key), seconds: seconds(guide, line) };
   };
   const page: Page = { guides: guides.map((guide) => pageGuide(guide, pageLine)), icons: {} };
+  if (live) page.live = Object.assign({}, ...guides.map(figureVersions));
   const names = [...UI_ICONS, ...page.guides.flatMap((guide) => [...usedIcons(guide)])];
   for (const icon of names) if (assets.icons[icon]) page.icons[icon] = assets.icons[icon];
 
@@ -114,6 +118,26 @@ function dataUri(type: string, body: string | Uint8Array<ArrayBuffer>): string {
 
 function escapeHtml(text: string): string {
   return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+}
+
+// owldex-impl: discussion.no-interruption
+// owldex-impl: discussion.keep-place
+/** 目次の項目の名前から、図の版。ほかの項目を足しても直しても変わらない */
+function figureVersions(guide: Guide): Record<string, string> {
+  return Object.fromEntries(
+    listedItems(guide).map((id) => {
+      const item = guide.items[id];
+      const names = shownFigures(guide, figuresIn(item.scenes, guide.motions), item);
+      const lines = item.scenes.flatMap(({ lines }) => lines);
+      const parts = [
+        item,
+        // guide.figures の並びは、ほかの図が受け継ぐだけで変わるので使わない
+        [...names].map((name) => [name, guide.figures[name]]),
+        lines.map(({ motion }) => expand(motion, guide.motions, 0)),
+      ];
+      return [id, createHash("sha256").update(JSON.stringify(parts)).digest("hex")];
+    }),
+  );
 }
 
 /** ページで開けるものだけを、1 つずつ選んで入れる */

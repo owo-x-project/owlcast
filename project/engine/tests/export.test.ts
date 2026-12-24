@@ -30,7 +30,11 @@ const page = contents(orderSystem());
 
 /** ページに入れたデータ */
 function dataOf(...guides: Guide[]): Page {
-  const js = contents(...guides).inside.find(({ type }) => type === "text/javascript")!.body;
+  return pageIn(contents(...guides).html);
+}
+function pageIn(html: string): Page {
+  const [, body] = html.match(/data:text\/javascript;charset=utf-8;base64,([^"]*)/)!;
+  const js = new TextDecoder().decode(Buffer.from(body, "base64"));
   return JSON.parse(js.slice("globalThis.page=".length, -assets.script.length - 1));
 }
 
@@ -255,4 +259,135 @@ test("まとめても、同じ名前の項目、図、根拠、案が、解説�
 test("画面で使うアイコンは、すべて入る", () => {
   const js = page.inside.find(({ type }) => type === "text/javascript")!.body;
   for (const name of UI_ICONS) assert.ok(js.includes(`"${name}":[[`), name);
+});
+
+/** 項目 item は、案ごとの図と、入れ子の動きの中で出す図と表を使う。other は、どれも使わない */
+const DISCUSSION: Record<string, string> = {
+  "demo/guide.yaml":
+    small("guide.yaml").replace("[item]", "[item, other]") +
+    "options:\n  - {id: small, name: まとめる}\n  - {id: large, name: 分ける}\n",
+  "demo/figures/map.large.yaml": "type: diagram\nextends: map\n",
+  "demo/figures/zone.yaml": small("figures/map.yaml"),
+  "demo/figures/prices.yaml":
+    "type: table\ntitle: 費用\ncolumns:\n  - {id: fee, label: 料金}\n" +
+    "rows:\n  - {id: a, label: 受付, cells: [安い]}\n",
+  "demo/figures/queue.yaml": small("figures/map.yaml"),
+  "demo/motions.yaml":
+    "swap:\n  - sequence: [{wait: 1}, {run: inner}]\n" +
+    "inner:\n  - sequence: [{show: zone}, {wait: 1}, {show: prices}]\n",
+  "demo/scripts/item.yaml": `${script(["focus: a"], ["run: swap"])}        terms: [受付]
+        faq: why
+`,
+  "demo/scripts/other.yaml":
+    script(["focus: a"]).replace("figure: map", "figure: queue") +
+    "options:\n  - {id: one, name: 一つ目}\n  - {id: two, name: 二つ目}\n",
+  "demo/faq.yaml": "why:\n  question: なぜ？\n  answer: 早いから\n",
+  "shared/glossary.yaml": "受付: 注文を受ける所\n",
+};
+
+/** 書き換えた壁打ちの、図ごとの版 */
+function liveOf(changes: Record<string, (old: string) => string> = {}) {
+  const changed = Object.entries(changes).map(([file, change]) => {
+    const old =
+      DISCUSSION[file] ?? (file === "demo/figures/map.yaml" ? small("figures/map.yaml") : "");
+    assert.notEqual(change(old), old, `書き換わっていない：${file}`);
+    return [file, change(old)];
+  });
+  const { guide, problems } = loadFiles({ ...DISCUSSION, ...Object.fromEntries(changed) });
+  assert.deepEqual(problems, []);
+  return pageIn(exportHtml([guide!], clipsOf(guide!), undefined, true)).live!;
+}
+const versions = liveOf();
+const put = (text: string) => () => text;
+const swap = (from: string, to: string) => (old: string) => old.replace(from, to);
+
+// owldex-test: discussion.no-interruption
+test("壁打ちのページには、目次の図ごとに、SHA-256 の版が入る", () => {
+  assert.deepEqual(Object.keys(versions), ["item", "other"]);
+  for (const version of Object.values(versions)) assert.match(version, /^[0-9a-f]{64}$/);
+  assert.notEqual(versions.item, versions.other);
+});
+
+// owldex-test: viewer.single-file
+test("ふつうの HTML には live がなく、壁打ちのページとの違いは live だけ", () => {
+  const guide = orderSystem();
+  const plain = dataOf(guide);
+  assert.ok(!("live" in plain));
+  const { live, ...rest } = pageIn(exportHtml([guide], clipsOf(guide), undefined, true));
+  assert.deepEqual(Object.keys(live!), ["receive-order"]);
+  assert.equal(JSON.stringify(rest), JSON.stringify(plain));
+});
+
+// owldex-test: discussion.keep-place
+test("図を足しても、前の図の版は変わらない", () => {
+  // 目次の先に足して、声の番号もずらす
+  const { added, ...rest } = liveOf({
+    "demo/guide.yaml": swap("[item, other]", "[added, item, other]"),
+    "demo/scripts/added.yaml": put(
+      script([]).replace("figure: map", "figure: aaa").replace("順番に", "先に"),
+    ),
+    // 使っている zone を受け継ぎ、名前が前に来るので、zone が map より先に読まれる
+    "demo/figures/aaa.yaml": put("type: diagram\nextends: zone\n"),
+  });
+  assert.ok(added);
+  assert.deepEqual(rest, versions);
+});
+
+// owldex-test: discussion.keep-place
+test("台本、図、動きのどれかを変えると、使っている項目の版だけが変わる", () => {
+  const cases: [string, Parameters<typeof liveOf>[0], string[]][] = [
+    ["台本の文", { "demo/scripts/item.yaml": swap("順番に", "すぐ") }, ["item"]],
+    ["別の項目の文", { "demo/scripts/other.yaml": swap("順番に", "すぐ") }, ["other"]],
+    ["項目の案", { "demo/scripts/other.yaml": swap("二つ目", "次の案") }, ["other"]],
+    ["受け継ぎ元の図", { "demo/figures/map.yaml": swap("label: 処理", "label: 倉庫") }, ["item"]],
+    [
+      "1 つの案だけの図",
+      { "demo/figures/map.large.yaml": (old) => `${old}lines:\n  - {id: c-a, from: c, to: a}\n` },
+      ["item"],
+    ],
+    [
+      "案の図を足す",
+      { "demo/figures/queue.two.yaml": put("type: diagram\nextends: zone\n") },
+      ["other"],
+    ],
+    [
+      "動きの中で出す図",
+      { "demo/figures/zone.yaml": swap("label: 処理", "label: 倉庫") },
+      ["item"],
+    ],
+    ["動きの中で出す表", { "demo/figures/prices.yaml": swap("安い", "高い") }, ["item"]],
+    [
+      "名前を付けた動き",
+      { "demo/motions.yaml": swap("{wait: 1}, {run", "{wait: 2}, {run") },
+      ["item"],
+    ],
+    [
+      "run の中の run",
+      { "demo/motions.yaml": swap("{wait: 1}, {show: prices}", "{wait: 2}, {show: prices}") },
+      ["item"],
+    ],
+    // 使っていないものと、位置
+    [
+      "上に足した別の動き",
+      {
+        "demo/motions.yaml": (old) => `# 前置き\nunused:\n  - focus: [a]\n  - show: spare\n${old}`,
+        "demo/figures/spare.yaml": put(small("figures/map.yaml")),
+      },
+      [],
+    ],
+    ["台本の行のずれ", { "demo/scripts/item.yaml": (old) => `# 前置き\n\n${old}` }, []],
+    // 台本から名前で指すものの中身
+    ["用語", { "shared/glossary.yaml": swap("所", "窓口") }, []],
+    ["質問", { "demo/faq.yaml": swap("早い", "安い") }, []],
+    [
+      "リスク",
+      { "demo/risks.yaml": put("late:\n  title: 遅れる\n  text: 遅れる\n  at: [map.a]\n") },
+      [],
+    ],
+  ];
+  for (const [name, changes, wanted] of cases) {
+    const now = liveOf(changes);
+    const changed = Object.keys(versions).filter((item) => now[item] !== versions[item]);
+    assert.deepEqual(changed, wanted, name);
+  }
 });

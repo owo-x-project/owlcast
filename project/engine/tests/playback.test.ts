@@ -38,13 +38,20 @@ function guideOf(title: string, option = "") {
   return guide;
 }
 
-function playbackOf(...guides: Guide[]) {
+const playbackOf = (...guides: Guide[]) => playbackIn(false, guides);
+
+function playbackIn(discussing: boolean, guides: Guide[]) {
   const clips = new Map(
     guides.flatMap((guide) =>
       spokenLines(guide).map((line) => [lineKey(guide, line), encodeWebm(new Int16Array(240))]),
     ),
   );
-  const html = exportHtml(guides, clips, (_, { text }) => (text === "短い。" ? 0.2 : 1));
+  const html = exportHtml(
+    guides,
+    clips,
+    (_, { text }) => (text === "短い。" ? 0.2 : 1),
+    discussing,
+  );
   const [, body] = html.match(/data:text\/javascript;charset=utf-8;base64,([^"]*)/)!;
   const script = new TextDecoder().decode(Buffer.from(body, "base64"));
   const page: Page = JSON.parse(script.slice("globalThis.page=".length, -assets.script.length - 1));
@@ -65,7 +72,7 @@ function playbackOf(...guides: Guide[]) {
     },
     pause: () => {},
   };
-  const playback = new Playback(page.guides, clock, new Voice(Array(99).fill(audio)));
+  const playback = new Playback(page.guides, clock, new Voice(Array(99).fill(audio)), !!page.live);
   /** 再生が止まるまで進め、通った場面を返す */
   const run = (step = 0.1) => {
     const passed = [place()];
@@ -148,6 +155,23 @@ test("まとめても、次の解説へ流れ込まず、選んだ案と見終�
   assert.equal(run()[0], "1/first/a");
   playback.open(0);
   assert.equal(option(), "large");
+});
+
+// owldex-test: discussion.no-interruption
+test("壁打ちでは、1 つの図で止まり、もう一度押すとその図の頭から流れる", () => {
+  const { playback, run, place, clock } = playbackIn(true, [guideOf("甲")]);
+  playback.play();
+  assert.deepEqual(run(), ["0/first/a"]);
+  assert.deepEqual([...playback.seen], ["0/first"]);
+  assert.equal(clock.now(), playback.compiled.seconds);
+  // 本編の始めの図でなくても、その図へ戻る。場面が 2 つあれば、終わりまで流す
+  playback.open(at(playback, "0/second/a"));
+  playback.play();
+  assert.deepEqual(run(), ["0/second/a", "0/second/b"]);
+  playback.play();
+  assert.deepEqual([place(), clock.now()], ["0/second/a", 0]);
+  assert.deepEqual(run(), ["0/second/a", "0/second/b"]);
+  assert.deepEqual([...playback.seen], ["0/first", "0/second"]);
 });
 
 /** 1 秒の文 2 つ。2 文目の始め（1.32 秒）に、台詞が案を large に替える */

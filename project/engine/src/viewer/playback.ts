@@ -1,5 +1,6 @@
 // owldex-impl: viewer.main-and-deep-dives
 // owldex-impl: viewer.options
+// owldex-impl: discussion.no-interruption
 // 場面の送り、案、止めると続けるを受け持つ。DOM を使わない。
 import { listedItems, optionsOf } from "../timeline/events.ts";
 import { type CompiledScene, compileScene, SCENE_GAP } from "../timeline/timeline.ts";
@@ -24,14 +25,17 @@ export class Playback {
   readonly seen = new Set<string>();
   #guides: PageGuide[];
   #voice: Voice;
+  #live: boolean;
   /** 見る人が選んだ案。案のある項目では「<解説の番号>/<項目>」、ほかでは「<解説の番号>」から引く */
   #options = new Map<string, string | null>();
   /** カードを開く前に再生していたか。開いていなければ null */
   #held: boolean | null = null;
 
-  constructor(guides: PageGuide[], clock: Clock, voice: Voice) {
+  /** live は、壁打ちのページか */
+  constructor(guides: PageGuide[], clock: Clock, voice: Voice, live = false) {
     this.clock = clock;
     this.#voice = voice;
+    this.#live = live;
     this.#guides = guides;
     this.scenes = guides.flatMap((guide, i) =>
       listedItems(guide).flatMap((item) =>
@@ -132,7 +136,9 @@ export class Playback {
     this.#voice.follow(this.clock, this.lines);
   }
 
-  #inMain = (place = this.place) => this.#guides[place.guide].main.includes(place.item);
+  /** 続けて流す本編の項目か。壁打ちでは、図ごとに止める */
+  #inMain = (place = this.place) =>
+    !this.#live && this.#guides[place.guide].main.includes(place.item);
 
   /** 次の場面へ続けて流すか。本編から深掘りへ、深掘りから次の深掘りへは続けない */
   #continues() {
