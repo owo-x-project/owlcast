@@ -23,18 +23,21 @@ import {
 const GRID = 20;
 /** 幅が 20 の倍数の札は、縁の真ん中が 10 の倍数になる */
 const VIA_GRID = 10;
+/** 枠の縁と、中のものの間。これより狭いと、縁の線とくっついて見える */
+const FRAME_GAP = 20;
 
 const GRID_FIX = "いちばん近い倍数に直し、同じ行と列のノードもそろえる";
 const SLANTED_FIX = "via: [[<to の真ん中の横>, <from の真ん中の縦>]] を足して曲げる";
 const CROSSED_FIX = "間のノードを別の行に移すか、via を 2 点書いて行の間を通す";
 const SHORTER_FIX = "名前を短くして残りを台本で話す";
 const NODE_TEXT_FIX = `${SHORTER_FIX}か、node-width を広げる`;
+const FRAME_GAP_FIX = `枠の box を広げるか、中のものを動かして、${FRAME_GAP} 以上空ける`;
 const FRAME_TEXT_FIX = `${SHORTER_FIX}か、枠の box の幅を広げる`;
 
 /** 図に置いたもの。owner は、直す所を示す元の値 */
 type Placed = { box: Box; name: string; owner: object };
 
-/** 図 1 枚の、重なり、交差、はみ出し、目盛りからのずれ */
+/** 図 1 枚の、重なり、交差、はみ出し、狭い余白、目盛りからのずれ */
 export function figureProblems(figure: Diagram): Problem[] {
   const { nodes, frames = [], lanes = [], lines = [], size } = figure;
   const problems: Problem[] = [];
@@ -147,6 +150,18 @@ export function figureProblems(figure: Diagram): Problem[] {
     const { box, name, owner } = [...cards, ...frameBoxes][i];
     if (holder && !contains(holder.box, box)) {
       report(owner, `「${name}」が「${holder.name}」からはみ出しています`);
+    } else if (
+      holder &&
+      frameBoxes.includes(holder) &&
+      // アイコンの形のノードには縁の線がないので、枠とくっついて見えない
+      !(i < nodes.length && isBare(figure, nodes[i])) &&
+      !contains(inner(holder.box), box)
+    ) {
+      report(
+        owner,
+        `「${name}」と、枠「${holder.name}」の縁の間が ${FRAME_GAP} 未満です`,
+        FRAME_GAP_FIX,
+      );
     }
   }
 
@@ -180,6 +195,13 @@ const overlaps = ([x, y, w, h]: Box, [x2, y2, w2, h2]: Box) =>
 
 const contains = ([x, y, w, h]: Box, [x2, y2, w2, h2]: Box) =>
   x <= x2 && y <= y2 && x2 + w2 <= x + w && y2 + h2 <= y + h;
+
+const inner = ([x, y, w, h]: Box): Box => [
+  x + FRAME_GAP,
+  y + FRAME_GAP,
+  w - FRAME_GAP * 2,
+  h - FRAME_GAP * 2,
+];
 
 const boxOf = ([a, b]: [Point, Point]): Box => [
   Math.min(a[0], b[0]),

@@ -325,6 +325,26 @@ test("図と、入っているはずの枠や帯からのはみ出しは問題�
   );
 });
 
+test("入っている枠の縁との間が 20 に満たないノードと枠は、問題になる", () => {
+  // 「処理」の右の縁は 720、枠の左の縁は 40
+  assert.deepEqual(check(map((t) => t.replace("760, 400", "700, 400"))), []);
+  expectOne(
+    check(map((t) => t.replace("760, 400", "680, 400"))),
+    /map\.yaml:7: .*「処理」と、枠「サイト」の縁の間が 20 未満/,
+  );
+  const nested = (x: number) =>
+    check(
+      map((t) =>
+        t.replace(
+          "label: サイト}",
+          `label: サイト}\n  - {id: inner, box: [${x}, 300, 200, 120], label: 棚, in: site}`,
+        ),
+      ),
+    );
+  assert.deepEqual(nested(60), []);
+  expectOne(nested(40), /map\.yaml:5: .*「棚」と、枠「サイト」の縁の間が 20 未満/);
+});
+
 test("ノード、枠、帯に収まらない文字は問題になる", () => {
   const label = (from: string, to: string) => check(map((t) => t.replace(from, to)));
   assert.deepEqual(label("label: 受付", "label: 受付の窓口です"), []); // 7 文字で 140、幅は 152
@@ -424,6 +444,10 @@ test("図の問題のうち、直し方の決まるものには、直し方を�
     [
       map((t) => t.replace("[80, 200]", "[70, 200]")),
       /20 の倍数.* → いちばん近い倍数に直し、同じ行と列のノードもそろえる$/,
+    ],
+    [
+      map((t) => t.replace("760, 400", "680, 400")),
+      /20 未満.* → 枠の box を広げるか、中のものを動かして、20 以上空ける$/,
     ],
     [map((t) => t.replace("[880, 200]", "[980, 200]")), /図からはみ出しています → undefined$/],
   ];

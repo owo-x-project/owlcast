@@ -229,9 +229,9 @@ lines:
 ```yaml
 # bad/uneven.yaml
 type: diagram
-size: [1060, 300]
+size: [1080, 300]
 frames:
-  - {id: site, box: [340, 100, 680, 120], label: 注文サイト}
+  - {id: site, box: [320, 80, 720, 160], label: 注文サイト}
 nodes:
   - {id: user, at: [40, 140], icon: user, label: 利用者}
   - {id: reception, at: [340, 140], icon: monitor, label: 受付, in: site}
@@ -242,8 +242,7 @@ lines:
 ```
 
 - ノードの間が 60 と 140 で違う。どちらも 80 にし、`reception` を `[360, 140]`、`worker` を `[680, 140]` に置く
-- `reception` の左の縁が、枠の縁に重なっている。枠の左を 320 にする
-- 枠の上の余白が 40、下が 0 しかない。`box: [320, 60, 640, 200]` にし、`size` の幅を 1000 にする
+- 枠の余白が、左は 20、右は 80 で違い、下は 20 しかない。`box: [320, 80, 640, 180]` にし、`size` の幅を 1000 にする
 
 ## 確かめること
 
