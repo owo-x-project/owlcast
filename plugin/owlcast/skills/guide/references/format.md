@@ -156,23 +156,9 @@ scenes:
           - pulse: split-worker
         terms:
           - {phrase: 注文処理, term: ワーカー}
-  - id: compare
-    figure: overview
-    lines:
-      - zundamon: それで、どっちがいいのだ？
+      - metan: 海外からの注文をどう受けるかは、まだ決まっていないの。
         motion:
-          - show: compare
-          - focus: [reception, queue]
-          - start: worker
-      - metan: 混んだときに強いのは、分けて置く方よ。
-        motion:
-          - highlight: busy
-      - metan: その代わり、費用は月に 3 万円ほど増える見込みね。
-        motion:
-          - show: cost
-          - focus: [reception, queue]
-          - highlight: large
-        basis: estimate
+          - pulse: open-items
         open-items: overseas
 ```
 
@@ -191,23 +177,11 @@ scenes:
           - spotlight: [order, accept]
           - flow: order-accept
         basis: decision
-  - id: placement
-    figure: deployment
-    lines:
-      - zundamon: 注文の処理は、どこで動くのだ？
-        motion:
-          - spotlight: [orders-a, orders-c]
-      - metan: 2 つの区画に 1 台ずつ置いて、入口が振り分けるの。
-        motion:
-          - focus: [balancer, orders-a, orders-c]
-          - flow: balancer-orders-a
-          - flow: balancer-orders-c
-        basis: decision
 ```
 
 ## `figures/<図>.yaml`
 
-`type` で、箱と線の図（`diagram`）、比較表（`table`）、グラフ（`chart`）を分ける。座標の決め方は [figures.md](figures.md) に従う。
+`type` で、箱と線の図（`diagram`）、比較表（`table`）、グラフ（`chart`）を分ける。座標の決め方は [figures.md](figures.md)、比較表とグラフのキーは [boards.md](boards.md)、クラウドの構成図だけのキーは [cloud.md](cloud.md) にある。
 
 案ごとに姿の違う図は、`overview.large.yaml` のように、図の名前の後に案の名前を付けて 1 枚ずつ書く。
 案の名前の付いていない `overview.yaml` は、自分のファイルがない案で出す。どの案にも、出す図がなければならない。
@@ -220,8 +194,7 @@ scenes:
 | `type` | 必須 | `diagram` |
 | `extends` | 省ける | 受け継ぐ図。同じ `id` のものは丸ごと置き換え、書かないものはそのまま残る。受け継いだものは消せない |
 | `size` | 必須（`extends` があれば省ける） | 図の `[<幅>, <高さ>]` |
-| `node-width` | 省ける | すべてのノードの幅。省けば 240。高さは、札が 80、アイコンの形が 120 で変えられない |
-| `node-shape` | 省ける | ノードの形。`card`（札）か `icon`（アイコンの下に名前と補足を置く。クラウドの構成図に使う）。省けば `card`。`icon` でも、アイコンのないノードは札になる |
+| `node-width` | 省ける | すべてのノードの幅。省けば 240。高さは 80 で変えられない |
 | `lanes` | 省ける | 帯。上から順に高さ 160 ずつ、図の幅いっぱいに積む |
 | `lanes[].id` | 必須 | 帯の名前 |
 | `lanes[].label` | 必須 | 帯の左の、幅 160 の所に出す文字 |
@@ -230,9 +203,6 @@ scenes:
 | `frames[].box` | 必須 | `[<左>, <上>, <幅>, <高さ>]` |
 | `frames[].label` | 必須 | 枠の左上に出す文字 |
 | `frames[].in` | 省ける | 外側の枠 |
-| `frames[].color` | 省ける | 枠の線と名前の色。`black`、`gray`、`teal`、`purple`、`blue`、`green`、`orange`。クラウドの構成図の枠に使う |
-| `frames[].dashed` | 省ける | `true` なら、枠の線を破線にする。`color` のある枠にだけ書ける |
-| `frames[].icon` | 省ける | 枠の左上の角に付けるアイコン。`color` のある枠にだけ書ける |
 | `nodes` | 必須（`extends` があれば省ける） | [ノード](#ノードnodes) |
 | `lines` | 省ける | [線](#線lines) |
 
@@ -303,90 +273,6 @@ lines:
   - {id: order-accept, from: order, to: accept, via: [[580, 80]], label: 注文の中身}
 ```
 
-```yaml
-# docs/guides/order-flow/figures/deployment.yaml（クラウドの構成図）
-type: diagram
-size: [1200, 560]
-node-shape: icon
-node-width: 160
-frames:
-  - {id: cloud, box: [240, 40, 920, 480], label: AWS Cloud, color: black}
-  - {id: region, box: [260, 80, 880, 420], label: リージョン, color: teal, dashed: true, in: cloud}
-  - {id: network, box: [280, 120, 640, 360], label: VPC, color: purple, icon: network, in: region}
-  - {id: zone-a, box: [480, 160, 200, 300], label: AZ a, color: blue, dashed: true, in: network}
-  - {id: private-a, box: [500, 200, 160, 240], label: サブネット, color: teal, in: zone-a}
-  - {id: zone-c, box: [700, 160, 200, 300], label: AZ c, color: blue, dashed: true, in: network}
-  - {id: private-c, box: [720, 200, 160, 240], label: サブネット, color: teal, in: zone-c}
-nodes:
-  - {id: user, at: [40, 260], icon: user, label: 利用者, note: 注文する人}
-  - {id: balancer, at: [300, 260], icon: network, label: 入口, note: 振り分ける, in: network}
-  - {id: orders-a, at: [500, 260], icon: server, label: 注文の処理, note: 1 台目, in: private-a}
-  - {id: orders-c, at: [720, 260], icon: server, label: 注文の処理, note: 2 台目, in: private-c}
-  - {id: files, at: [940, 260], icon: archive, label: 控えの保存, note: 毎日, in: region}
-lines:
-  - {id: user-balancer, from: user, to: balancer}
-  - {id: balancer-orders-a, from: balancer, to: orders-a}
-  - {id: balancer-orders-c, from: balancer, to: orders-c, via: [[380, 250], [800, 250]]}
-  - {id: orders-c-files, from: orders-c, to: files, dashed: true}
-```
-
-### 比較表（`type: table`）
-
-| キー | 必須 | 書くもの |
-|---|---|---|
-| `type` | 必須 | `table` |
-| `title` | 必須 | 表の題 |
-| `columns` | 必須 | 列を、左から並べる。行の名前の列は書かない |
-| `columns[].id` | 必須 | 列の名前 |
-| `columns[].label` | 必須 | 列の見出し |
-| `columns[].option` | 省ける | 列が表す案。その案を見ている間、見出しが目立つ。どの案にも寄せずに見比べる表では書かない |
-| `rows` | 必須 | 行を、上から並べる |
-| `rows[].id` | 必須 | 行の名前。動きの `highlight` で指す |
-| `rows[].label` | 必須 | 行の見出し |
-| `rows[].cells` | 必須 | セルの文字を、`columns` と同じ数だけ並べる |
-
-```yaml
-# docs/guides/order-flow/figures/compare.yaml
-type: table
-title: 2 つの案の違い
-columns:
-  - {id: small, label: まとめて置く, option: small}
-  - {id: large, label: 分けて置く, option: large}
-rows:
-  - {id: busy, label: 混んだとき, cells: [受付も遅くなる, 受付は遅くならない]}
-  - {id: people, label: 覚えること, cells: [少ない, 待ち行列の見方が増える]}
-```
-
-### グラフ（`type: chart`）
-
-| キー | 必須 | 書くもの |
-|---|---|---|
-| `type` | 必須 | `chart` |
-| `title` | 必須 | グラフの題 |
-| `form` | 必須 | `bar`（棒）、`stacked`（積み上げ棒）、`line`（折れ線） |
-| `unit` | 必須 | 値の単位 |
-| `series` | 省ける（`stacked` では必須。`bar` には書けない） | 系列を 3 つまで。残りは「ほか」にまとめる |
-| `series[].id` | 必須 | 系列の名前 |
-| `series[].label` | 必須 | 凡例に出す文字 |
-| `items` | 必須 | 棒か、折れ線の横の点を並べる |
-| `items[].id` | 必須 | 項目の名前。動きの `highlight` で指す |
-| `items[].label` | 必須 | 項目に添える文字 |
-| `items[].values` | 必須 | 数を、`series` と同じ順、同じ数だけ並べる。`series` がなければ 1 つだけ。`bar` と `stacked` では 0 以上 |
-
-```yaml
-# docs/guides/order-flow/figures/cost.yaml
-type: chart
-title: 1 か月の費用の見込み
-form: stacked
-unit: 万円
-series:
-  - {id: server, label: サーバー}
-  - {id: database, label: データベース}
-items:
-  - {id: small, label: まとめて置く, values: [3, 2]}
-  - {id: large, label: 分けて置く, values: [5, 3]}
-```
-
 ## 動き
 
 文の `motion` に部品を並べる。`-` の 1 つに、部品は 1 つだけ書く。
@@ -417,7 +303,7 @@ items:
 | `stamp` | `stamp: 受付が止まる` | — | 0.24 | — |
 | `pulse` | `pulse: [split-worker, options]` | — | 3 | 理由、リスク、未決事項か、画面の部品 |
 | `option` | `option: large` | — | 書けない | 案 |
-| `show` | `show: compare` | — | 書けない | 図 |
+| `show` | `show: overview` | — | 書けない | 図 |
 | `clear` | `clear: true` | — | 書けない | — |
 | `wait` | `wait: 0.5` | — | 書けない | — |
 | `run` | `run: take-one` | — | 書けない | 名前を付けた動き |
@@ -639,17 +525,3 @@ API: エーピーアイ
 ### 使われていないもの
 
 目次にない台本、どの場面でも使わず、`extends` でも受け継がれない図（どの案にも専用の図があるときの、案の名前の付いていない図も含む）、どこからも指さない根拠、質問、名前を付けた動きは止まる。`at` の指す図がどれも場面に出ない理由とリスクも、ページのどこからも開けないので止まる（`extends` で受け継ぐだけの図は、場面に出ることに数えない）。消すか、使う。
-
-### 表とグラフの大きさ
-
-画面に入る数は次のとおり。これより多いと止まる。
-
-| 出し方 | 比較表の行 | 棒の数 |
-|---|---|---|
-| 単独 | 6 | 5 |
-| 単独で、メモも出す場面 | 5 | 4 |
-| 箱と線の図に重ねる | 6 | 5 |
-
-文字が折り返すと、入る数は減る。2 列の表で折り返さないのは、単独ならセルが全角 20 文字、行の見出しが 15 文字まで。重ねると幅が半分以下になり、セルが 7 文字、行の見出しが 5 文字までになる。
-重ねる表は 2 列、4 行、セルと行の見出しは全角 11 文字ほどまで（2 行に折り返す）を目安にする。それより多く比べるなら、重ねずに、場面の `figure` に表を書いて単独で出す。
-折れ線グラフは、横の名前が隣と重ならない数にする。「10 月」ほどの長さなら、重ねるときは 6 つ、単独なら 12 までを目安にする。

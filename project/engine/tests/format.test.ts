@@ -19,6 +19,8 @@ const SKILL = "../../plugin/owlcast/skills/guide";
 const REFERENCES = `${SKILL}/references`;
 const FORMAT = readFileSync(`${REFERENCES}/format.md`, "utf8");
 const ANNOTATIONS = readFileSync(`${REFERENCES}/annotations.md`, "utf8");
+const CLOUD = readFileSync(`${REFERENCES}/cloud.md`, "utf8");
+const BOARDS = readFileSync(`${REFERENCES}/boards.md`, "utf8");
 const FIGURES = readFileSync(`${REFERENCES}/figures.md`, "utf8");
 
 /** 「`a`、`b`」の、a と b */
@@ -58,7 +60,7 @@ test("決まった言葉から選ぶ項目は、コードにある言葉をす�
     );
   });
   assert.ok(words.length > 15, words.join());
-  const known = codes(FORMAT + ANNOTATIONS);
+  const known = codes(FORMAT + ANNOTATIONS + CLOUD + BOARDS);
   assert.deepEqual(
     [...words, ...SCREEN_PARTS].filter((word) => !known.includes(word)),
     [],
@@ -121,6 +123,7 @@ test("取得するものと規約の案内は、スキルには書かず、足�
 });
 
 // ---- 例
+// owldex-test: authoring.guidance-on-demand
 
 /** 1 行目に「# <パス>」のある YAML の例 */
 const examplesIn = (text: string) =>
@@ -154,18 +157,29 @@ const EXAMPLE = "order-flow";
 const examples = examplesIn(FORMAT);
 const root = `docs/guides/${EXAMPLE}`;
 
-test("例の YAML は、合わせると 1 つの解説になり、検査を通る", () => {
-  assert.equal(examples.length, blocks(FORMAT), "1 行目にパスのない例があります");
-  assert.equal(new Set(examples.map(({ file }) => file)).size, examples.length);
-  assert.deepEqual(problemsOf(examples, EXAMPLE), []);
+/** 例の解説の本編に、項目を足す */
+const withItem = (item: string) =>
+  examples.map(({ file, yaml }) => ({
+    file,
+    yaml: file === `${root}/guide.yaml` ? yaml.replace(/^main: \[/m, `main: [${item}, `) : yaml,
+  }));
+
+test.each([
+  ["format.md だけ", FORMAT, undefined],
+  ["cloud.md を足す", CLOUD, "placement"],
+  ["boards.md を足す", BOARDS, "compare"],
+])("例の YAML は、合わせると 1 つの解説になり、検査を通る：%s", (_, text, item) => {
+  const added = examplesIn(text);
+  assert.ok(added.length > 0);
+  assert.equal(added.length, blocks(text), "1 行目にパスのない例があります");
+  const files = item ? [...withItem(item), ...added] : added;
+  assert.equal(new Set(files.map(({ file }) => file)).size, files.length);
+  assert.deepEqual(problemsOf(files, EXAMPLE), []);
 });
 
 /** 例の解説に、文ごとの YAML を並べた項目を足す */
 const withLines = (lines: string[]) => [
-  ...examples.map(({ file, yaml }) => ({
-    file,
-    yaml: file === `${root}/guide.yaml` ? yaml.replace(/^main: \[/m, "main: [extra, ") : yaml,
-  })),
+  ...withItem("extra"),
   {
     file: `${root}/scripts/extra.yaml`,
     yaml:
@@ -238,7 +252,7 @@ test("画面に入る表の行と棒の数は、検査と同じ", () => {
     "単独で、メモも出す場面": "{metan: 受けるわ。, motion: [{show: board}, {note: {title: メモ}}]}",
     箱と線の図に重ねる: "{metan: 受けるわ。, motion: [{show: board}]}",
   };
-  const rows = tableUnder(FORMAT, "表とグラフの大きさ");
+  const rows = tableUnder(BOARDS, "表とグラフの大きさ");
   assert.deepEqual(
     rows.map(([how]) => how),
     Object.keys(line),

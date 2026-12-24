@@ -38,6 +38,7 @@ description: 仕様書、コード、要件の資料、MR（マージリクエ�
 | 6. 根拠などを付ける | [annotations.md](references/annotations.md) | 根拠のない断言がなく、段階 2 で拾ったものがすべて入り、`check` が「問題はありません」になる |
 | 7. 見直して渡す | [review.md](references/review.md) | 画像を見て直し、声を作り、HTML にした |
 
+クラウドの構成図を描くなら [cloud.md](references/cloud.md)、比較表かグラフを描くなら [boards.md](references/boards.md) も、段階 4 で読む。描かないなら読まない。
 データを書き始める前（段階 1 で `guide.yaml` を書くとき）に [format.md](references/format.md) を読み、項目の名前は、そこにあるものだけを使う。
 [annotations.md](references/annotations.md) は 2 回使う。段階 2 では、何を拾うかを知るために読み、段階 6 で、拾ったものを書き込む。
 
