@@ -919,3 +919,75 @@ test("アイコンの拡張子は、.jpeg でも大文字でもよい", () => {
     photo: `data:image/jpeg;base64,${btoa("x")}`,
   });
 });
+
+/** 壁打ちと同じ、共有のフォルダが 2 つの読み方。後ろの own を優先する */
+const loadBoth = (files: Record<string, string>) => loadFiles(files, ["shared", "own"]);
+const bothProblems = (files: Record<string, string>) =>
+  loadBoth(files).problems.map((p) => `${p.file}:${p.line}: ${p.message}`);
+
+// owldex-test: discussion.same-expression
+test("壁打ちは、2 つの shared の用語、読み方、アイコンを使え、同じ名前なら壁打ちの方を使う", () => {
+  const { guide, problems } = loadBoth({
+    ...NOTES,
+    "shared/glossary.yaml": "待ち行列: 解説の説明\n受付: 解説だけ\n",
+    "own/glossary.yaml": "待ち行列: 壁打ちの説明\n順番: 壁打ちだけ\n",
+    "shared/readings.yaml": "API: エーピーアイ\nDB: ディービー\n",
+    "own/readings.yaml": "API: アピ\nMR: エムアール\n",
+    "shared/icons/user.svg": "a",
+    "shared/icons/server.svg": "b",
+    "own/icons/server.png": "c",
+    "own/icons/mail.svg": "d",
+  });
+  assert.deepEqual(problems, []);
+  assert.deepEqual(guide!.glossary, {
+    待ち行列: "壁打ちの説明",
+    受付: "解説だけ",
+    順番: "壁打ちだけ",
+  });
+  assert.deepEqual(guide!.readings, { API: "アピ", DB: "ディービー", MR: "エムアール" });
+  assert.deepEqual(guide!.images, {
+    user: `data:image/svg+xml;base64,${btoa("a")}`,
+    server: `data:image/png;base64,${btoa("c")}`,
+    mail: `data:image/svg+xml;base64,${btoa("d")}`,
+  });
+});
+
+test("2 つの shared は、片方だけでも、両方なくてもよい", () => {
+  const { "shared/glossary.yaml": glossary, ...rest } = NOTES;
+  assert.deepEqual(bothProblems({}), []);
+  assert.deepEqual(bothProblems({ ...rest, "shared/glossary.yaml": glossary }), []);
+  assert.deepEqual(bothProblems({ ...rest, "own/glossary.yaml": glossary }), []);
+});
+
+test("片方の用語が読めなければ、その問題だけを出し、台本の用語は問題にしない", () => {
+  const bad = "待ち行列: [順番を待つ所]\n";
+  for (const file of ["shared/glossary.yaml", "own/glossary.yaml"]) {
+    const { "shared/glossary.yaml": _, ...rest } = NOTES;
+    const problems = bothProblems({ ...rest, [file]: bad });
+    assert.equal(problems.length, 1, JSON.stringify(problems));
+    assert.ok(problems[0].startsWith(`${file}:1: `), problems[0]);
+  }
+});
+
+test("1 つのフォルダの中で重なったアイコンは、もう片方に同じ名前があっても問題になる", () => {
+  for (const [twice, once] of [
+    ["shared", "own"],
+    ["own", "shared"],
+  ]) {
+    const problems = bothProblems({
+      [`${twice}/icons/server.svg`]: "a",
+      [`${twice}/icons/server.png`]: "b",
+      [`${once}/icons/server.svg`]: "c",
+    });
+    assert.deepEqual(problems, [
+      `${twice}/icons/server.svg:1: 同じ名前のアイコンが 2 つあります：server`,
+    ]);
+  }
+});
+
+test("使わない方の同じ名前のアイコンは、読めなくても問題にしない", () => {
+  assert.deepEqual(
+    bothProblems({ "shared/icons/server.svg/keep": "", "own/icons/server.svg": "a" }),
+    [],
+  );
+});

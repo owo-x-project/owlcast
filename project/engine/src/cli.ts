@@ -5,8 +5,10 @@ import { findBrowser, openBrowser } from "./check/browser.ts";
 import { checkGuide, checkReadable } from "./check/check.ts";
 import { estimateSeconds, PACES } from "./check/estimate.ts";
 import { makeShots } from "./check/shot.ts";
+import { DISCUSSIONS } from "./discussion/folder.ts";
 import { exportHtml } from "./export/html.ts";
 import { loadGuide } from "./model/load.ts";
+import { NAME, NAME_RULE } from "./model/parse.ts";
 import type { Guide, Line, Problem } from "./model/types.ts";
 import { listedItems } from "./timeline/events.ts";
 import { compileScene, SCENE_GAP } from "./timeline/timeline.ts";
@@ -17,7 +19,7 @@ import { webmSeconds } from "./voice/webm.ts";
 
 const GUIDES = "docs/guides";
 
-const USAGE = `使い方（解説は、${GUIDES}/ の下のフォルダの名前）
+const USAGE = `使い方（解説は、${GUIDES}/ の下のフォルダの名前。壁打ちは、${DISCUSSIONS}/<壁打ちの名前> と書く）
   owlcast setup                                    足りないものを調べる。取得には同意が要る
   owlcast check <解説>                             問題を探し、長さを出す。声がなくてもよい
   owlcast shot <解説> -o <フォルダ> [<項目>/<場面> …]
@@ -48,8 +50,20 @@ export const list = (problems: Problem[]) => {
   ].join("\n");
 };
 
+// owldex-impl: discussion.keep-as-html
+/** コマンドに書いた名前から、loadGuide に渡すもの */
+export function sourceOf(name: string): Parameters<typeof loadGuide> {
+  if (!name.startsWith(`${DISCUSSIONS}/`)) return [GUIDES, name];
+  const own = name.slice(DISCUSSIONS.length + 1);
+  // loadGuide は、名前に問題があっても読み進めるので、「../」でフォルダの外を読む
+  if (!NAME.test(own)) {
+    throw new Stop(list([{ file: name, line: 1, message: `壁打ちの名前に${NAME_RULE}：${own}` }]));
+  }
+  return [DISCUSSIONS, own, [`${GUIDES}/shared`, `${DISCUSSIONS}/shared`]];
+}
+
 function load(name: string): Guide {
-  const { guide, problems } = loadGuide(GUIDES, name);
+  const { guide, problems } = loadGuide(...sourceOf(name));
   if (guide) return guide;
   throw new Stop(list(problems));
 }
@@ -64,7 +78,7 @@ const secondsOf =
 
 /** 読めない所があっても、読めた所は検査する。問題があれば、すべて挙げて止まる */
 function checked(name: string) {
-  const { guide, readable, problems } = loadGuide(GUIDES, name);
+  const { guide, readable, problems } = loadGuide(...sourceOf(name));
   const { clips, missing } = readClips(readable, cacheDir());
   // 声のない文は、長さが決まっていない。遅く話した場合にだけ出る問題も、声を作る前に見つける
   const lengths = (missing.length ? PACES : [1]).map((pace) => secondsOf(readable, clips, pace));
@@ -122,7 +136,8 @@ async function shot(name: string, dir: string, scenes: string[]) {
   }
   const seconds = secondsOf(guide, readClips(guide, cacheDir()).clips);
   try {
-    const { files, sheets } = await makeShots(guide, name, seconds, dir, scenes, (html) =>
+    const [, guideName] = sourceOf(name);
+    const { files, sheets } = await makeShots(guide, guideName, seconds, dir, scenes, (html) =>
       openBrowser(browser, html),
     );
     console.log(
