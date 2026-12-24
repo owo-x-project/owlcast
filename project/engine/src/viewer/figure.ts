@@ -2,7 +2,9 @@
 import type { Icon } from "../assets.ts";
 import type { Diagram, DiagramNode } from "../model/types.ts";
 import {
+  BOARD_WIDTH,
   type Box,
+  fit,
   frameLabelBox,
   isBare,
   LANE_HEIGHT,
@@ -10,18 +12,17 @@ import {
   lineLabelBox,
   linePoints,
   nodeBox,
+  PAD,
+  type Placing,
   type Point,
+  roomFor,
   textWidth,
 } from "../timeline/geometry.ts";
 import type { Look } from "../timeline/look.ts";
 import type { State } from "../timeline/timeline.ts";
 import type { Mark } from "./page.ts";
 
-const PAD = 16;
-const NOTE_ROW = 72; // メモの高さ 64 と、間の 8
-const MAX_ZOOM = 1.4;
 const SPOKEN_MARGIN = 20; // 札の縁に付く、マーク、数、増えた部品が入る幅
-const BOARD_WIDTH = 0.45;
 /** カードの幅 440 と、右の 16 */
 export const CARD_SPACE = 456;
 
@@ -87,7 +88,7 @@ function markElement({ kind }: Mark, x: number, y: number) {
   );
 }
 
-type Layer = "base" | "running" | "lit" | "stopped" | "hit" | "over" | "marks";
+type Layer = "base" | "running" | "finished" | "lit" | "stopped" | "hit" | "over" | "marks";
 
 /** 押せるようにする。Enter とスペースでも押せる */
 function pressable(element: SVGElement, label: string, press: () => void) {
@@ -177,6 +178,7 @@ export class FigureView {
       this.#cards.set(node.id, {
         base: this.#card(node, "node"),
         running: this.#card(node, "node running"),
+        finished: this.#card(node, "node finished"),
         lit: this.#card(node, "node lit"),
         stopped: this.#card(node, "node stopped"),
         hit: this.#hit(node),
@@ -210,11 +212,12 @@ export class FigureView {
       ...(above ? [] : bases),
       layer("base"),
       layer("running"),
-      // 色を引いた札と線に重ねて出すもの
+      // 色を引いた札と線に重ねて出すもの。終わった札は、照らしている間は明るい札の下にする
       svg(
         "g",
         { "aria-hidden": "true" },
         ...(above ? [] : highlights),
+        layer("finished"),
         layer("lit"),
         layer("stopped"),
       ),
@@ -393,11 +396,8 @@ export class FigureView {
   /** width と height は図を置く所の大きさ、card は右に重ねたカードの幅 */
   show(state: Look, width: number, height: number, hasNotes: boolean, card: number) {
     const board = state.board?.shown ?? 0;
-    /** right だけ右を空けたときに、図を映せる幅と高さ。表かカードがあるときは、メモを 2 段まで積む */
-    const room = (right: number, stacked: number): Point => [
-      Math.max(0, width - right - PAD * 2),
-      Math.max(0, height - PAD * 2 - (hasNotes ? 8 + NOTE_ROW * (1 + stacked) : 0)),
-    ];
+    const room = (right: number, stacked: number) =>
+      roomFor(width, height, hasNotes, right, stacked);
     const plain = fit(state.view, room(width * BOARD_WIDTH * board, board));
     const beside = room(Math.max(width * BOARD_WIDTH * board, CARD_SPACE), 1);
     const spoken = card && this.#spoken(state);
@@ -425,6 +425,7 @@ export class FigureView {
     for (const [id, cards] of this.#cards) {
       opacity(cards.base, seen(id));
       opacity(cards.running, own(state.running, id) ?? 0);
+      opacity(cards.finished, own(state.finished, id) ?? 0);
       opacity(cards.lit, (own(state.lit, id) ?? 0) * seen(id));
       opacity(cards.stopped, own(state.stopped, id) ?? 0);
       opacity(cards.over, seen(id));
@@ -509,11 +510,13 @@ export class FigureView {
     };
     const stopped = own(state.stopped, id);
     const running = own(state.running, id);
+    const finished = own(state.finished, id);
     const count = own(state.counts, id);
     return [
       ...(stopped ? [badge("stopped", "停止", stopped, 56)] : []),
       // 入れ替わる途中では、後から出る方だけを見せる
-      ...(running && !stopped ? [badge("running", "稼働", running, 56)] : []),
+      ...(finished && !stopped ? [badge("finished", "完了", finished, 56)] : []),
+      ...(running && !stopped && !finished ? [badge("running", "稼働", running, 56)] : []),
       ...(count ? [badge("count", count, 1, textWidth(count) * 18 + 16)] : []),
     ];
   }
@@ -542,15 +545,6 @@ export class FigureView {
     const text = svg("text", { x: restX, y: restY + 18 }, `+${total - drawn}`);
     return [...parts, svg("g", { class: "spawned" }, text)];
   }
-}
-
-/** 図の映し方。[拡大率, 左, 上] */
-type Placing = [number, number, number];
-
-/** 範囲の全体を、映せる幅と高さの真ん中に置く */
-function fit([x, y, w, h]: Box, [width, height]: Point): Placing {
-  const zoom = Math.min(width / w, height / h, MAX_ZOOM);
-  return [zoom, PAD + (width - w * zoom) / 2 - x * zoom, PAD + (height - h * zoom) / 2 - y * zoom];
 }
 
 /** 範囲が映せる所に入るまで、大きさを変えずにずらす。入らないときだけ縮める */

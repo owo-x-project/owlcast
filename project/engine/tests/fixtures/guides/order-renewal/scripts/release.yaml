@@ -15,6 +15,7 @@ scenes:
         motion:
           - spotlight: [test, switch]
           - flow: test-switch
+          - finish: test
           - stop: finish
         basis: decision
       - metan: 1 週間おかしな所がなければ、すべて替えるのよ。

@@ -51,6 +51,7 @@ export const motion =
       flow: filled(ids),
       stop: filled(ids),
       start: filled(ids),
+      finish: filled(ids),
       spawn: object({ at: name, count: whole }, { icon: oneOf("アイコン", names.icons) }),
       remove: object({ at: name }, { count: whole }),
       count: object({ at: name, to: number }, { unit: text }),
@@ -111,7 +112,7 @@ const line =
         return value === undefined ? value : { phrase: value, term: value };
       }),
       faq: oneOf("質問", names.faq),
-      basis: oneOf("根拠のない理由", ["decision", "estimate"]),
+      basis: oneOf("根拠のない理由", ["decision", "estimate", "unknown"]),
       "open-items": oneOrMore(oneOf("未決事項", names.openItems)),
     };
     const keys = isMap(node) ? entries(node).map(([key]) => key) : [];

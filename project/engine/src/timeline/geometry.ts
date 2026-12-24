@@ -129,6 +129,36 @@ export function around(figure: Diagram, ids: string[]): Box {
   return [left, top, right - left, bottom - top];
 }
 
+export const PAD = 16;
+const NOTE_ROW = 72; // メモの高さ 64 と、間の 8
+const MAX_ZOOM = 1.4;
+/** 図の右に重ねる比較表とグラフの幅の、図を置く所の幅に対する割合 */
+export const BOARD_WIDTH = 0.45;
+
+/** 図の映し方。[拡大率, 左, 上] */
+export type Placing = [zoom: number, left: number, top: number];
+
+/** 範囲の全体を、映せる幅と高さの真ん中に置く */
+export function fit([x, y, w, h]: Box, [width, height]: Point): Placing {
+  const zoom = Math.min(width / w, height / h, MAX_ZOOM);
+  return [zoom, PAD + (width - w * zoom) / 2 - x * zoom, PAD + (height - h * zoom) / 2 - y * zoom];
+}
+
+/**
+ * right だけ右を空けたときに、図を映せる幅と高さ。
+ * stacked は、メモを 2 段に積む割合。表かカードがあるときは、2 段まで積む
+ */
+export const roomFor = (
+  width: number,
+  height: number,
+  hasNotes: boolean,
+  right: number,
+  stacked: number,
+): Point => [
+  Math.max(0, width - right - PAD * 2),
+  Math.max(0, height - PAD * 2 - (hasNotes ? 8 + NOTE_ROW * (1 + stacked) : 0)),
+];
+
 /**
  * グラフの値を、いちばん下を 0、いちばん上を 1 とした割合にする。積み上げは、それぞれの厚み。
  * 目盛り（low から high）は 0 を必ず含む

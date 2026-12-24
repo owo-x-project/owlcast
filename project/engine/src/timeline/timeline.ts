@@ -54,6 +54,8 @@ export type State = {
   tokens: { at: Point; key: boolean }[];
   stopped: Record<string, number>;
   running: Record<string, number>;
+  /** 処理を終えて、正常に片付いた姿 */
+  finished: Record<string, number>;
   /** まだ出していないノードの、隠し具合 */
   hidden: Record<string, number>;
   /** ノードに一時的に増えた部品。count は、増減の途中では小数になる */
@@ -145,7 +147,7 @@ export function stateAt(scene: CompiledScene, t: number): State {
       const on = names(motion);
       return on && Number(on.includes(id));
     });
-  /** stop と start は、枠の中のノードも指す */
+  /** stop、start、finish は、枠の中のノードも指す */
   const touches = (names: string[], id: string) =>
     !!diagram && names.some((name) => nodesIn(diagram, name).includes(id));
   const status = (motion: Event["motion"], id: string) =>
@@ -153,19 +155,24 @@ export function stateAt(scene: CompiledScene, t: number): State {
       ? "stopped"
       : "start" in motion && touches(motion.start, id)
         ? "running"
-        : "clear" in motion
-          ? "clear"
-          : undefined;
+        : "finish" in motion && touches(motion.finish, id)
+          ? "finished"
+          : "clear" in motion
+            ? "clear"
+            : undefined;
 
   const spotlight = (motion: Event["motion"]) =>
     "spotlight" in motion ? motion.spotlight : "show" in motion ? [] : undefined;
   const hidden = amounts(
     diagram?.nodes.filter((node) => node.hidden).map(({ id }) => id) ?? [],
-    (motion, id) => ({ running: 0, clear: 1, stopped: undefined })[status(motion, id) ?? "stopped"],
+    (motion, id) => {
+      const now = status(motion, id);
+      return now === "running" ? 0 : now === "clear" ? 1 : undefined;
+    },
     1,
   );
   const visible = nodes.filter((id) => (hidden[id] ?? 0) < 1);
-  const settled = (kind: "stopped" | "running") =>
+  const settled = (kind: "stopped" | "running" | "finished") =>
     amounts(visible, (motion, id) => {
       const now = status(motion, id);
       return now && Number(now === kind);
@@ -220,6 +227,7 @@ export function stateAt(scene: CompiledScene, t: number): State {
     }),
     stopped: settled("stopped"),
     running: settled("running"),
+    finished: settled("finished"),
     hidden,
     spawned: byName(
       Object.entries(spawned).map(([id, count]) => {

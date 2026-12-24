@@ -3,7 +3,14 @@
 import { fileOf, problemAt } from "../model/parse.ts";
 import { SCREEN_PARTS } from "../model/script.ts";
 import type { Guide, Line, Problem, Scene } from "../model/types.ts";
-import { type Event, itemsIn, nodesIn, optionsOf, targetsOf } from "../timeline/events.ts";
+import {
+  type Event,
+  itemsIn,
+  nodesIn,
+  optionsOf,
+  statusOf,
+  targetsOf,
+} from "../timeline/events.ts";
 import { type CompiledScene, compileScene, type State, stateAt } from "../timeline/timeline.ts";
 import { missingNames } from "./names.ts";
 
@@ -47,9 +54,13 @@ export function motionProblems(
   return problems;
 }
 
+/** 秒の数と、文字の大きさだけが違う問題は、同じ問題とみなす */
+export const keyOf = (problem: Problem) =>
+  JSON.stringify(problem).replace(/[\d.]+ 秒|およそ [\d.]+px/g, "");
+
 /** 案ごとの問題を合わせる。どの案にもある問題は 1 つにし、一部の案だけの問題には、案の名前を付ける */
-function mergeOptions(guide: Guide, found: Problem[][]): Problem[] {
-  const same = (a: Problem) => (b: Problem) => a.line === b.line && a.message === b.message;
+export function mergeOptions(guide: Guide, found: Problem[][]): Problem[] {
+  const same = (a: Problem) => (b: Problem) => keyOf(a) === keyOf(b);
   return found.flatMap((problems, i) =>
     problems.flatMap((problem) => {
       if (found.every((others) => others.some(same(problem)))) return i ? [] : [problem];
@@ -213,14 +224,22 @@ function cuts(guide: Guide, scene: CompiledScene, event: Event, next: Event): bo
   if ("count" in a) return "count" in b && a.count.at === b.count.at;
   const figure = scene.figures[state.figure];
   const nodes = ({ motion }: Event) =>
-    ("stop" in motion ? motion.stop : "start" in motion ? motion.start : []).flatMap((id) =>
-      nodesIn(figure, id),
-    );
+    (statusOf(motion) ?? []).flatMap((id) => nodesIn(figure, id));
   if (share(nodes(event), nodes(next))) return true;
   const at = ({ motion }: Event) =>
     "spawn" in motion ? motion.spawn.at : "remove" in motion ? motion.remove.at : undefined;
   return at(event) !== undefined && at(event) === at(next);
 }
 
-const CLEARED = ["highlight", "stop", "start", "spawn", "remove", "count", "note", "stamp"];
+const CLEARED = [
+  "highlight",
+  "stop",
+  "start",
+  "finish",
+  "spawn",
+  "remove",
+  "count",
+  "note",
+  "stamp",
+];
 const ERASED_BY_SHOW = ["focus", "spotlight", "show"];

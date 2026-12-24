@@ -429,15 +429,19 @@ body::after {
   stroke-width: 3;
   stroke-dasharray: 8 6;
 }
-.node.stopped .icon,
-.node.stopped image {
+.node.finished > rect {
+  fill: var(--sunk);
+  stroke: var(--sub);
+  stroke-width: 3;
+}
+.node:is(.stopped, .finished) :is(.icon, image) {
   opacity: 0.35;
 }
 .node:is(.box, .bare) text {
   text-anchor: middle;
 }
 /* 部品をアイコンで見せる図では、動きで姿が変わったときだけ、後ろに面を出す */
-.node.bare:not(.lit, .stopped, .running) > rect {
+.node.bare:not(.lit, .stopped, .running, .finished) > rect {
   fill: none;
   stroke: none;
 }
@@ -488,6 +492,9 @@ body::after {
 }
 .badge.running rect {
   fill: var(--now);
+}
+.badge.finished rect {
+  fill: var(--sub);
 }
 .badge.count rect {
   fill: var(--ink);

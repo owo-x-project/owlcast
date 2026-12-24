@@ -9,8 +9,9 @@ import { spokenText } from "../voice/clips.ts";
 import { boardProblems } from "./board.ts";
 import { mismatch } from "./evidence.ts";
 import { figureProblems } from "./figure.ts";
-import { motionProblems } from "./motion.ts";
+import { keyOf, motionProblems } from "./motion.ts";
 import { lateNames } from "./names.ts";
+import { viewProblems } from "./view.ts";
 
 // 幅 1280 の画面での大きさ。文字の数は全角で数える
 /** 字幕の 1 行は 35 文字。文節で折り返す分の余裕を引く */
@@ -46,11 +47,12 @@ export function checkReadable(guide: Guide, ...lengths: Seconds[]): Problem[] {
     ...lengths.flatMap((seconds) => boardProblems(guide, scenes, seconds)),
     ...lateNames(guide, scenes, lengths),
     ...lengths.flatMap((seconds) => motionProblems(guide, scenes, seconds)),
+    ...lengths.flatMap((seconds) => viewProblems(guide, scenes, seconds)),
   ];
-  // 受け継いだ図、案、文の長さを替えても同じ問題は、秒の数が違っても 1 度だけ出す
+  // 受け継いだ図、案、文の長さを替えても同じ問題は、1 度だけ出す
   const known = new Map<string, Problem>();
   for (const problem of problems) {
-    const key = JSON.stringify(problem).replace(/[\d.]+ 秒/g, "");
+    const key = keyOf(problem);
     if (!known.has(key)) known.set(key, problem);
   }
   return [...known.values()];

@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import { checkGuide } from "../src/check/check.ts";
 import { lengthText, list, mistake, parse } from "../src/cli.ts";
-import { orderRenewal, orderSystem } from "./guides.ts";
+import { loadFiles, orderRenewal, orderSystem, small } from "./guides.ts";
 
 // owldex-test: check.length
 test("本編と深掘りの長さを出し、見込みが 2 つあれば幅で出す", () => {
@@ -24,6 +25,23 @@ test("問題は、ファイルと行の順にすべて並べる", () => {
     list([at("b.yaml", 1), at("a.yaml", 10), at("a.yaml", 9)]),
     "a.yaml:9: x\na.yaml:10: x\nb.yaml:1: x",
   );
+});
+
+// owldex-test: check.how-to-fix
+test("同じ種類の問題が 2 つあっても、直し方は 1 度だけ出す", () => {
+  const { guide } = loadFiles({
+    "demo/figures/map.yaml": small("figures/map.yaml")
+      .replace("[80, 200]", "[90, 200]")
+      .replace("[880, 200]", "[890, 200]")
+      .replace("label: 処理", "label: 処理の係の窓口です"),
+  });
+  const rows = list(checkGuide(guide!, () => 3)).split("\n");
+  assert.equal(rows.length, 5);
+  assert.ok(rows.slice(0, 3).every((row) => /map\.yaml:\d+: /.test(row)));
+  assert.deepEqual(rows.slice(3), [
+    "直し方：いちばん近い倍数に直し、同じ行と列のノードもそろえる",
+    "直し方：名前を短くして残りを台本で話すか、node-width を広げる",
+  ]);
 });
 
 test("使い方が違えば、何が違うかを日本語で伝える", () => {

@@ -97,6 +97,16 @@ export const itemsIn = (figure: Figure): string[] =>
       ? figure.rows.map(({ id }) => id)
       : figure.items.map(({ id }) => id);
 
+/** 止まった、動いている、正常に終わった姿にするノードと枠。ほかの動きなら undefined */
+export const statusOf = (motion: Part): string[] | undefined =>
+  "stop" in motion
+    ? motion.stop
+    : "start" in motion
+      ? motion.start
+      : "finish" in motion
+        ? motion.finish
+        : undefined;
+
 /** 図の中の名前を指す部品の、指すものの呼び方、名前、その図にあるか */
 export function targetsOf(
   motion: Part,
@@ -111,10 +121,8 @@ export function targetsOf(
   if ("remove" in motion) return ["ノード", [motion.remove.at], node];
   if ("count" in motion) return ["ノード", [motion.count.at], node];
   if ("flow" in motion) return ["線", motion.flow, line];
-  if ("stop" in motion || "start" in motion) {
-    const ids = "stop" in motion ? motion.stop : motion.start;
-    return ["ノードか枠", ids, (figure, id) => nodesIn(figure, id).length > 0];
-  }
+  const status = statusOf(motion);
+  if (status) return ["ノードか枠", status, (figure, id) => nodesIn(figure, id).length > 0];
   if ("highlight" in motion) {
     return [
       "線、表の行、グラフの項目",

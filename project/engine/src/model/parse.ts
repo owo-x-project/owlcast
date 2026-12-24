@@ -16,9 +16,10 @@ import type { Problem } from "./types.ts";
 const places = new WeakMap<object, { file: string; line: number }>();
 
 /** value は、ファイルから読んだ object（写したものからは引けない） */
-export const problemAt = (value: object, message: string): Problem => ({
+export const problemAt = (value: object, message: string, fix?: string): Problem => ({
   ...places.get(value)!,
   message,
+  ...(fix && { fix }),
 });
 
 /** フォルダや、読む権限のないもの。元のエラーには、直す所が分かる形でパスが付かない */

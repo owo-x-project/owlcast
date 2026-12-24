@@ -1,4 +1,10 @@
-export type Problem = { file: string; line: number; message: string };
+export type Problem = {
+  file: string;
+  line: number;
+  message: string;
+  /** 直し方 */
+  fix?: string;
+};
 
 export type Speaker = "metan" | "zundamon";
 
@@ -14,6 +20,7 @@ export type Motion =
   | Timed<{ flow: string[]; reverse?: boolean; token?: string }>
   | Timed<{ stop: string[] }>
   | Timed<{ start: string[] }>
+  | Timed<{ finish: string[] }>
   | Timed<{ spawn: { at: string; count: number; icon?: string } }>
   | Timed<{ remove: { at: string; count?: number } }>
   | Timed<{ count: { at: string; to: number; unit?: string } }>

@@ -121,7 +121,7 @@ deep-dives:
 | `terms[].phrase` | 必須 | 用語と違う書き方をした、文の中の語句 |
 | `terms[].term` | 必須 | その語句が指す用語 |
 | `faq` | 省ける | 文に関わる質問を 1 つ |
-| `basis` | 省ける | 根拠を付けられない文に付ける。`decision`（決め事）、`estimate`（見込み）。場面の `evidence` で裏付けられる文には要らない。付け忘れても `check` では見つからない |
+| `basis` | 省ける | 根拠を付けられない文に付ける。`decision`（決め事）、`estimate`（見込み）、`unknown`（資料から分からないこと）。資料に決まっていないと書いてあることは、`unknown` ではなく `open-items` にする。場面の `evidence` で裏付けられる文には要らない。付け忘れても `check` では見つからない |
 | `open-items` | 省ける | その文で話す未決事項 |
 
 ```yaml
@@ -409,6 +409,7 @@ items:
 | `flow` | `{flow: [user-reception, reception-queue], reverse: true, token: key}` | `reverse`、`token` | 1.3（線 1 本あたり。`seconds` は、線の数 × 1.3 まで） | 線 |
 | `stop` | `stop: [queue]` | — | 0.24 | ノードか枠 |
 | `start` | `start: [worker]` | — | 0.24 | ノードか枠 |
+| `finish` | `finish: [worker]` | — | 0.24 | ノードか枠 |
 | `spawn` | `spawn: {at: queue, count: 3, icon: package}` | `spawn.icon` | 0.24 | ノード |
 | `remove` | `remove: {at: queue, count: 1}` | `remove.count` | 0.24 | ノード |
 | `count` | `count: {at: reception, to: 12, unit: 秒}` | `count.unit` | 1.6 | ノード |
@@ -431,7 +432,7 @@ items:
 | `spotlight` | 書いたノードを明るくし、ほかの色を引く。空なら戻す | 次の `spotlight` か `show` まで |
 | `highlight` | 線、表の行、グラフの項目を強調する | 次の `highlight` か `clear` まで |
 | `flow` | 線の上に印を流す。続けて通る線を順に書く。つながらない線は、`flow` を分ける。`reverse: true` で、道のりを終わりから始めへ戻る。`token` は印の形で、`dot`（丸）か `key`（鍵）。省けば `dot` | 流れ終わるまで |
-| `stop`、`start` | ノードを止まった姿、動いている姿にする。隠したノードは `start` で出る。`start` したノードには「稼働」の札が付くので、`stop` の印を消すだけなら `clear` を使う。枠を書くと、中のノードをまとめて変える | 同じノードへの次の `stop` か `start`、または `clear` まで |
+| `stop`、`start`、`finish` | ノードを、故障や中断で止まった姿（`stop`）、動いている姿（`start`）、処理を終えて正常に片付いた姿（`finish`）にする。隠したノードは `start` で出る。`stop` と `finish` では出ない。`start` したノードには「稼働」の札が付くので、`stop` の印を消すだけなら `clear` を使う。枠を書くと、中のノードをまとめて変える | 同じノードへの次の `stop`、`start`、`finish` か、`clear` まで |
 | `spawn`、`remove` | ノードの下の縁に、小さな部品を増やす、減らす。続けて `spawn` すると積み上がる。`icon` を省けばノードのアイコン、`count` を省いた `remove` はすべて消す | `remove` か `clear` まで |
 | `count` | ノードの上の縁で、0 から `to` まで数え上げる | `clear` まで |
 | `note` | 図の下に、短いメモを左から並べる | `clear` まで。`stamp` と合わせて 4 つを超えたら、古いものから消える |
@@ -439,7 +440,7 @@ items:
 | `pulse` | 理由、リスク、未決事項のマークを光らせる。`options` は案の切り替え、`open-items` は未決事項の一覧、`premises` は「目的と前提」を光らせる。案や未決事項のない解説では、その部品が出ないので書けない | 光り終わるまで |
 | `option` | 見せる案を切り替える。寄りと明るさは残る | 次の `option` か、場面の終わりまで |
 | `show` | 図を替える。箱と線の図の上に、比較表かグラフを書くと、替えずに右へ重ねる。重ねたものは、下の図の名前を書くと閉じる。どの `show` でも、寄りと明るさは元に戻るので、要るなら同じ文に書き直す | 次の `show` か、場面の終わりまで |
-| `clear` | `highlight`、`stop`、`start`、`spawn`、`count`、`note`、`stamp` で変えた姿を戻す。`start` で出した隠しノードは、また隠れる。寄り、明るさ、案、図は変えない | — |
+| `clear` | `highlight`、`stop`、`start`、`finish`、`spawn`、`count`、`note`、`stamp` で変えた姿を戻す。`start` で出した隠しノードは、また隠れる。寄り、明るさ、案、図は変えない | — |
 | `wait` | 書いた秒だけ待つ | — |
 | `run` | `motions.yaml` の組み合わせを使う | 中の部品ごと |
 
