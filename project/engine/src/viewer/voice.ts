@@ -1,4 +1,5 @@
 // owldex-impl: viewer.silent-voice
+// owldex-impl: discussion.voice-together
 import type { Clock } from "./clock.ts";
 
 /** これより小さいずれ（場面の時刻の秒）は、時計を動かさない */
@@ -28,6 +29,8 @@ export class Voice {
   #next: number | null = null;
   /** 最後に鳴らそうとした声が、鳴らなかったか */
   silent = false;
+  /** 最後に鳴らそうとした声を、ブラウザーが自動再生として断ったか */
+  refused = false;
 
   constructor(clips: ArrayLike<Audio>) {
     this.#clips = clips;
@@ -49,6 +52,7 @@ export class Voice {
     if (flowing) clock.seek(line.start);
     this.#next++;
     this.#line = line;
+    this.refused = false;
     const audio = this.#audio(line);
     if (!audio) return;
     audio.currentTime = clock.now() - line.start;
@@ -66,7 +70,9 @@ export class Voice {
         // 鳴り始める前に、こちらから止めたときにも失敗する
         if (error.name === "AbortError") return;
         this.silent = true;
-        if (this.#line === line) clock.go();
+        if (this.#line !== line) return;
+        this.refused = error.name === "NotAllowedError";
+        clock.go();
       },
     );
   }

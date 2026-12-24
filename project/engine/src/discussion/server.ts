@@ -14,6 +14,7 @@ const WAITED: Saved = {
   scene: "",
   time: 0,
   ended: true,
+  switched: false,
   own: { zoom: 1, x: 0, y: 0 },
   all: false,
   rate: 1,

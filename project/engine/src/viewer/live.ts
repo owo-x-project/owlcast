@@ -12,6 +12,8 @@ export type Saved = {
   time: number;
   /** 場面の終わりまで再生して止まっているか */
   ended: boolean;
+  /** 台詞が替えた案を見せているか */
+  switched: boolean;
   own: { zoom: number; x: number; y: number };
   all: boolean;
   rate: number;
@@ -64,11 +66,12 @@ export function mayReload(now: { playing: boolean; card: boolean; hidden: boolea
 export function readSaved(text: string | null): Saved | null {
   try {
     const saved = JSON.parse(text ?? "null");
-    const { item, scene, time, ended, own, all, rate, options, seen, cards, opened } = saved;
+    const { item, scene, time, ended, switched, own, all, rate, options, seen, cards, opened } =
+      saved;
     const right =
       every("string", [item, scene]) &&
       every("number", [time, rate, own.zoom, own.x, own.y]) &&
-      every("boolean", [ended, all]) &&
+      every("boolean", [ended, switched, all]) &&
       [seen, cards].every((list) => Array.isArray(list) && every("string", list)) &&
       [options, opened].every(
         (names) =>

@@ -6,6 +6,7 @@ import { exportHtml } from "../src/export/html.ts";
 import type { Guide } from "../src/model/types.ts";
 import { stateAt } from "../src/timeline/timeline.ts";
 import { Clock } from "../src/viewer/clock.ts";
+import { readSaved, resume, type Saved } from "../src/viewer/live.ts";
 import type { Page } from "../src/viewer/page.ts";
 import { Playback } from "../src/viewer/playback.ts";
 import { Voice } from "../src/viewer/voice.ts";
@@ -57,7 +58,7 @@ function playbackIn(discussing: boolean, guides: Guide[]) {
   const page: Page = JSON.parse(script.slice("globalThis.page=".length, -assets.script.length - 1));
   const real = { seconds: 100 };
   const clock = new Clock(() => real.seconds);
-  const played = { count: 0 };
+  const played = { count: 0, error: "NotAllowedError" };
   const audio = {
     currentTime: 0,
     playbackRate: 1,
@@ -67,7 +68,7 @@ function playbackIn(discussing: boolean, guides: Guide[]) {
       played.count++;
       return {
         then: (_: unknown, refused: (error: DOMException) => void) =>
-          refused(new DOMException("", "NotAllowedError")),
+          refused(new DOMException("", played.error)),
       } as unknown as Promise<void>;
     },
     pause: () => {},
@@ -89,7 +90,7 @@ function playbackIn(discussing: boolean, guides: Guide[]) {
     return `${guide}/${item}/${scene.id}`;
   };
   const option = () => stateAt(playback.compiled, clock.now()).option;
-  return { playback, real, clock, run, place, option, played };
+  return { playback, real, clock, run, place, option, played, live: page.live! };
 }
 const at = (playback: Playback, place: string) =>
   playback.scenes.findIndex(({ guide, item, scene }) => `${guide}/${item}/${scene.id}` === place);
@@ -298,4 +299,200 @@ test("カードを開くと止まり、閉じると続きから進む。始め�
   playback.pause();
   playback.release(); // 閉じた後に、もう一度呼ばれても動かさない
   assert.ok(!clock.playing);
+});
+
+// owldex-test: discussion.no-interruption
+test("終わりまで再生して止まったときだけ、図を終えたことになる", () => {
+  const { playback, real, clock, run } = playbackIn(true, [guideOf("甲")]);
+  assert.equal(playback.ended, false);
+  playback.play();
+  assert.equal(playback.ended, false);
+  run();
+  assert.equal(playback.ended, true);
+  // 止めたまま案を選んでも、カードを開いて閉じても、終えたまま
+  playback.choose("large");
+  playback.hold();
+  playback.release();
+  assert.equal(playback.ended, true);
+  // 頭から見直すか、ほかの所に移れば、途中になる
+  playback.play();
+  assert.equal(playback.ended, false);
+  run();
+  playback.replayLine();
+  assert.equal(playback.ended, false);
+  run();
+  playback.open(playback.current);
+  assert.equal(playback.ended, false);
+  // 終わりを過ぎていても、気づく前に人が止めたなら、途中で止めている
+  playback.play();
+  real.seconds += 1.1;
+  playback.pause();
+  assert.ok(clock.now() > playback.compiled.seconds);
+  assert.equal(playback.ended, false);
+});
+
+// owldex-test: discussion.no-interruption
+test("場面が 2 つある図は、場面の間で止めても、終えたことにならない", () => {
+  const { playback, real } = playbackIn(true, [guideOf("甲")]);
+  playback.open(at(playback, "0/second/a"));
+  playback.play();
+  real.seconds += 1.1;
+  playback.tick();
+  playback.pause();
+  assert.deepEqual([playback.ended, playback.seen.size], [false, 0]);
+});
+
+// owldex-test: discussion.voice-together
+test("自動で始めた図の声を断られたら、図の頭で止め、人が押し直せば進む", () => {
+  const { playback, run, place, clock } = playbackIn(true, [guideOf("甲")]);
+  playback.autoplay(at(playback, "0/second/a"));
+  assert.deepEqual(run(), ["0/second/a"]);
+  assert.deepEqual([clock.now(), playback.ended, playback.silent], [0, false, false]);
+  assert.equal(playback.seen.size, 0);
+  playback.play();
+  assert.deepEqual(run(), ["0/second/a", "0/second/b"]);
+  assert.deepEqual([place(), playback.ended, playback.silent], ["0/second/b", true, true]);
+});
+
+// owldex-test: discussion.voice-together
+test("自動で始めた図の途中の場面で断られても、図の頭に戻す", () => {
+  const { playback, run, place, clock, played } = playbackIn(true, [guideOf("甲")]);
+  played.error = "NotSupportedError";
+  playback.autoplay(at(playback, "0/second/a"));
+  playback.tick();
+  played.error = "NotAllowedError";
+  assert.deepEqual(run(), ["0/second/a", "0/second/b", "0/second/a"]);
+  assert.deepEqual([place(), clock.now(), playback.ended], ["0/second/a", 0, false]);
+});
+
+// owldex-test: discussion.voice-together
+test("自動で始めた後に、人が止めて押し直すか、図を選べば、断られても進む", () => {
+  const { playback, run } = playbackIn(true, [guideOf("甲")]);
+  playback.autoplay(0);
+  playback.pause();
+  playback.play();
+  assert.deepEqual(run(), ["0/first/a"]);
+  assert.equal(playback.ended, true);
+  playback.autoplay(0);
+  playback.open(at(playback, "0/other/a"));
+  run();
+  assert.equal(playback.ended, true);
+});
+
+// owldex-test: discussion.voice-together
+test("自動で始めた図は、断られたのでなければ、声が鳴らなくても、声がなくても終わりまで進む", () => {
+  const { playback, run, played } = playbackIn(true, [guideOf("甲")]);
+  // 前の図の声が断られたことを引きずらない
+  playback.play();
+  run();
+  played.error = "NotSupportedError";
+  playback.autoplay(at(playback, "0/second/a"));
+  assert.deepEqual(run(), ["0/second/a", "0/second/b"]);
+  assert.equal(playback.ended, true);
+  playback.play();
+  run();
+  for (const { scene } of playback.scenes) for (const line of scene.lines) line.clip = -1;
+  played.error = "NotAllowedError";
+  playback.autoplay(at(playback, "0/other/a"));
+  assert.deepEqual(run(), ["0/other/a"]);
+  assert.equal(playback.ended, true);
+});
+
+/** 置いてから、読み込み直したページで当て直す。change は、その間に変わったもの */
+function reloaded(before: ReturnType<typeof playbackIn>, after: Guide, change?: Partial<Saved>) {
+  const text = JSON.stringify({
+    ...before.playback.saved,
+    own: { zoom: 1, x: 0, y: 0 },
+    all: false,
+    cards: [],
+    opened: before.live,
+    ...change,
+  });
+  const saved = readSaved(text);
+  assert.ok(saved, text);
+  const next = playbackIn(true, [after]);
+  next.playback.restore(resume(next.live, Object.keys(next.live), saved), saved);
+  return next;
+}
+
+// owldex-test: discussion.keep-place
+test("途中で止めて読み込み直しても、場面、時刻、速さ、案、見終わった印が戻る", () => {
+  const before = playbackIn(true, [guideOf("甲")]);
+  before.playback.play();
+  before.run();
+  before.playback.choose("large");
+  before.playback.open(at(before.playback, "0/second/b"));
+  before.clock.rate = 1.5;
+  before.playback.play();
+  before.real.seconds += 0.4;
+  before.playback.pause();
+  const { playback, place, clock, option } = reloaded(before, guideOf("甲"));
+  assert.deepEqual([place(), clock.now(), clock.rate], ["0/second/b", before.clock.now(), 1.5]);
+  assert.deepEqual([clock.playing, playback.ended, option()], [false, false, "large"]);
+  assert.deepEqual([...playback.seen], ["0/first"]);
+});
+
+// owldex-test: discussion.keep-place
+test("見終わって止まっていれば、読み込み直しても見終わったままで、台詞が替えた案に戻らない", () => {
+  const before = playbackIn(true, [guideOf("甲", SWITCHING)]);
+  before.playback.open(1);
+  before.playback.play();
+  before.run();
+  before.playback.open(1);
+  before.playback.play();
+  before.run();
+  const { playback, clock, option } = reloaded(before, guideOf("甲", SWITCHING));
+  assert.deepEqual([playback.ended, clock.playing, option()], [true, false, "small"]);
+  assert.equal(clock.now(), playback.compiled.seconds);
+});
+
+// owldex-test: discussion.keep-place
+test("台詞が案を替えた後で止めても、見せている案は、選び直したかどうかも含めて変わらない", () => {
+  for (const chosen of [null, "small"]) {
+    const before = playbackIn(true, [guideOf("甲", SWITCHING)]);
+    before.playback.open(1);
+    before.playback.play();
+    before.real.seconds += 1.6;
+    before.playback.tick();
+    before.playback.pause();
+    if (chosen) before.playback.choose(chosen);
+    const { option } = reloaded(before, guideOf("甲", SWITCHING));
+    assert.equal(option(), before.option());
+    assert.equal(option(), chosen ?? "large");
+  }
+});
+
+// owldex-test: discussion.keep-place
+test("止めている図が差し替わったら、新しい図の頭にし、速さと案は残す", () => {
+  const before = playbackIn(true, [guideOf("甲")]);
+  before.playback.choose("large");
+  before.clock.rate = 2;
+  before.clock.seek(0.5);
+  const { place, clock, option } = reloaded(before, guideOf("乙"));
+  assert.deepEqual([place(), clock.now(), clock.rate], ["0/first/a", 0, 2]);
+  assert.equal(option(), "large");
+});
+
+// owldex-test: discussion.keep-place
+test("声の長さが変わっても場面からはみ出さず、なくなった場面と案は使わない", () => {
+  const before = playbackIn(true, [guideOf("甲")]);
+  const long = reloaded(before, guideOf("甲"), { time: 99 });
+  assert.equal(long.clock.now(), long.playback.compiled.seconds);
+  const ended = reloaded(before, guideOf("甲"), { time: 0.5, ended: true });
+  assert.equal(ended.clock.now(), ended.playback.compiled.seconds);
+  const gone = reloaded(before, guideOf("甲"), {
+    item: "second",
+    scene: "gone",
+    time: 0.5,
+    options: { 0: "gone" },
+  });
+  assert.deepEqual([gone.place(), gone.clock.now()], ["0/second/a", 0]);
+  assert.equal(gone.option(), "small");
+});
+
+// owldex-test: discussion.keep-place
+test("置いたものがなければ、最後の図の頭で止める", () => {
+  const { playback, place, clock, live } = playbackIn(true, [guideOf("甲")]);
+  playback.restore(resume(live, Object.keys(live), null), null);
+  assert.deepEqual([place(), clock.now(), clock.playing], ["0/other/a", 0, false]);
 });

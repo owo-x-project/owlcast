@@ -10,6 +10,7 @@ const saved = (change: Partial<Saved> = {}): Saved => ({
   scene: "main",
   time: 4.5,
   ended: false,
+  switched: false,
   own: { zoom: 2, x: 30, y: -10 },
   all: true,
   rate: 1.5,

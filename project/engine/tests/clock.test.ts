@@ -209,6 +209,44 @@ test("ブラウザーが声を止めても、時計は進む", async () => {
   assert.equal(clock.now(), 12);
 });
 
+// owldex-test: discussion.voice-together
+test("最後の声が NotAllowedError で断られたかを持ち、ほかの失敗と、次に鳴らす文では持たない", async () => {
+  const { clock } = manual();
+  let error = "NotAllowedError";
+  const audio = fakeAudio(() => Promise.reject(new DOMException("", error)));
+  const voice = new Voice([audio]);
+  const start = async (line = LINE) => {
+    voice.stop();
+    clock.seek(10);
+    clock.play();
+    voice.follow(clock, [line]);
+    await Promise.resolve();
+    return [voice.refused, voice.silent];
+  };
+  assert.deepEqual(await start(), [true, true]);
+  // 声のない文に移れば、前に断られたことは残らない
+  assert.deepEqual(await start({ ...LINE, clip: 9 }), [false, true]);
+  error = "NotSupportedError";
+  assert.deepEqual(await start(), [false, true]);
+  voice.silent = false;
+  error = "AbortError";
+  assert.deepEqual(await start(), [false, false]);
+});
+
+// owldex-test: discussion.voice-together
+test("止めた後に届いた断りは、次の声が断られたことにしない", async () => {
+  const { clock } = manual();
+  const voice = new Voice([
+    fakeAudio(() => Promise.reject(new DOMException("", "NotAllowedError"))),
+  ]);
+  clock.seek(10);
+  clock.play();
+  voice.follow(clock, [LINE]);
+  voice.stop();
+  await Promise.resolve();
+  assert.equal(voice.refused, false);
+});
+
 test("文が替わると前の声を止め、間では何も鳴らさない", () => {
   const { real, clock } = manual();
   const [first, second] = [fakeAudio(), fakeAudio()];
