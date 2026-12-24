@@ -1,13 +1,25 @@
 // owldex-impl: viewer.subtitle
 // owldex-impl: viewer.self-evident
+// owldex-impl: discussion.growing-page
+// owldex-impl: discussion.no-interruption
+// owldex-impl: discussion.keep-place
 import type { Line } from "../model/types.ts";
-import { choicesOf, optionsOf } from "../timeline/events.ts";
+import { choicesOf, listedItems, optionsOf } from "../timeline/events.ts";
 import { type Look, lookAt } from "../timeline/look.ts";
 import { hasNotes, SCENE_GAP } from "../timeline/timeline.ts";
 import { BoardView, html } from "./board.ts";
-import { Cards } from "./cards.ts";
+import { Cards, openedMarks } from "./cards.ts";
 import { Clock } from "./clock.ts";
 import { FigureView, iconElement } from "./figure.ts";
+import {
+  afterAsking,
+  nextFigure,
+  readSaved,
+  resume,
+  SAVED,
+  type Saved,
+  versionChanged,
+} from "./live.ts";
 import type { Page, PageScene } from "./page.ts";
 import { Playback } from "./playback.ts";
 import type { Player } from "./player.ts";
@@ -28,13 +40,20 @@ const BASIS: Record<string, string> = {
 };
 
 const clock = new Clock(() => performance.now() / 1000);
-const playback = new Playback(page.guides, clock, new Voice(document.querySelectorAll("audio")));
+const playback = new Playback(
+  page.guides,
+  clock,
+  new Voice(document.querySelectorAll("audio")),
+  !!page.live,
+);
 let view: FigureView | BoardView | null = null;
 let board: BoardView | null = null;
 /** 今描いてある図と、重ねた表の名前。場面を移ったら、どちらも作り直す */
 let drawn: { visit: number; figure: string; board?: string } | null = null;
 /** 今の場面の、すべての文を出しているか */
 let all = false;
+/** 壁打ちで、開いたことのある図と、そのときの版 */
+let opened: Saved["opened"] = {};
 
 const player: Player = {
   hold() {
@@ -44,6 +63,8 @@ const player: Player = {
   release() {
     playback.release();
     draw();
+    // 閉じるのに続けて再生や移動をすることがあるので、押したときの動きが済んでから確かめる
+    queueMicrotask(followUp);
   },
   openScene(name) {
     const { scenes, place } = playback;
@@ -94,6 +115,7 @@ function build(state: Look) {
 function draw() {
   const state = lookAt(playback.compiled, clock.now(), calm.matches);
   const { place } = playback;
+  if (page.live) opened[place.item] = page.live[place.item];
   if (place.guide !== shownGuide) {
     shownGuide = place.guide;
     cards.remove();
@@ -373,6 +395,7 @@ function tick() {
   if (!clock.playing) return;
   playback.tick();
   draw();
+  if (playback.ended) followUp();
 }
 function animate() {
   tick();
@@ -382,8 +405,84 @@ addEventListener("resize", draw);
 // 裏に回したタブでは requestAnimationFrame が止まるので、声が途切れないよう別に進める
 setInterval(tick, 200);
 
+/** マウスか指で押しているか。読み込み直すと、つかんでいるものを失う */
+let pressed = false;
+let asking = false;
+/** 壁打ちのページで、版が変わったかを聞き、切りのよい所なら、読み込み直すか次の図へ続ける */
+async function followUp() {
+  if (!page.live || asking) return;
+  asking = true;
+  const changed = await versionChanged(document.documentElement.dataset.version ?? "");
+  const now = { playing: clock.playing, card: cards.isOpen, hidden: document.hidden, pressed };
+  const next = nextFigure(page.live, listedItems(page.guides[0]), opened);
+  const { reload, play } = afterAsking(now, changed, playback.ended, next);
+  // 読み込み直しを呼んだ後も、しばらく動く。asking を戻さず、2 度目を呼ばない
+  if (reload) return reloadPage();
+  asking = false;
+  if (play !== null) autoplay(play);
+}
+
+function autoplay(item: string) {
+  playback.autoplay(firstOf(0, item));
+  draw();
+}
+
+function reloadPage() {
+  const saved: Saved = {
+    ...playback.saved,
+    own: view instanceof FigureView ? view.ownNow() : { zoom: 1, x: 0, y: 0 },
+    all,
+    cards: [...openedMarks(page.guides[0])],
+    opened,
+  };
+  try {
+    sessionStorage.setItem(SAVED, JSON.stringify(saved));
+  } catch {
+    // 使えなければ、初めて開いたときと同じに出る
+  }
+  location.reload();
+}
+
+function takeSaved(): Saved | null {
+  try {
+    const text = sessionStorage.getItem(SAVED);
+    sessionStorage.removeItem(SAVED);
+    return readSaved(text);
+  } catch {
+    return null;
+  }
+}
+
+/** 壁打ちのページを、読み込み直す前の続きから出す */
+function resumePage(live: Record<string, string>) {
+  const saved = takeSaved();
+  const to = resume(live, listedItems(page.guides[0]), saved);
+  opened = to.opened;
+  playback.restore(to, saved);
+  for (const mark of saved?.cards ?? []) openedMarks(page.guides[0]).add(mark);
+  all = saved?.all ?? false;
+  for (const option of rate.options) option.selected = Number(option.value) === clock.rate;
+  draw();
+  if (saved && to.at === "kept" && view instanceof FigureView) view.moveTo(saved.own);
+  if (to.play) {
+    const start = () => autoplay(to.item);
+    // 読み込み直す間に隠れたら、出るまで始めない
+    if (document.hidden) document.addEventListener("visibilitychange", start, { once: true });
+    else start();
+  }
+
+  for (const type of ["pointerdown", "pointermove", "pointerup", "pointercancel"] as const) {
+    addEventListener(type, ({ buttons }) => {
+      pressed = !!(buttons & 1);
+    });
+  }
+  setInterval(followUp, 1000);
+  document.addEventListener("visibilitychange", followUp);
+}
+
 toc = buildGuide();
-draw();
+if (page.live) resumePage(page.live);
+else draw();
 animate();
 
 // 見た目を確かめる道具が、決まった時刻の姿を出すのに使う

@@ -1,5 +1,6 @@
 // owldex-impl: discussion.no-interruption
 // owldex-impl: discussion.keep-place
+// owldex-impl: discussion.stop
 // 壁打ちのページを読み込み直すときに、どこを、どう出すかを決める。DOM を使わない。
 
 /** 読み込み直す間だけ、Saved を置く sessionStorage の名前 */
@@ -58,8 +59,36 @@ export function resume(
   return show(saved.item, same.includes(saved.item) ? "kept" : "start", false);
 }
 
-export function mayReload(now: { playing: boolean; card: boolean; hidden: boolean }): boolean {
-  return !now.playing && !now.card && !now.hidden;
+/** pressed は、図のドラッグも含めて、マウスか指で押している間か */
+type Now = { playing: boolean; card: boolean; hidden: boolean; pressed: boolean };
+
+export function mayReload(now: Now): boolean {
+  return !now.playing && !now.card && !now.hidden && !now.pressed;
+}
+
+/** 版を聞いた後にすること。play は、頭から再生する図。next は nextFigure の答え */
+export function afterAsking(
+  now: Now,
+  changed: boolean,
+  ended: boolean,
+  next: string | null,
+): { reload: boolean; play: string | null } {
+  const may = mayReload(now);
+  return { reload: may && changed, play: may && !changed && ended ? next : null };
+}
+
+/** サーバーの版が、開いているページの版 from と違うか。答えがないか、page.html が消えていれば、違わないとみなす */
+export async function versionChanged(
+  from: string,
+  ask = () => fetch("/version"),
+): Promise<boolean> {
+  try {
+    const reply = await ask();
+    const version = reply.ok && (await reply.text());
+    return !!version && version !== from;
+  } catch {
+    return false;
+  }
 }
 
 /** 置いたものを読む。読めないか、形が違えば、置いたものがないとして扱う */

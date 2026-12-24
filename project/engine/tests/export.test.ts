@@ -57,7 +57,9 @@ test("外から何も読み込まない", () => {
   const css = page.inside.find(({ type }) => type === "text/css")!.body;
   assert.doesNotMatch(css, /@import|url\(/);
   const js = page.inside.find(({ type }) => type === "text/javascript")!.body;
-  assert.doesNotMatch(js, /\bfetch\(|XMLHttpRequest|\bimport\(/);
+  // 版を聞くのは、page.live のある壁打ちのページだけ
+  const others = js.replace('fetch("/version")', "");
+  assert.doesNotMatch(others, /\bfetch\(|XMLHttpRequest|\bimport\(/);
   // 残る URL は、読み込まない SVG の名前空間だけ
   assert.deepEqual(
     [...new Set((css + js).match(/https?:\/\/[^"'`\s]+/g))],
