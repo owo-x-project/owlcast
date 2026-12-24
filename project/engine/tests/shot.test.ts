@@ -284,6 +284,60 @@ test("案で姿の変わる場面は、案ごとに作る", async () => {
   rmSync(dir, { recursive: true });
 });
 
+/** 案のある項目と、案のない項目を持つ解説。name は、案のある項目の案の名前 */
+function ownOptions(name = "まとめる"): Guide {
+  const item = small("scripts/item.yaml");
+  const { guide, problems } = loadFiles({
+    "demo/guide.yaml": small("guide.yaml").replace("[item]", "[item, own]"),
+    "demo/scripts/own.yaml":
+      item.replace("figure: map", "figure: plan") +
+      `options:\n  - {id: small, name: ${name}}\n  - {id: large, name: 分ける}\n`,
+    "demo/figures/plan.small.yaml": small("figures/map.yaml"),
+    "demo/figures/plan.large.yaml":
+      "type: diagram\nextends: map\nnodes:\n  - {id: d, at: [880, 400], label: 控え}\n",
+  });
+  assert.deepEqual(problems, []);
+  return guide!;
+}
+
+// owldex-test: guide.compare-options
+test("案のある項目だけ、案ごとに画像を作る", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "owlcast-test-"));
+  const { asked, sheets, open } = fakeBrowser();
+  await makeShots(ownOptions(), "demo", seconds, dir, [], open);
+  assert.deepEqual(
+    asked.map(([scene, , option]) => [scene, option]),
+    [
+      [0, null],
+      [0, null],
+      [1, "small"],
+      [1, "small"],
+      [1, "large"],
+      [1, "large"],
+    ],
+  );
+  assert.deepEqual(sheets, [
+    [
+      ...labels("one", 2),
+      ...["まとめる", "分ける"].flatMap((name) => [`own/one 1 ${name}`, `own/one 2 ${name}`]),
+    ],
+  ]);
+  rmSync(dir, { recursive: true });
+});
+
+test("項目の案の名前を変えると、その項目の画像だけを作り直す", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "owlcast-test-"));
+  const { asked, open } = fakeBrowser();
+  await makeShots(ownOptions(), "demo", seconds, dir, [], open);
+  asked.length = 0;
+  await makeShots(ownOptions("1 か所に置く"), "demo", seconds, dir, [], open);
+  assert.deepEqual(
+    asked.map(([scene]) => scene),
+    [1, 1, 1, 1],
+  );
+  rmSync(dir, { recursive: true });
+});
+
 /** 文 7 つの場面と、文 6 つの場面。change で台本を書き換える */
 const thirteenLines = (change = (text: string) => text) =>
   twoScenes((text) => {

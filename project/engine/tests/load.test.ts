@@ -8,7 +8,7 @@ import { cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } fr
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "vitest";
-import { checkReadable } from "../src/check/check.ts";
+import { checkGuide, checkReadable } from "../src/check/check.ts";
 import { loadGuide } from "../src/model/load.ts";
 import { GUIDES, loadChanged, loadFiles, orderSystem, script, small } from "./guides.ts";
 
@@ -312,6 +312,175 @@ test("案にない名前の図と、図のない案は問題になる", () => {
       "demo/scripts/item.yaml": script(["show: plan"]),
     },
     /plan\.small\.yaml:1: .*large/,
+  );
+});
+
+const own = (...ids: string[]) =>
+  `options:\n${ids.map((id) => `  - {id: ${id}, name: ${id} の案}\n`).join("")}`;
+/** 項目を 2 つ持つ解説。queue と notice に、それぞれの台本を渡す */
+const topics = (
+  queue: string,
+  notice: string,
+  files: Record<string, string> = {},
+): Record<string, string> => ({
+  "demo/guide.yaml": small("guide.yaml").replace("[item]", "[item, queue, notice]"),
+  "demo/scripts/queue.yaml": queue,
+  "demo/scripts/notice.yaml": notice,
+  ...files,
+});
+const showing = (figure: string, ...lines: string[][]) =>
+  script(...lines).replace("figure: map", `figure: ${figure}`);
+const child = (id: string) =>
+  `type: diagram\nextends: map\nnodes:\n  - {id: ${id}, at: [880, 400], label: 控え}\n`;
+const QUEUE = {
+  "demo/figures/queue.one.yaml": child("d"),
+  "demo/figures/queue.two.yaml": child("e"),
+};
+
+// owldex-test: guide.compare-options
+test("項目ごとに違う案を持てる", () => {
+  const { guide, problems } = loadFiles(
+    topics(
+      showing("queue", ["option: two"], ["spotlight: e"]) + own("one", "two"),
+      showing("notice", ["option: chat"], ["spotlight: b"]) + own("mail", "chat"),
+      {
+        ...QUEUE,
+        "demo/figures/notice.mail.yaml": child("d"),
+        "demo/figures/notice.chat.yaml": child("e"),
+        "demo/risks.yaml": "late:\n  title: 遅れ\n  text: 遅れる\n  at: [queue.e]\n",
+      },
+    ),
+  );
+  assert.deepEqual(problems, []);
+  assert.deepEqual(guide!.items.queue.options, [
+    { id: "one", name: "one の案" },
+    { id: "two", name: "two の案" },
+  ]);
+  // 項目の案の図も、使われていないことにならず、画面の部品も光る
+  assert.deepEqual(
+    checkGuide(guide!, () => 3),
+    [],
+  );
+});
+
+test("台本の案は、図のファイルの名前と、表の列と、マークにも使える", () => {
+  const files = (at: string, option: string) =>
+    topics(
+      showing("queue", ["show: list"], ["highlight: r"]) + own("one", "two"),
+      showing("map", ["focus: a"]),
+      {
+        ...QUEUE,
+        "demo/figures/list.yaml":
+          `type: table\ntitle: 表\ncolumns:\n  - {id: x, label: 列, option: ${option}}\n` +
+          "rows:\n  - {id: r, label: 行, cells: [値]}\n",
+        "demo/risks.yaml": `late:\n  title: 遅れ\n  text: 遅れる\n  at: [${at}]\n`,
+      },
+    );
+  assert.deepEqual(problemsOf(files("queue.e", "two")), []);
+  expectOne(files("queue.z", "two"), /risks\.yaml:4: .*queue\.z/);
+  expectOne(files("queue.e", "tow"), /list\.yaml:4: 案が見つかりません：tow/);
+  expectOne(
+    { ...files("queue.e", "two"), "demo/figures/queue.three.yaml": MAP },
+    /queue\.three\.yaml:1: 案が見つかりません：three/,
+  );
+});
+
+test("同じ図を案の違う項目で出すと、足りない案を項目ごとに見つける", () => {
+  const files = topics(
+    showing("queue", ["focus: a"]) + own("one", "two"),
+    showing("map", ["show: queue"]) + own("one", "mail", "chat"),
+    QUEUE,
+  );
+  expectOne(files, /queue\.one\.yaml:1: 図のない案があります（.*）：mail、chat$/);
+  assert.deepEqual(problemsOf({ ...files, "demo/figures/queue.yaml": MAP }), []);
+  // どちらの項目でも足りなければ、項目ごとに出す
+  const { "demo/figures/queue.two.yaml": _, ...one } = files;
+  const problems = problemsOf(one);
+  assert.deepEqual(
+    problems.map((p) => p.split("：").at(-1)),
+    ["mail、chat", "two"],
+    JSON.stringify(problems),
+  );
+});
+
+test("案のない項目で、案の付いた図しかなければ問題になる", () => {
+  const files = topics(
+    showing("queue", ["focus: a"]) + own("one", "two"),
+    showing("queue", ["focus: a"]),
+    QUEUE,
+  );
+  expectOne(
+    files,
+    /queue\.one\.yaml:1: 案のない項目で出す図がありません（queue\.yaml .*）：notice$/,
+  );
+});
+
+test("台本の動きで、ほかの項目の案へは切り替えられない", () => {
+  const files = topics(
+    showing("queue", ["option: mail"]) + own("one", "two"),
+    showing("map", ["focus: a"]) + own("mail"),
+    QUEUE,
+  );
+  expectOne(files, /queue\.yaml:8: 案が見つかりません：mail/);
+  // 台本に案があれば、guide.yaml の案へも切り替えられない
+  expectOne(
+    { ...files, "demo/guide.yaml": files["demo/guide.yaml"] + own("mail") },
+    /queue\.yaml:8: 案が見つかりません：mail/,
+  );
+});
+
+test("使う項目にない案へ切り替える run は問題になる", () => {
+  const files = (run: string) =>
+    topics(
+      showing("queue", ["focus: a"], [run]) + own("one", "two"),
+      showing("map", ["focus: a"], ["run: outer"]) + own("mail", "chat"),
+      {
+        ...QUEUE,
+        "demo/motions.yaml": "outer:\n  - run: swap\nswap:\n  - sequence: [{option: chat}]\n",
+      },
+    );
+  assert.deepEqual(problemsOf(files("focus: b")), []);
+  for (const run of ["run: swap", "run: outer", "sequence: [{wait: 1}, {run: outer}]"]) {
+    expectOne(files(run), /queue\.yaml:11: この項目にない案です：chat$/);
+  }
+  // どの項目にもない案は、motions.yaml だけの問題になる
+  expectOne(
+    { ...files("run: swap"), "demo/motions.yaml": "outer: [{focus: a}]\nswap:\n  - option: cat\n" },
+    /motions\.yaml:3: 案が見つかりません：cat/,
+  );
+});
+
+test("台本の options を書き間違えても、図のファイルの名前は問題にしない", () => {
+  const files = (options: string) =>
+    topics(showing("queue", ["option: two"]) + options, showing("map", ["focus: a"]), QUEUE);
+  expectOne(files(own("one", "Two")), /queue\.yaml:11: 名前に/);
+  expectOne(files(own("one", "two", "two")), /queue\.yaml:12: 名前が重なっています：two/);
+  expectOne(files("options: []\n"), /queue\.yaml:9: 1 つ以上書いてください/);
+  // YAML として読めなければ、案があるかだけを見る
+  expectOne(files(own("one", "two").replace("}", "")), /queue\.yaml:\d+: YAML として読めません/);
+  const problems = problemsOf(files('broken: "\n'));
+  assert.deepEqual(
+    problems.map((p) => p.split("：")[0].replace(/:\d+/, "")),
+    [
+      "figures/queue.one.yaml: 案が見つかりません",
+      "figures/queue.two.yaml: 案が見つかりません",
+      "scripts/queue.yaml: YAML として読めません",
+    ],
+    JSON.stringify(problems),
+  );
+});
+
+// owldex-test: check.all-problems
+test("方針を読めず、台本の option がどの図にもない案でも、検査は途中で止まらない", () => {
+  const { problems, readable } = loadFiles({
+    "demo/guide.yaml": small("guide.yaml").replace("kind:", "knd:"),
+    "demo/figures/plan.small.yaml": MAP,
+    "demo/scripts/item.yaml": showing("plan", ["option: smal"], ["focus: a"]),
+  });
+  assert.equal(problems.length, 2, JSON.stringify(problems));
+  assert.deepEqual(
+    checkReadable(readable, () => 3),
+    [],
   );
 });
 

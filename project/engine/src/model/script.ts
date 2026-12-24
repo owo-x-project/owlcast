@@ -18,7 +18,7 @@ import {
   speech,
   text,
 } from "./parse.ts";
-import type { Item, Line, Motion, Speaker } from "./types.ts";
+import type { Item, Line, Motion, Option, Speaker } from "./types.ts";
 
 /** 名前を指せるもの。読めていないものは undefined で、確かめない */
 export type Names = {
@@ -136,21 +136,33 @@ const line =
     return read;
   };
 
+export const optionList: Parse<Option[]> = distinct(list(object({ id: name, name: text })));
+
+/** 台本の options だけを読む。書いていなければ null */
+export const scriptOptions: Parse<Option[] | null> = (node, source) =>
+  isMap(node) && node.has("options")
+    ? filled(optionList)(node.get("options", true) as Node, source)
+    : null;
+
+/** names.options は、この項目の案 */
 export const script = (names: Names): Parse<Item> =>
-  object({
-    title: text,
-    scenes: filled(
-      distinct(
-        list(
-          object(
-            {
-              id: name,
-              figure: oneOf("図", names.figures),
-              lines: filled(list(line(names))),
-            },
-            { evidence: distinct(list(oneOf("根拠", names.evidence))) },
+  object(
+    {
+      title: text,
+      scenes: filled(
+        distinct(
+          list(
+            object(
+              {
+                id: name,
+                figure: oneOf("図", names.figures),
+                lines: filled(list(line(names))),
+              },
+              { evidence: distinct(list(oneOf("根拠", names.evidence))) },
+            ),
           ),
         ),
       ),
-    ),
-  });
+    },
+    { options: filled(optionList) },
+  );

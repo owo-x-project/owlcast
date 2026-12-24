@@ -196,6 +196,67 @@ test("台詞が案を替えた後でも、見る人が替えられる。場面�
   assert.equal(option(), "small");
 });
 
+/** 始めの 2 項目が、どちらも before と after を、別の意味で持つ */
+function ownOptions(title: string) {
+  const guide = guideOf(title);
+  for (const [item, name] of [
+    ["first", "置き場"],
+    ["second", "知らせ方"],
+  ]) {
+    guide.items[item].options = [
+      { id: "before", name: `前の${name}` },
+      { id: "after", name: `後の${name}` },
+    ];
+  }
+  return guide;
+}
+
+// owldex-test: viewer.options
+test("項目の案は項目ごとに覚え、案の名前が同じでも混ざらない", () => {
+  const { playback, option } = playbackOf(ownOptions("甲"), ownOptions("乙"));
+  const seen = (place: string) => {
+    playback.open(at(playback, place));
+    return option();
+  };
+  assert.equal(option(), "before");
+  playback.choose("after");
+  assert.equal(option(), "after");
+  assert.equal(seen("0/second/a"), "before");
+  assert.equal(seen("1/first/a"), "before");
+  // 案のない項目では、解説の案を使う
+  assert.equal(seen("0/deep/a"), "small");
+  playback.open(at(playback, "0/second/a"));
+  playback.choose("after");
+  playback.open(at(playback, "0/first/a"));
+  playback.choose("before");
+  // 同じ項目の、次の場面へは引き継ぐ
+  assert.equal(seen("0/second/b"), "after");
+});
+
+// 案のボタンは、この単位が変わったときに作り直す。変わらないと、前の項目のボタンが残る
+test("案を覚える単位は、選べる案の違う項目へ移ると変わり、同じ案の間は変わらない", () => {
+  const { playback } = playbackOf(ownOptions("甲"), ownOptions("乙"));
+  const keys = playback.scenes.map((_, i) => {
+    playback.open(i);
+    return playback.optionKey;
+  });
+  // first、second の 2 場面、deep の 2 場面、other を、解説ごとに
+  const [first, second, same, deep, ...rest] = keys;
+  assert.equal(second, same);
+  assert.deepEqual(rest.slice(0, 2), [deep, deep]);
+  assert.equal(new Set([first, second, deep, ...rest.slice(2, 6)]).size, 6);
+});
+
+test("解説の案は、案のない項目どうしで引き継ぐ", () => {
+  const { playback, option } = playbackOf(ownOptions("甲"));
+  playback.open(at(playback, "0/deep/a"));
+  playback.choose("large");
+  playback.open(at(playback, "0/first/a"));
+  assert.equal(option(), "before");
+  playback.open(at(playback, "0/other/a"));
+  assert.equal(option(), "large");
+});
+
 // owldex-test: viewer.annotations
 test("カードを開くと止まり、閉じると続きから進む。始めから止まっていたら動かさない", () => {
   const { playback, real, clock } = playbackOf(guideOf("甲"));

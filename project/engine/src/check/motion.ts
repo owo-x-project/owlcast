@@ -2,8 +2,9 @@
 // owldex-impl: check.no-waiting
 import { fileOf, problemAt } from "../model/parse.ts";
 import { SCREEN_PARTS } from "../model/script.ts";
-import type { Guide, Line, Problem, Scene } from "../model/types.ts";
+import type { Guide, Line, Option, PlacedScene, Problem, Scene } from "../model/types.ts";
 import {
+  choicesOf,
   type Event,
   itemsIn,
   nodesIn,
@@ -22,16 +23,17 @@ const JUST = 1e-6;
 /** 変わらない所と、途中で切れる動き。場面と案ごとに求める */
 export function motionProblems(
   guide: Guide,
-  scenes: Scene[],
+  scenes: PlacedScene[],
   seconds: (line: Line) => number,
 ): Problem[] {
   const problems: Problem[] = [];
   const events = new Map<Event["motion"], boolean>();
-  for (const scene of scenes) {
+  for (const placed of scenes) {
+    const { item, scene } = placed;
     const still: Problem[][] = [];
     // 見つからない名前があれば、そちらだけを問題にする
-    const missing = new Set(missingNames(guide, scene, seconds).map(({ motion }) => motion));
-    for (const option of optionsOf(guide)) {
+    const missing = new Set(missingNames(guide, placed, seconds).map(({ motion }) => motion));
+    for (const option of optionsOf(guide, item)) {
       const compiled = compileScene(guide, scene, option, seconds);
       problems.push(...cutMotions(guide, compiled, scene));
       still.push(stillLines(compiled, scene.lines));
@@ -43,7 +45,7 @@ export function motionProblems(
         );
       }
     }
-    problems.push(...mergeOptions(guide, still));
+    problems.push(...mergeOptions(choicesOf(guide, item), still));
   }
   // 案や、名前を付けた動きを使う所によって、変わったり変わらなかったりするのはよい
   for (const [motion, changed] of events) {
@@ -59,12 +61,12 @@ export const keyOf = (problem: Problem) =>
   JSON.stringify(problem).replace(/[\d.]+ 秒|およそ [\d.]+px/g, "");
 
 /** 案ごとの問題を合わせる。どの案にもある問題は 1 つにし、一部の案だけの問題には、案の名前を付ける */
-export function mergeOptions(guide: Guide, found: Problem[][]): Problem[] {
+export function mergeOptions(choices: Option[], found: Problem[][]): Problem[] {
   const same = (a: Problem) => (b: Problem) => keyOf(a) === keyOf(b);
   return found.flatMap((problems, i) =>
     problems.flatMap((problem) => {
       if (found.every((others) => others.some(same(problem)))) return i ? [] : [problem];
-      return [{ ...problem, message: `${problem.message}（案：${guide.options![i].name}）` }];
+      return [{ ...problem, message: `${problem.message}（案：${choices[i].name}）` }];
     }),
   );
 }
@@ -163,7 +165,7 @@ function changes(guide: Guide, scene: CompiledScene, event: Event): boolean {
 
 /** マークは、出ている図の、出ているノードに付いているときだけ見える。画面の部品は、中身があるときだけ出る */
 function glows(guide: Guide, scene: CompiledScene, state: State, id: string): boolean {
-  if (id === "options") return !!guide.options?.length;
+  if (id === "options") return scene.option !== null;
   if (id === "open-items") return Object.keys(guide["open-items"]).length > 0;
   if (SCREEN_PARTS.includes(id)) return true;
   const shown = guide.figures[state.figure];
