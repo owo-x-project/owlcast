@@ -413,6 +413,16 @@ test("比較表とグラフを読み、数の合わない所と、描けない�
   expectOne(files(TABLE, four), /chart\.yaml:6: .*3 つまで/);
 });
 
+test("basis には decision、estimate、unknown を書ける", () => {
+  for (const basis of ["decision", "estimate", "unknown"]) {
+    const { guide, problems } = loadFiles({
+      "demo/scripts/item.yaml": `${script(["focus: a"])}        basis: ${basis}\n`,
+    });
+    assert.deepEqual(problems, []);
+    assert.equal(guide!.items.item.scenes[0].lines[0].basis, basis);
+  }
+});
+
 // owldex-test: guide.reusable-motions
 test("動きの部品をすべて読める", () => {
   const { guide, problems } = loadFiles({
@@ -422,7 +432,12 @@ test("動きの部品をすべて読める", () => {
     "demo/risks.yaml": "late:\n  title: 遅れる\n  text: 混むと遅れる\n  at: [map.b]\n",
     "demo/scripts/item.yaml": script(
       ["focus: []", "spotlight: [a]", "highlight: a-b", "pulse: [late, options]"],
-      ["{flow: [a-b, b-c], seconds: 2, reverse: true, token: key}", "stop: site", "start: c"],
+      [
+        "{flow: [a-b, b-c], seconds: 2, reverse: true, token: key}",
+        "stop: site",
+        "start: c",
+        "finish: a",
+      ],
       ["spawn: {at: b, count: 3, icon: own}", "count: {at: a, to: 2.5, unit: 秒}", "stamp: 拒否"],
       [
         "sequence: [{option: large}, {wait: 0.5}, {together: [{focus: a}, {remove: {at: b}}]}]",

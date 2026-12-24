@@ -21,7 +21,11 @@ const notes = find("notes");
 const bar = find("bar");
 const play = button("play");
 const rate = find<HTMLSelectElement>("rate");
-const BASIS: Record<string, string> = { decision: "決め事", estimate: "見込み" };
+const BASIS: Record<string, string> = {
+  decision: "決め事",
+  estimate: "見込み",
+  unknown: "資料なし",
+};
 
 const clock = new Clock(() => performance.now() / 1000);
 const playback = new Playback(page.guides, clock, new Voice(document.querySelectorAll("audio")));

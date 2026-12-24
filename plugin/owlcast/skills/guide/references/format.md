@@ -121,7 +121,7 @@ deep-dives:
 | `terms[].phrase` | 必須 | 用語と違う書き方をした、文の中の語句 |
 | `terms[].term` | 必須 | その語句が指す用語 |
 | `faq` | 省ける | 文に関わる質問を 1 つ |
-| `basis` | 省ける | 根拠を付けられない文に付ける。`decision`（決め事）、`estimate`（見込み）。場面の `evidence` で裏付けられる文には要らない。付け忘れても `check` では見つからない |
+| `basis` | 省ける | 根拠を付けられない文に付ける。`decision`（決め事）、`estimate`（見込み）、`unknown`（資料から分からないこと）。資料に決まっていないと書いてあることは、`unknown` ではなく `open-items` にする。場面の `evidence` で裏付けられる文には要らない。付け忘れても `check` では見つからない |
 | `open-items` | 省ける | その文で話す未決事項 |
 
 ```yaml
