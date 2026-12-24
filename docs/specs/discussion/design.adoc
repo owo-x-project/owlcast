@@ -39,7 +39,7 @@ image::discussion.sequence.d2[図が 1 つ届くまで]
 |コマンド |すること
 
 |`owlcast serve <壁打ちの名前>`
-|サーバーを動かし、URL を出し、ブラウザーでページを開く。止められるまで動き続ける
+|サーバーを動かし、URL を出し、ブラウザーでページを開く。止められるか、図が 2 時間届かなくなるまで動く
 
 |`owlcast update <壁打ちの名前>`
 |検査し、足りない声を作り、声の本当の長さでもう一度検査し、`page.html` を書き換える。サーバーが動いていなくてもよい
@@ -59,9 +59,10 @@ image::discussion.sequence.d2[図が 1 つ届くまで]
 * `127.0.0.1` の、空いているポートで待ち受ける
 * 返すのは、ページと、その版（`page.html` の中身から求めた短い文字）の 2 つだけにする。フォルダの中のほかのファイルは返さない
 * `Host` が自分のアドレスとポートでない要求は断る。ほかの Web サイトが、名前の解決先を `127.0.0.1` に変えて中身を読むのを防ぐため
-* AI は、Claude Code のバックグラウンドのコマンドとして `serve` を動かす。Claude Code が、会話を終えるときに止める。「図はもういい」と言われたら、AI が止める
+* AI は、Claude Code のバックグラウンドのコマンドとして `serve` を動かす。Claude Code が、自分が終わるときに止める。「図はもういい」と言われたら、AI が止める
+* `serve` は 1 分ごとに `page.html` の更新時刻を見て、図が 2 時間届いていなければ、自分で止まる。`/clear` ではコマンドが止まらず、止め忘れても残るため。開いたままのページは版を聞き続けるので、要求が来ているかでは決めない
 
-満たす要件: xref:requirements.adoc#discussion.stop[壁打ちをやめるか、会話を終えると、サーバーも止まる]、xref:requirements.adoc#discussion.this-computer-only[ページは、同じパソコンのブラウザーからだけ開ける]
+満たす要件: xref:requirements.adoc#discussion.stop[壁打ちをやめるか、Claude Code を終えるか、図が 2 時間届かなければ、サーバーも止まる]、xref:requirements.adoc#discussion.this-computer-only[ページは、同じパソコンのブラウザーからだけ開ける]
 
 [#reload]
 == ページは、切りのよい所で自分を読み込み直す

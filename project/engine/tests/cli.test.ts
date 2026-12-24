@@ -406,12 +406,12 @@ test("ブラウザーを開けなければ、URL を開くよう 1 度だけ伝�
 });
 
 /** 偽の xdg-open と open だけが PATH にある所で、serve を動かす。本物のブラウザーは開かない */
-async function serving(browser: string) {
+async function serving(browser: string, ...options: string[]) {
   mkdirSync("bin");
   for (const name of ["xdg-open", "open"]) {
     writeFileSync(`bin/${name}`, `#!/bin/sh\n${browser}\n`, { mode: 0o755 });
   }
-  const child = spawn(process.execPath, [MAIN, "serve", "talk"], {
+  const child = spawn(process.execPath, [...options, MAIN, "serve", "talk"], {
     env: { ...process.env, PATH: resolve("bin") },
     stdio: ["ignore", "pipe", "ignore"],
     // 端末で Ctrl-C を押したときと同じに、プロセスグループへシグナルを送れるようにする
@@ -440,6 +440,24 @@ test("serve は、図がなくても待つページを開き、ブラウザー�
     assert.equal(await line(), undefined);
   });
 });
+
+// owldex-test: discussion.stop
+test("serve は、図が 2 時間届かなければ、そのことを伝えて自分で止まる", async () => {
+  await inRepository({}, async () => {
+    // 時計を 3000 倍の速さで進める
+    const fast = `const { now } = Date, start = now(), wait = setInterval;
+Date.now = () => start + (now() - start) * 3e3;
+globalThis.setInterval = (run, time) => wait(run, time / 3e3);`;
+    const { child, line, url } = await serving(
+      "exit 0",
+      "--import",
+      `data:text/javascript,${encodeURIComponent(fast)}`,
+    );
+    assert.equal((await fetch(url)).status, 200);
+    assert.match((await line())!, /^図が 2 時間届かなかったので、.*止めました/);
+    assert.deepEqual(await once(child, "exit"), [0, null]);
+  });
+}, 20_000);
 
 // owldex-test: discussion.stop
 test("serve は、ブラウザーが閉じるのを待たずに止まり、ブラウザーは閉じない", async () => {

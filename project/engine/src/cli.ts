@@ -9,7 +9,7 @@ import { estimateSeconds, PACES } from "./check/estimate.ts";
 import { makeShots } from "./check/shot.ts";
 import { DISCUSSIONS, prepareFolder } from "./discussion/folder.ts";
 import { openCommand } from "./discussion/open.ts";
-import { startServer } from "./discussion/server.ts";
+import { startServer, stopWhenIdle } from "./discussion/server.ts";
 import { exportHtml } from "./export/html.ts";
 import { loadGuide } from "./model/load.ts";
 import { NAME, NAME_RULE } from "./model/parse.ts";
@@ -31,7 +31,7 @@ const USAGE = `使い方（解説は、${GUIDES}/ の下のフォルダの名前
       場面を書かなければ、前に作ったときから変わった場面だけを作る
   owlcast voice <解説>                             声を作る
   owlcast export <解説> [<解説> …] -o <ファイル>   1 つの HTML にする。並べた解説は 1 つにまとめる
-  owlcast serve <壁打ちの名前>                     壁打ちのページをブラウザーで開く。止めるまで動き続ける
+  owlcast serve <壁打ちの名前>                     壁打ちのページをブラウザーで開く。止めるか、図が 2 時間届かなくなるまで動く
   owlcast update <壁打ちの名前>                    足りない声を作り、壁打ちのページに図を届ける`;
 
 /** 使う人に伝えて止まる。スタックトレースは出さない */
@@ -272,9 +272,16 @@ export const openPage = (url: string, command = openCommand(url)) =>
 
 // owldex-impl: discussion.stop
 async function serve(own: string) {
-  const { url, close } = await startServer(`${discussion(own)}/page.html`);
+  const file = `${discussion(own)}/page.html`;
+  const { url, close } = await startServer(file);
   // サーバーを閉じると、待つものがなくなって終わる
   for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, close);
+  stopWhenIdle(file, () => {
+    console.log(
+      `図が 2 時間届かなかったので、サーバーを止めました。続けるときは、もう一度 owlcast serve ${own} を動かしてください`,
+    );
+    close();
+  });
   console.log(url);
   // ブラウザーが閉じるまで終わらないことがあるので、待たない
   openPage(url);

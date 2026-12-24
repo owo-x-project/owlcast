@@ -3,7 +3,7 @@
 // owldex-impl: discussion.stop
 import { createHash } from "node:crypto";
 import { once } from "node:events";
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { SAVED, type Saved } from "../viewer/live.ts";
@@ -116,4 +116,23 @@ export async function startServer(file: string): Promise<{ url: string; close():
         server.closeAllConnections();
       }),
   };
+}
+
+/** 図がこれだけ届かなければ、壁打ちは終わったと見なす */
+const IDLE = 2 * 60 * 60_000;
+
+/**
+ * 始めてから、または最後の図が届いてから 2 時間たつと、stop を 1 度呼ぶ。file は page.html のパス。
+ * 開いたままのページは版を聞き続けるので、要求が来ているかでは決めない
+ */
+export function stopWhenIdle(file: string, stop: () => void): void {
+  const started = Date.now();
+  const timer = setInterval(() => {
+    const delivered = statSync(file, { throwIfNoEntry: false })?.mtimeMs ?? 0;
+    if (Date.now() - Math.max(started, delivered) < IDLE) return;
+    clearInterval(timer);
+    stop();
+  }, 60_000);
+  // 先にサーバーが止まったら、待たずに終わる
+  timer.unref();
 }

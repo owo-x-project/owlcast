@@ -1,15 +1,15 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setImmediate } from "node:timers/promises";
 import { runInNewContext } from "node:vm";
-import { onTestFinished, test } from "vitest";
+import { onTestFinished, test, vi } from "vitest";
 import { openCommand } from "../src/discussion/open.ts";
-import { startServer, versionOf } from "../src/discussion/server.ts";
+import { startServer, stopWhenIdle, versionOf } from "../src/discussion/server.ts";
 import { readSaved, resume } from "../src/viewer/live.ts";
 
 const PAGE = '<!DOCTYPE html>\n<html lang="ja">\n<body>図</body>\n</html>\n';
@@ -138,6 +138,40 @@ test("つながったままの相手がいても、サーバーを止められ�
   await close();
   for (const socket of sockets) socket.destroy();
   await assert.rejects(ask(port, "/"));
+});
+
+// owldex-test: discussion.stop
+test("始めてから、または最後の図が届いてから 2 時間たつと、1 度だけ止める", () => {
+  const dir = mkdtempSync(join(tmpdir(), "owlcast-test-"));
+  onTestFinished(() => rmSync(dir, { recursive: true }));
+  onTestFinished(() => void vi.useRealTimers());
+  const file = join(dir, "page.html");
+  const deliver = () => {
+    writeFileSync(file, PAGE);
+    utimesSync(file, new Date(), new Date());
+  };
+  const after = (minutes: number) => {
+    vi.advanceTimersByTime(minutes * 60_000);
+    return stops;
+  };
+  let stops = 0;
+  vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+
+  // 図が 1 つも届かないとき
+  stopWhenIdle(file, () => stops++);
+  assert.equal(after(119), 0);
+  assert.equal(after(1), 1);
+  assert.equal(after(300), 1);
+
+  // 前の日の図だけがあるときも、始めてから数える
+  deliver();
+  after(24 * 60);
+  stops = 0;
+  stopWhenIdle(file, () => stops++);
+  assert.equal(after(119), 0);
+  deliver();
+  assert.equal(after(119), 0);
+  assert.equal(after(1), 1);
 });
 
 // owldex-test: discussion.no-interruption

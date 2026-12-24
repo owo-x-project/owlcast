@@ -17,7 +17,7 @@
 * AI が勝手に図を描き始めないか: xref:requirements.adoc#discussion.start-on-request[始めるときだけ人が頼み、その後は AI が描くかを決める]
 * 見ている途中で新しい図が届いたらどうなるか: xref:requirements.adoc#discussion.no-interruption[新しい図は、前の図を見終わっているときだけ自動で再生する]
 * 図のデータはどこに残るか: xref:requirements.adoc#discussion.local-only[図は、Git に入れない .owlcast/ に残す]
-* サーバーはいつ止まるか: xref:requirements.adoc#discussion.stop[壁打ちをやめるか、会話を終えると、サーバーも止まる]
+* サーバーはいつ止まるか: xref:requirements.adoc#discussion.stop[壁打ちをやめるか、Claude Code を終えるか、図が 2 時間届かなければ、サーバーも止まる]
 
 == 文書
 
