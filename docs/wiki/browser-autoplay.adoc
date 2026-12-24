@@ -5,8 +5,10 @@
 :wiki-verified: 2026-12-24 ai
 :wiki-stale-after: 2027-06-30
 
-Linux（NixOS）の Brave 149.1.91.168 を `--headless=new` で起動し、`127.0.0.1` のページの `audio.play()` で確かめたこと。Chrome と、画面のあるブラウザーでは確かめていない。
+Linux（NixOS）で、`127.0.0.1` のページの `audio.play()` を使って確かめたこと。Brave 149.1.91.168 は `--headless=new`、Chrome for Testing 150.0.7871.115 は agent-browser（AI がブラウザーを操作するツール）からヘッドレスで起動した。画面のあるブラウザーでは確かめていない。
 
 * ページを 1 度も押していないと、`NotAllowedError` で断られる
 * 1 度クリックすると、12 秒後に新しく作った `Audio` でも鳴る
 * クリックした後は、`location.reload()` で読み込み直しても鳴る。押し直さずに 2 回続けて読み込み直しても鳴った
+
+読み込み直すときに画面が替わる速さは、Chrome で測った。約 200 KB から 1 MB のページで 5 回、`location.reload()` の後、前のページが終わってから次の最初の描画までが 46〜84 ミリ秒だった。

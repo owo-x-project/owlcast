@@ -14,4 +14,9 @@
 * サンドボックスを使っていると、Linux と WSL2 では、コマンドごとに別の localhost になる。macOS では `sandbox.network.allowLocalBinding` を `true` にすると、localhost を使える{empty}footnote:[https://code.claude.com/docs/en/sandbox-troubleshooting#a-sandboxed-command-cant-reach-a-server-on-localhost[A sandboxed command can't reach a server on localhost]]
 * バックグラウンドのコマンドを TaskStop（Claude Code がコマンドを止めるツール）で止めると、`detached` で起動した子のプロセスも止まる。間のプロセスが先に終わり、親が替わったものは残る
 
-`/clear` したときと、端末を閉じたときに止まるかは、文書に書かれていない。Claude Code を終えたときに、親が替わったものも止まるかは、確かめていない。
+文書に書かれておらず、2.1.358 を Linux（NixOS）で動かして確かめたこと。
+
+* `/clear` しても、バックグラウンドのコマンドは動き続ける。画面の下には「1 shell」と残る。その後に端末を閉じると止まった
+* 端末を閉じると、Claude Code が終わり、バックグラウンドのコマンドも止まる。Orca の端末を閉じたときと、擬似端末の接続を切ったときのどちらも、2 秒以内に止まった
+* Claude Code を終えるとき、動いているコマンドがあると、止めて終えるか、バックグラウンドに送って終えるかを聞かれる
+* Claude Code を終えても、`detached` で起動し、間のプロセスが先に終わって親が替わったものは残る。`serve` が起動した Brave で確かめた
