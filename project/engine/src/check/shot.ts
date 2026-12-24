@@ -185,9 +185,11 @@ function lookOf(
     const figures = [state.figure, ...(state.board ? [state.board.figure] : [])].map(
       (key) => guide.figures[key],
     );
-    // 図の中で、案の名前で見た目が変わるのは、案の列のある表だけ
-    const columns = figures.some((f) => f.type === "table" && f.columns.some((c) => c.option));
-    return { state, figures, option: columns && option };
+    // 図の中で、案の名前で見た目が変わるのは、その案の列のある表だけ
+    const own = figures.some(
+      (f) => f.type === "table" && f.columns.some((c) => c.option === option),
+    );
+    return { state, figures, option: own && option };
   });
   const texts = lines.map(({ speaker, text, terms, faq, basis }) => [
     speaker,

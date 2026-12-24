@@ -96,6 +96,18 @@ test("案によって図にも表にもなる名前は、図になる案の動�
   assert.equal(firstSceneFor(guide, { node: "map.a" }), "item/one");
 });
 
+// owldex-test: guide.compare-options
+test("項目の案の図しかない表を重ねても、下の図で選ぶ", () => {
+  const table =
+    "type: table\ntitle: 表\ncolumns:\n  - {id: x, label: 列}\nrows:\n  - {id: r, label: 行, cells: [値]}\n";
+  const own = "options:\n  - {id: x, name: 前}\n  - {id: y, name: 後}\n";
+  const guide = withDeep(script(["show: list"], ["spotlight: [a]"]) + own, script([]), {
+    "demo/figures/list.x.yaml": table,
+    "demo/figures/list.y.yaml": table,
+  });
+  assert.equal(firstSceneFor(guide, { node: "map.a" }), "item/one");
+});
+
 test("未決事項は、話す最初の場面を返す", () => {
   assert.equal(firstSceneFor(guide, { openItem: "overseas" }), "remaining/undecided");
   assert.equal(firstSceneFor(guide, { openItem: "standby-place" }), "remaining/undecided");

@@ -32,7 +32,9 @@ export function expand(
     Math.max(at, ...parts.map((part) => place(part, at)));
   const place = (motion: Motion, at: number): number => {
     if ("wait" in motion) return at + motion.wait;
-    if ("run" in motion) return together(named[motion.run] ?? [], at);
+    if ("run" in motion) {
+      return together(Object.hasOwn(named, motion.run) ? named[motion.run] : [], at);
+    }
     if ("together" in motion) return together(motion.together, at);
     if ("sequence" in motion) return motion.sequence.reduce((end, part) => place(part, end), at);
     const seconds = secondsOf(motion);

@@ -219,6 +219,13 @@ export function loadGuide(
     group,
     items: readable(items),
   }));
+  if (!policy && written.length) {
+    // 台本だけの案が混ざると、案のない項目の図が見つからず、検査から外れる
+    const plain = Object.values(items).filter((item) => !item.options);
+    const shown = plain.flatMap(({ scenes }) => figuresIn(scenes, guide.motions));
+    const ids = new Set(shown.flatMap((base) => variants.get(base)!));
+    guide.options = [...ids].flatMap((id) => (id === null ? [] : { id, name: id }));
+  }
   // 台本に案がなければ、どの場面にも出ない図も、読めない台本の図も、解説の案で確かめる
   if (!written.length) for (const base of bases) missing(base, options);
   for (const [stem, item] of Object.entries(items)) {

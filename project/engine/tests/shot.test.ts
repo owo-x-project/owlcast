@@ -325,6 +325,24 @@ test("案のある項目だけ、案ごとに画像を作る", async () => {
   rmSync(dir, { recursive: true });
 });
 
+test("その項目にない案の列を持つ表では、案ごとに分けず、1 度だけ画像を作る", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "owlcast-test-"));
+  const { asked, open } = fakeBrowser();
+  const { guide, problems } = loadFiles({
+    "demo/guide.yaml": `${small("guide.yaml")}options:\n  - {id: old, name: 前}\n`,
+    "demo/scripts/item.yaml":
+      "title: 項目\nscenes:\n  - id: one\n    figure: list\n    lines:\n      - metan: 遅いわ。\n" +
+      "options:\n  - {id: small, name: まとめる}\n  - {id: large, name: 分ける}\n",
+    "demo/figures/list.yaml":
+      "type: table\ntitle: 表\ncolumns:\n  - {id: x, label: 前, option: old}\n" +
+      "rows:\n  - {id: r, label: 速さ, cells: [遅い]}\n",
+  });
+  assert.deepEqual(problems, []);
+  await makeShots(guide!, "demo", seconds, dir, [], open);
+  assert.equal(asked.length, 1);
+  rmSync(dir, { recursive: true });
+});
+
 test("項目の案の名前を変えると、その項目の画像だけを作り直す", async () => {
   const dir = mkdtempSync(join(tmpdir(), "owlcast-test-"));
   const { asked, open } = fakeBrowser();

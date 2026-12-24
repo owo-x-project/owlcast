@@ -393,6 +393,17 @@ test("同じ図を案の違う項目で出すと、足りない案を項目ご�
   );
   expectOne(files, /queue\.one\.yaml:1: 図のない案があります（.*）：mail、chat$/);
   assert.deepEqual(problemsOf({ ...files, "demo/figures/queue.yaml": MAP }), []);
+  // 同じ項目の 2 つの場面で出しても、1 度だけ出す
+  const queue = files["demo/scripts/queue.yaml"];
+  const scene = queue.slice(queue.indexOf("  - id: one"), queue.indexOf("options:"));
+  expectOne(
+    {
+      ...files,
+      "demo/scripts/notice.yaml":
+        `title: 項目\nscenes:\n${scene}${scene.replace("id: one", "id: two")}` + own("one", "mail"),
+    },
+    /queue\.one\.yaml:1: 図のない案があります（.*）：mail$/,
+  );
   // どちらの項目でも足りなければ、項目ごとに出す
   const { "demo/figures/queue.two.yaml": _, ...one } = files;
   const problems = problemsOf(one);
@@ -485,6 +496,37 @@ test("方針を読めず、台本の option がどの図にもない案でも、
 });
 
 // owldex-test: guide.free-layout
+// owldex-test: check.all-problems
+test("方針を読めず、ほかの項目に案があっても、案のない項目の場面は検査する", () => {
+  const files = topics(
+    showing("queue", ["focus: a"]) + own("one", "two"),
+    showing("plan", ["focus: zz"]),
+    {
+      ...QUEUE,
+      "demo/figures/plan.small.yaml": MAP,
+      "demo/figures/plan.large.yaml": MAP,
+    },
+  );
+  const wrong = (files["demo/guide.yaml"] + own("small", "large")).replace("planning", "plan");
+  const problems = problemsOf({ ...files, "demo/guide.yaml": wrong });
+  assert.equal(problems.length, 2, JSON.stringify(problems));
+  assert.match(problems[0], /guide\.yaml:2: /);
+  assert.match(problems[1], /notice\.yaml:8: .*見つかりません：zz/);
+});
+
+// owldex-test: check.all-problems
+test("motions.yaml が読めないとき、run がどんな名前でも、検査は途中で止まらない", () => {
+  for (const options of ["", own("small")]) {
+    expectOne(
+      {
+        "demo/motions.yaml": "swap: [\n",
+        "demo/scripts/item.yaml": script(["run: constructor"]) + options,
+      },
+      /motions\.yaml:\d+: YAML として読めません/,
+    );
+  }
+});
+
 test("帯、文字だけの箱、隠したノードを読める。枠とノードの名前は重ねられない", () => {
   const lanes = `type: diagram
 size: [1200, 320]
