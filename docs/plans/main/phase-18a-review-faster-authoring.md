@@ -3,7 +3,7 @@
 ## 開始時の指示
 
 ```text
-develop ブランチで docs/plans/main/phase-15c-review-faster-authoring.md を読み、ユーザーと確かめながら進めて、フェーズを閉じる。
+develop ブランチで docs/plans/main/phase-18a-review-faster-authoring.md を読み、ユーザーと確かめながら進めて、フェーズを閉じる。
 ```
 
 ## 目的と前提
