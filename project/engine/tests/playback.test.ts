@@ -196,6 +196,52 @@ test("台詞が案を替えた後でも、見る人が替えられる。場面�
   assert.equal(option(), "small");
 });
 
+/** 始めの 2 項目が、どちらも before と after を、別の意味で持つ */
+function ownOptions(title: string) {
+  const guide = guideOf(title);
+  for (const [item, name] of [
+    ["first", "置き場"],
+    ["second", "知らせ方"],
+  ]) {
+    guide.items[item].options = [
+      { id: "before", name: `前の${name}` },
+      { id: "after", name: `後の${name}` },
+    ];
+  }
+  return guide;
+}
+
+test("項目の案は項目ごとに覚え、案の名前が同じでも混ざらない", () => {
+  const { playback, option } = playbackOf(ownOptions("甲"), ownOptions("乙"));
+  const seen = (place: string) => {
+    playback.open(at(playback, place));
+    return option();
+  };
+  assert.equal(option(), "before");
+  playback.choose("after");
+  assert.equal(option(), "after");
+  assert.equal(seen("0/second/a"), "before");
+  assert.equal(seen("1/first/a"), "before");
+  // 案のない項目では、解説の案を使う
+  assert.equal(seen("0/deep/a"), "small");
+  playback.open(at(playback, "0/second/a"));
+  playback.choose("after");
+  playback.open(at(playback, "0/first/a"));
+  playback.choose("before");
+  // 同じ項目の、次の場面へは引き継ぐ
+  assert.equal(seen("0/second/b"), "after");
+});
+
+test("解説の案は、案のない項目どうしで引き継ぐ", () => {
+  const { playback, option } = playbackOf(ownOptions("甲"));
+  playback.open(at(playback, "0/deep/a"));
+  playback.choose("large");
+  playback.open(at(playback, "0/first/a"));
+  assert.equal(option(), "before");
+  playback.open(at(playback, "0/other/a"));
+  assert.equal(option(), "large");
+});
+
 // owldex-test: viewer.annotations
 test("カードを開くと止まり、閉じると続きから進む。始めから止まっていたら動かさない", () => {
   const { playback, real, clock } = playbackOf(guideOf("甲"));

@@ -177,6 +177,41 @@ test("ページに入れたデータだけで、どの場面も、どの案で�
   }
 });
 
+// owldex-test: guide.compare-options
+test("項目ごとの案の図が、すべて HTML に入る", () => {
+  const own = (...ids: string[]) =>
+    `options:\n${ids.map((id) => `  - {id: ${id}, name: ${id} の案}\n`).join("")}`;
+  const map = small("figures/map.yaml");
+  const child = "type: diagram\nextends: base\n";
+  const { guide, problems } = loadFiles({
+    "demo/guide.yaml": small("guide.yaml").replace("[item]", "[item, queue, notice]"),
+    "demo/scripts/queue.yaml":
+      script(["focus: a"]).replace("figure: map", "figure: queue") + own("one", "two"),
+    // 動きの中で出す図も、使う項目の案で入れる
+    "demo/scripts/notice.yaml": script(["focus: a"], ["run: swap"]) + own("mail", "chat"),
+    "demo/motions.yaml": "swap:\n  - sequence: [{wait: 1}, {show: notice}]\n",
+    "demo/figures/base.yaml": map,
+    "demo/figures/queue.one.yaml": child,
+    "demo/figures/queue.two.yaml": child,
+    "demo/figures/notice.mail.yaml": child,
+    "demo/figures/notice.chat.yaml": child,
+  });
+  assert.deepEqual(problems, []);
+  const [data] = dataOf(guide!).guides;
+  assert.deepEqual(Object.keys(data.figures).sort(), [
+    "map",
+    "notice.chat",
+    "notice.mail",
+    "queue.one",
+    "queue.two",
+  ]);
+  assert.deepEqual(
+    Object.values(data.items).map(({ options }) => options?.map(({ id }) => id)),
+    [undefined, ["one", "two"], ["mail", "chat"]],
+  );
+  assert.ok(!("options" in data.items.item) && !("options" in data));
+});
+
 // owldex-test: viewer.export-selection
 test("まとめても、同じ名前の項目、図、根拠、案が、解説ごとに分かれ、同じ文のクリップは 1 つだけ入る", () => {
   const guideOf = (title: string) =>

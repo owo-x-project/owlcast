@@ -1,7 +1,7 @@
 // owldex-impl: viewer.subtitle
 // owldex-impl: viewer.self-evident
 import type { Line } from "../model/types.ts";
-import { optionsOf } from "../timeline/events.ts";
+import { choicesOf, optionsOf } from "../timeline/events.ts";
 import { type Look, lookAt } from "../timeline/look.ts";
 import { hasNotes, SCENE_GAP } from "../timeline/timeline.ts";
 import { BoardView, html } from "./board.ts";
@@ -219,19 +219,6 @@ function buildGuide(): Row[] {
     ...deep.flatMap(({ group, items }) => [html("h3", "", group), list(items)]),
   );
 
-  const options = guide.options ?? [];
-  find("options").hidden = !options.length;
-  find("options").replaceChildren(
-    ...options.map(({ id, name }) => {
-      const option = html("button", "", name);
-      option.value = id;
-      option.onclick = () => {
-        playback.choose(id);
-        draw();
-      };
-      return option;
-    }),
-  );
   const open = Object.keys(guide["open-items"]).length;
   button("open-items").hidden = !open;
   button("open-items").textContent = `未決事項 ${open}`;
@@ -251,8 +238,27 @@ function timeText(item: string) {
   return `${Math.floor(seconds / 60)}:${`${seconds % 60}`.padStart(2, "0")}`;
 }
 
+/** 案のボタンを、今の項目の案で作り直す */
+function buildOptions() {
+  const { guide, item } = playback.place;
+  const choices = choicesOf(page.guides[guide], page.guides[guide].items[item]);
+  find("options").hidden = !choices.length;
+  find("options").replaceChildren(
+    ...choices.map(({ id, name }) => {
+      const option = html("button", "", name);
+      option.value = id;
+      option.onclick = () => {
+        playback.choose(id);
+        draw();
+      };
+      return option;
+    }),
+  );
+}
+
 function drawControls(state: Look) {
   const { place, scenes, current, seen } = playback;
+  if (changed(find("options"), playback.optionKey)) buildOptions();
   for (const id of ["options", "open-items", "premises"]) {
     find(id).style.setProperty("--pulse", `${state.pulses[id] ?? 0}`);
   }
@@ -388,7 +394,8 @@ Object.assign(globalThis, {
     async show(scene: number, time: number, option?: string) {
       document.body.classList.add("shot");
       playback.open(scene);
-      playback.choose(option ?? optionsOf(page.guides[playback.place.guide])[0]);
+      const guide = page.guides[playback.place.guide];
+      playback.choose(option ?? optionsOf(guide, guide.items[playback.place.item])[0]);
       playback.open(scene, time);
       draw();
       await Promise.all([...document.images].map((image) => image.decode()));

@@ -24,8 +24,8 @@ export class Playback {
   readonly seen = new Set<string>();
   #guides: PageGuide[];
   #voice: Voice;
-  /** 解説ごとの、見る人が選んでいる案 */
-  #options: (string | null)[];
+  /** 見る人が選んだ案。案のある項目では「<解説の番号>/<項目>」、ほかでは「<解説の番号>」から引く */
+  #options = new Map<string, string | null>();
   /** カードを開く前に再生していたか。開いていなければ null */
   #held: boolean | null = null;
 
@@ -33,7 +33,6 @@ export class Playback {
     this.clock = clock;
     this.#voice = voice;
     this.#guides = guides;
-    this.#options = guides.map((guide) => optionsOf(guide)[0]);
     this.scenes = guides.flatMap((guide, i) =>
       listedItems(guide).flatMap((item) =>
         guide.items[item].scenes.map((scene) => ({
@@ -51,6 +50,12 @@ export class Playback {
     return this.scenes[this.current];
   }
 
+  /** 今の項目の案を、覚える単位。同じなら、選べる案も同じ */
+  get optionKey(): string {
+    const { guide, item } = this.place;
+    return this.#guides[guide].items[item].options ? `${guide}/${item}` : `${guide}`;
+  }
+
   /** 場面を移る。再生しているかは変えない */
   open(index: number, time = 0) {
     this.#voice.stop();
@@ -62,7 +67,7 @@ export class Playback {
   }
 
   choose(option: string | null) {
-    this.#options[this.place.guide] = option;
+    this.#options.set(this.optionKey, option);
     this.#compile();
     this.#dropOptions();
   }
@@ -137,9 +142,10 @@ export class Playback {
   }
 
   #compile() {
-    const { guide, scene } = this.place;
-    const option = this.#options[guide];
-    this.compiled = compileScene(this.#guides[guide], scene, option, (line) => line.seconds);
+    const { item, scene } = this.place;
+    const guide = this.#guides[this.place.guide];
+    const option = this.#options.get(this.optionKey) ?? optionsOf(guide, guide.items[item])[0];
+    this.compiled = compileScene(guide, scene, option, (line) => line.seconds);
     this.lines = scene.lines.map((line, i) => ({ ...line, ...this.compiled.lines[i] }));
   }
 
