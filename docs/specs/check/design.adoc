@@ -20,9 +20,11 @@
 * 動きが指す図の中の名前は、読み込むときと、姿を求めるときの 2 度確かめる。読み込むときは、どの長さで話しても見つからない名前だけを問題にする。長さによって見つからない名前は、姿を求めるときに、長さによることが分かる文で問題にする
 * 書いても変わらない動きは、その動きがある姿とない姿を比べて見つける
 * 文字の幅は、全角を 1 文字分、半角の大文字を 0.75 文字分、ほかの半角を 0.6 文字分として、実際より広めに見積もる。見る人のパソコンの書体で幅が変わるため
+* 映る範囲と文字の大きさは、寄る範囲、重ねた比較表とグラフ、メモの場所から、ページと同じ式で求める
+* 名前が文に出たのに明るくしていないノードは、問題にしない。名前が別の言葉の一部になっていることや、わざと照らさないことがあり、機械では見分けられないため。一覧の画像で確かめる
 * 根拠の種類は、xref:../authoring/design.adoc#evidence-kinds[根拠の種類と、裏付けられること] の表と照らす
 
-満たす要件: xref:requirements.adoc#check.no-waiting[検査は、再生も待ち時間もなしで進める]、xref:requirements.adoc#check.fast[場面 100、文 600 の解説を 10 秒以内に検査する]、xref:requirements.adoc#check.data[データの誤りを見つける]、xref:requirements.adoc#check.text[声にできない文と、幅に収まらない字幕とメモを見つける]、xref:requirements.adoc#check.figures[図の重なり、交差、はみ出し、目盛りからのずれを見つける]、xref:requirements.adoc#check.boards[画面に入りきらない比較表とグラフを見つける]、xref:requirements.adoc#check.motions[話しているのに図が変わらない所と、途中で切れる動きを見つける]
+満たす要件: xref:requirements.adoc#check.no-waiting[検査は、再生も待ち時間もなしで進める]、xref:requirements.adoc#check.fast[場面 100、文 600 の解説を 10 秒以内に検査する]、xref:requirements.adoc#check.data[データの誤りを見つける]、xref:requirements.adoc#check.text[声にできない文と、幅に収まらない字幕とメモを見つける]、xref:requirements.adoc#check.figures[図の重なり、交差、はみ出し、目盛りからのずれを見つける]、xref:requirements.adoc#check.boards[画面に入りきらない比較表とグラフを見つける]、xref:requirements.adoc#check.motions[話しているのに図が変わらない所と、途中で切れる動きを見つける]、xref:requirements.adoc#check.in-view[話している部品が画面の外にある所と、名前が 10px より小さい所を見つける]
 
 [#screenshots]
 == 画像は、選んだ文の時刻へ直に飛んで作る
@@ -40,7 +42,23 @@
 
 満たす要件: xref:requirements.adoc#check.screenshots[ブラウザーがあれば、選んだ場面の見た目を画像にできる]
 
+[#sheets]
+== 一覧は、その回に作った画像を 12 文ずつ並べる
+
+文ごとの画像を作り終えたら、同じブラウザーで一覧のページを開いて画像にする。画像を並べるツールを、使う人のパソコンに求めないため。
+
+* 1 枚に、横 3、縦 4 の 12 文を、目次の順に並べる。案ごとに作った場面は、案ごとに続けて並べる
+* 文ごとの画像から、上の段、図、字幕だけを切り取り、幅 660 に縮める。目次と再生の段は、どの文でも同じなので入れない
+* それぞれの上に、項目と場面の名前、文の番号、案の名前を書く。直すデータの場所が分かるようにするため
+* 載せるのは、その回に画像にした場面だけとする。直した後は、変わった場面だけを見ればよい
+* `<解説>.sheet.<番号>.png` の名前で、文ごとの画像と同じ場所に置く。新しく作るときに、同じ解説の前の一覧を消す。画像にする場面がなければ、前の一覧を残す
+* 前の回が途中で止まって一覧がなければ、作り済みの画像も含めて、すべての文を載せる
+* 呼び出した側には、一覧のファイルと、文ごとの画像の置き場だけを伝える
+
+満たす要件: xref:requirements.adoc#check.screenshots[ブラウザーがあれば、選んだ場面の見た目を画像にできる]
+
 == 要件のとおりに作るもの
 
 * xref:requirements.adoc#check.all-problems[見つけた問題を一度にすべて、ファイルと行と一緒に出す]
+* xref:requirements.adoc#check.how-to-fix[図の問題には、直し方も出す]
 * xref:requirements.adoc#check.length[問題がなければ、本編と深掘りの長さを出す]

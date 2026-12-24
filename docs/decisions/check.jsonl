@@ -1,1 +1,2 @@
 {"id": "no-gpu-flags-for-first-shot", "about": "check/design.adoc#screenshots", "rejected": "1 枚目の画像が壊れるのを、起動の引数（`--disable-gpu`、`--window-size`）で防ぐ", "reason": "Linux の Brave 149 では、どちらを付けても壊れた画像が出た。1 枚撮って捨てると、24 回とも正しかった"}
+{"id": "no-unlit-name-check", "about": "check/requirements.adoc#check.in-view", "rejected": "文に名前が出たのに明るくしていないノードを、検査の問題にする", "reason": "AI が作った解説 9 本の 297 文では、ほかのノードを照らしながら名前だけが出る文が 14 あった。「届ける日」で「届ける」、「定期便は始められない」で「定期便」のように、照らすと話とずれるものが混ざり、文字だけでは見分けられなかった"}

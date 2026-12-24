@@ -1,2 +1,3 @@
 {"id": "no-faster-base-speed", "about": "voice/requirements.adoc#voice.base-speed", "rejected": "VOICEVOX の 1.75 倍速を等倍とする", "reason": "ユーザーが四国めたんとずんだもんの掛け合いを 1.75 倍で聞き、少し早いと判断して 1.5 倍を選んだ"}
 {"id": "no-node-ffi", "about": "voice/design.adoc#synthesis", "rejected": "koffi を使わず、Node.js の標準の `node:ffi` で VOICEVOX CORE を呼び出す", "reason": "Node.js 26.15.1 で声は作れたが、26.1 で入った実験的な機能で、22 と 24 では使えない。2026 年 7 月にいちばん多くダウンロードされた Node.js は 24 で、次が 22 だった。22 と 24 の保守が終わり、`node:ffi` が安定版になれば、結論は変わりうる"}
+{"id": "no-parallel-synthesis", "about": "voice/design.adoc#synthesis", "rejected": "声を、いくつかのスレッドに分けて同時に作る", "reason": "CPU が 32 スレッドのマシンの Node.js 22.22 で 33 文を作ると、今の約 13 秒が、4 つ（それぞれ 2 スレッド）に分けて約 8 秒になるだけで、メモリは約 410 MB から約 1.2 GB に増えた。約 10 分かかった解説 1 本では、約 4 分が、画像を並べるスクリプトを AI が書く時間だった"}
