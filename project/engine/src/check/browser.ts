@@ -72,6 +72,8 @@ export function findBrowser(
 export type Browser = {
   /** 場面と時刻を指して、画像（PNG）にする */
   capture(scene: number, time: number, option: string | null): Promise<Uint8Array>;
+  /** 別のページを開き、その全体を画像（PNG）にする。この後は capture を呼べない */
+  sheet(html: string): Promise<Uint8Array>;
   close(): Promise<void>;
 };
 
@@ -212,25 +214,32 @@ export async function openBrowser(
       flatten: true,
     });
     const inPage = async (expression: string) => {
-      const { exceptionDetails } = await call(
+      const { result, exceptionDetails } = await call(
         "Runtime.evaluate",
-        { expression, awaitPromise: true },
+        { expression, awaitPromise: true, returnByValue: true },
         sessionId,
       );
       if (exceptionDetails) {
         throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
       }
+      return result.value;
     };
-    await call(
-      "Emulation.setDeviceMetricsOverride",
-      {
-        width: WIDTH,
-        height: HEIGHT,
-        deviceScaleFactor: 1,
-        mobile: false,
-      },
-      sessionId,
-    );
+    const resize = (width: number, height: number) =>
+      call(
+        "Emulation.setDeviceMetricsOverride",
+        { width, height, deviceScaleFactor: 1, mobile: false },
+        sessionId,
+      );
+    const navigate = (name: string) =>
+      // 一緒に待つ。別々に待つと、途中で接続が切れたときに、片方の失敗でプロセスごと落ちる
+      Promise.all([
+        call.once("Page.loadEventFired"),
+        call("Page.navigate", { url: pathToFileURL(`${dir}/${name}`).href }, sessionId),
+      ]);
+    // 描き終わる前に撮ると、大きい図の一部が描かれないまま写ることがある
+    const drawn = () =>
+      inPage(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
+    await resize(WIDTH, HEIGHT);
     // 動きを減らす設定のパソコンでも、同じ見た目で撮る
     await call(
       "Emulation.setEmulatedMedia",
@@ -240,11 +249,7 @@ export async function openBrowser(
       sessionId,
     );
     await call("Page.enable", {}, sessionId);
-    // 一緒に待つ。別々に待つと、途中で接続が切れたときに、片方の失敗でプロセスごと落ちる
-    await Promise.all([
-      call.once("Page.loadEventFired"),
-      call("Page.navigate", { url: pathToFileURL(`${dir}/page.html`).href }, sessionId),
-    ]);
+    await navigate("page.html");
     const capture = async () => {
       const { data } = await call("Page.captureScreenshot", { format: "png" }, sessionId);
       return Buffer.from(data, "base64");
@@ -257,11 +262,19 @@ export async function openBrowser(
       async capture(scene, time, option) {
         const args = [scene, time, option ?? undefined].map((value) => JSON.stringify(value));
         await inPage(`owlcast.show(${args.join(",")})`);
-        // 描き終わる前に撮ると、大きい図の一部が描かれないまま写ることがある
-        await inPage(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
+        await drawn();
         const shot = await (first ? settled(capture) : capture());
         first = false;
         return shot;
+      },
+      async sheet(html) {
+        await writeFile(`${dir}/sheet.html`, html);
+        await navigate("sheet.html");
+        await inPage("Promise.all([...document.images].map((image) => image.decode()))");
+        const { width, height } = await inPage("document.body.getBoundingClientRect().toJSON()");
+        await resize(Math.ceil(width), Math.ceil(height));
+        await drawn();
+        return settled(capture);
       },
       close: quit,
       call: (method, params) => call(method, params, sessionId),

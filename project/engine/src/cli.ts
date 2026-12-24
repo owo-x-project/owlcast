@@ -21,7 +21,8 @@ const USAGE = `使い方（解説は、${GUIDES}/ の下のフォルダの名前
   owlcast setup                                    足りないものを調べる。取得には同意が要る
   owlcast check <解説>                             問題を探し、長さを出す。声がなくてもよい
   owlcast shot <解説> -o <フォルダ> [<項目>/<場面> …]
-      場面の見た目を画像にする。場面を書かなければ、前に作ったときから変わった場面だけを作る
+      文ごとの見た目を画像にし、12 文ずつの一覧に並べる。
+      場面を書かなければ、前に作ったときから変わった場面だけを作る
   owlcast voice <解説>                             声を作る
   owlcast export <解説> [<解説> …] -o <ファイル>   1 つの HTML にする。並べた解説は 1 つにまとめる`;
 
@@ -115,10 +116,14 @@ async function shot(name: string, dir: string, scenes: string[]) {
   }
   const seconds = secondsOf(guide, readClips(guide, cacheDir()).clips);
   try {
-    const files = await makeShots(guide, name, seconds, dir, scenes, (html) =>
+    const { files, sheets } = await makeShots(guide, name, seconds, dir, scenes, (html) =>
       openBrowser(browser, html),
     );
-    console.log(files.length ? files.join("\n") : "前に作ったときから変わった場面はありません");
+    console.log(
+      sheets.length
+        ? `${sheets.join("\n")}\n文ごとの画像：${dir}（一覧に載せた ${files.length} 枚）`
+        : "前に作ったときから変わった場面はありません",
+    );
   } finally {
     // 起動用のスクリプト越しのブラウザーが固まると、接続を閉じきれずに残る。そのときだけ、ここで終わる
     setTimeout(() => process.exit(), 5_000).unref();

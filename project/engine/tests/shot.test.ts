@@ -1,6 +1,6 @@
 // owldex-test: check.screenshots
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import process from "node:process";
@@ -32,15 +32,21 @@ const seconds = () => 3;
 /** 頼まれた所を覚えるだけの、ブラウザーの代わり */
 function fakeBrowser() {
   const asked: [number, number, string | null][] = [];
+  /** 一覧ごとの、載せた画像の上に書いた文字 */
+  const sheets: string[][] = [];
   const open = (_html: string) =>
     Promise.resolve({
       capture: (scene: number, time: number, option: string | null) => {
         asked.push([scene, time, option]);
         return Promise.resolve(new Uint8Array([1]));
       },
+      sheet: (html: string) => {
+        sheets.push([...html.matchAll(/<figcaption>(.*?)<\/figcaption>/g)].map(([, text]) => text));
+        return Promise.resolve(new Uint8Array([2]));
+      },
       close: () => Promise.resolve(),
     });
-  return { asked, open };
+  return { asked, sheets, open };
 }
 /** ブラウザーが使った一時のもの */
 const leftovers = () =>
@@ -52,9 +58,10 @@ test("すべての場面を、文を話し終える時刻で画像にし、変�
   const { asked, open } = fakeBrowser();
   const made = await makeShots(twoScenes(), "demo", seconds, `${dir}/shots`, [], open);
   assert.deepEqual(
-    made.map((file) => file.slice(dir.length + 7)),
+    made.files.map((file) => file.slice(dir.length + 7)),
     ["demo.item.one.1.png", "demo.item.one.2.png", "demo.item.two.1.png", "demo.item.two.2.png"],
   );
+  assert.deepEqual(made.sheets, [`${dir}/shots/demo.sheet.1.png`]);
   assert.deepEqual(asked, [
     [0, 3, null],
     [0, 6.32, null],
@@ -64,7 +71,7 @@ test("すべての場面を、文を話し終える時刻で画像にし、変�
   const again = await makeShots(twoScenes(), "demo", seconds, `${dir}/shots`, [], () => {
     throw new Error("開いた");
   });
-  assert.deepEqual(again, []);
+  assert.deepEqual(again, { files: [], sheets: [] });
   rmSync(dir, { recursive: true });
 });
 
@@ -82,6 +89,7 @@ test("姿の変わった場面だけを作り直し、なくなった文と場�
     "demo.item.one.1.png",
     "demo.item.one.2.png",
     "demo.item.two.1.png",
+    "demo.sheet.1.png",
     "memo.png",
     "shots.json",
   ]);
@@ -90,6 +98,7 @@ test("姿の変わった場面だけを作り直し、なくなった文と場�
   assert.deepEqual(files(dir), [
     "demo.item.one.1.png",
     "demo.item.one.2.png",
+    "demo.sheet.1.png",
     "memo.png",
     "shots.json",
   ]);
@@ -205,7 +214,7 @@ test("選んだ場面は、変わっていなくても作る。ない場面な�
     asked.map(([scene]) => scene),
     [1, 1],
   );
-  assert.equal(files(dir).length, 5);
+  assert.equal(files(dir).length, 6);
   await assert.rejects(
     makeShots(twoScenes(), "demo", seconds, dir, ["item/three"], open),
     /item\/three[^]*item\/one[^]*item\/two/,
@@ -222,11 +231,16 @@ test("同じフォルダに別の解説の画像を作っても、前の解説�
   assert.deepEqual(files(dir), [
     "demo.item.one.1.png",
     "demo.item.one.2.png",
+    "demo.sheet.1.png",
     "other.item.one.1.png",
     "other.item.one.2.png",
+    "other.sheet.1.png",
     "shots.json",
   ]);
-  assert.deepEqual(await makeShots(one, "demo", seconds, dir, [], open), []);
+  assert.deepEqual(await makeShots(one, "demo", seconds, dir, [], open), {
+    files: [],
+    sheets: [],
+  });
   rmSync(dir, { recursive: true });
 });
 
@@ -264,7 +278,169 @@ test("案で姿の変わる場面は、案ごとに作る", async () => {
     "demo.item.two.large.2.png",
     "demo.item.two.small.1.png",
     "demo.item.two.small.2.png",
+    "demo.sheet.1.png",
     "shots.json",
+  ]);
+  rmSync(dir, { recursive: true });
+});
+
+/** 文 7 つの場面と、文 6 つの場面。change で台本を書き換える */
+const thirteenLines = (change = (text: string) => text) =>
+  twoScenes((text) => {
+    const more = (count: number) =>
+      Array.from({ length: count }, (_, i) => `      - metan: 続き ${i + 1}\n`).join("");
+    const at = text.indexOf("  - id: two");
+    return change(`${text.slice(0, at)}${more(5)}${text.slice(at)}${more(4)}`);
+  });
+const labels = (scene: string, count: number) =>
+  Array.from({ length: count }, (_, i) => `item/${scene} ${i + 1}`);
+
+test("12 文ごとに 1 枚の一覧にし、目次の順に並べる", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "owlcast-test-"));
+  const { sheets, open } = fakeBrowser();
+  const made = await makeShots(thirteenLines(), "demo", seconds, dir, [], open);
+  assert.deepEqual(made.sheets, [`${dir}/demo.sheet.1.png`, `${dir}/demo.sheet.2.png`]);
+  assert.ok(made.sheets.every((file) => existsSync(file)));
+  assert.equal(made.files.length, 13);
+  assert.deepEqual(sheets, [[...labels("one", 7), ...labels("two", 5)], ["item/two 6"]]);
+  rmSync(dir, { recursive: true });
+});
+
+test("直した場面だけを、新しい一覧に載せ、前の一覧を消す", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "owlcast-test-"));
+  const { sheets, open } = fakeBrowser();
+  await makeShots(thirteenLines(), "demo", seconds, dir, [], open);
+  // 一覧の後に、残っていたものがあっても消す。記録を消してやり直すと、記録にない一覧が残る
+  writeFileSync(`${dir}/demo.sheet.3.png`, "前の一覧");
+  sheets.length = 0;
+  const changed = thirteenLines((t) => t.replace(/続き 4\n$/, "直した\n"));
+  const made = await makeShots(changed, "demo", seconds, dir, [], open);
+  assert.deepEqual(made.sheets, [`${dir}/demo.sheet.1.png`]);
+  assert.deepEqual(sheets, [labels("two", 6)]);
+  assert.deepEqual(
+    files(dir).filter((name) => name.includes("sheet")),
+    ["demo.sheet.1.png"],
+  );
+  rmSync(dir, { recursive: true });
+});
+
+test("変わった場面がなければ、前の一覧を残し、ブラウザーを開かない", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "owlcast-test-"));
+  await makeShots(thirteenLines(), "demo", seconds, dir, [], fakeBrowser().open);
+  const before = files(dir);
+  const made = await makeShots(thirteenLines(), "demo", seconds, dir, [], () => {
+    throw new Error("開いた");
+  });
+  assert.deepEqual(made, { files: [], sheets: [] });
+  assert.deepEqual(files(dir), before);
+  rmSync(dir, { recursive: true });
+});
+
+test("一覧がないまま止まっていたら、すべての文を載せて作る", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "owlcast-test-"));
+  const { asked, sheets, open } = fakeBrowser();
+  const make = (scenes: string[] = [], guide = twoScenes()) =>
+    makeShots(guide, "demo", seconds, dir, scenes, open);
+  const every = [...labels("one", 2), ...labels("two", 2)];
+  await make();
+  const record = `${dir}/shots.json`;
+  const { "demo.sheet": _, ...rest } = JSON.parse(readFileSync(record, "utf8"));
+  for (const lose of [
+    () => writeFileSync(record, JSON.stringify(rest)),
+    () => rmSync(`${dir}/demo.sheet.1.png`),
+  ]) {
+    lose();
+    [asked.length, sheets.length] = [0, 0];
+    const made = await make();
+    assert.deepEqual([asked, sheets], [[], [every]]);
+    assert.deepEqual([made.files.length, made.sheets.length], [4, 1]);
+  }
+  // 場面を選んでいれば、選んだ場面だけを載せる
+  writeFileSync(record, JSON.stringify(rest));
+  sheets.length = 0;
+  await make(["item/two"]);
+  assert.deepEqual(sheets, [labels("two", 2)]);
+
+  // 作っている途中で止まったときは、前の一覧も残っていない
+  const changed = twoScenes((t) => t.replaceAll("metan: ", "metan: では、"));
+  let left = 3;
+  await assert.rejects(
+    makeShots(changed, "demo", seconds, dir, [], async (html) => ({
+      ...(await open(html)),
+      capture: () => (left-- ? Promise.resolve(new Uint8Array([1])) : Promise.reject("止まった")),
+    })),
+  );
+  assert.ok(!existsSync(`${dir}/demo.sheet.1.png`));
+  [asked.length, sheets.length] = [0, 0];
+  await make([], changed);
+  assert.deepEqual(
+    asked.map(([scene]) => scene),
+    [1, 1],
+  );
+  assert.deepEqual(sheets, [every]);
+  rmSync(dir, { recursive: true });
+});
+
+test("別の解説の一覧を消さない", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "owlcast-test-"));
+  const { open } = fakeBrowser();
+  const make = (name: string, scenes: string[] = []) =>
+    makeShots(twoScenes(), name, seconds, dir, scenes, open);
+  // 名前の前半が同じ解説
+  await make("demo-sheet");
+  await make("demo");
+  await make("demo", ["item/one"]);
+  assert.deepEqual(
+    files(dir).filter((name) => name.includes(".sheet.")),
+    ["demo-sheet.sheet.1.png", "demo.sheet.1.png"],
+  );
+  assert.deepEqual(await make("demo-sheet"), { files: [], sheets: [] });
+  rmSync(dir, { recursive: true });
+});
+
+test("sheet という名前の項目の画像と、一覧を取り違えない", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "owlcast-test-"));
+  const { sheets, open } = fakeBrowser();
+  const guideOf = (item: string) => {
+    const { guide, problems } = loadFiles({
+      "demo/guide.yaml": small("guide.yaml").replace("[item]", `[${item}]`),
+      [`demo/scripts/${item}.yaml`]: small("scripts/item.yaml").replace("id: one", 'id: "1"'),
+    });
+    assert.deepEqual(problems, []);
+    return guide!;
+  };
+  await makeShots(guideOf("sheet"), "demo", seconds, dir, [], open);
+  await makeShots(guideOf("sheet"), "demo", seconds, dir, ["sheet/1"], open);
+  assert.deepEqual(files(dir), [
+    "demo.sheet.1.1.png",
+    "demo.sheet.1.2.png",
+    "demo.sheet.1.png",
+    "shots.json",
+  ]);
+  assert.deepEqual(sheets[1], ["sheet/1 1", "sheet/1 2"]);
+  await makeShots(guideOf("item"), "demo", seconds, dir, [], open);
+  assert.ok(!existsSync(`${dir}/demo.sheet.1.1.png`));
+  rmSync(dir, { recursive: true });
+});
+
+test("案の名前の記号は、一覧のページでも文字として出る", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "owlcast-test-"));
+  const { sheets, open } = fakeBrowser();
+  const guide = twoScenes((t) => t.replace(/(id: two\n {4}figure: )map/, "$1plan"), {
+    "demo/guide.yaml":
+      small("guide.yaml") + 'options:\n  - {id: small, name: "A<B"}\n  - {id: large, name: C&D}\n',
+    "demo/figures/plan.yaml": small("figures/map.yaml"),
+    "demo/figures/plan.large.yaml":
+      "type: diagram\nextends: map\nnodes:\n  - {id: d, at: [880, 400], label: 控え}\n",
+  });
+  await makeShots(guide, "demo", seconds, dir, [], open);
+  assert.deepEqual(sheets, [
+    [
+      // どの案でも同じ場面には、案の名前を付けない
+      ...labels("one", 2),
+      ...labels("two", 2).map((label) => `${label} A&lt;B`),
+      ...labels("two", 2).map((label) => `${label} C&amp;D`),
+    ],
   ]);
   rmSync(dir, { recursive: true });
 });
