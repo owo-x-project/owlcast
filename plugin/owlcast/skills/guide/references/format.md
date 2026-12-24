@@ -89,7 +89,7 @@ options:
 main: [two-plans]
 deep-dives:
   - group: 進め方
-    items: [steps]
+    items: [notify]
 ```
 
 `scripts/` に置いた台本は、すべて `main` か `deep-dives` のどちらかに、1 度だけ書く。
@@ -99,6 +99,7 @@ deep-dives:
 | キー | 必須 | 書くもの |
 |---|---|---|
 | `title` | 必須 | 目次に出す項目の名前 |
+| `options` | 省ける | この項目だけで見比べる案。`guide.yaml` の案の代わりに使い、同じ形で書く |
 | `scenes` | 必須 | 場面を、話す順に並べる |
 
 ### 場面（`scenes`）
@@ -162,21 +163,45 @@ scenes:
         open-items: overseas
 ```
 
+話題ごとに見比べる案が違えば、台本に案を書く。
+
 ```yaml
-# docs/guides/order-flow/scripts/steps.yaml
-title: 注文の流れ
+# docs/guides/order-flow/scripts/notify.yaml
+title: 知らせ方の 2 つの案
+options:
+  - {id: mail, name: メール}
+  - {id: chat, name: チャット}
 scenes:
-  - id: accept
-    figure: overview
+  - id: notice
+    figure: notice
     lines:
-      - zundamon: 注文したら、次に何が起きるのだ？
+      - zundamon: 発送したことは、どうやって知らせるのだ？
         motion:
-          - spotlight: user
-      - metan: 注文サイトが中身を確かめて、受け付けるわ。
+          - spotlight: shop
+      - metan: チャットなら、届いたことにすぐ気づけるわ。
         motion:
-          - spotlight: [user, reception]
-          - flow: user-reception
-        basis: decision
+          - option: chat
+          - spotlight: buyer
+        basis: estimate
+```
+
+```yaml
+# docs/guides/order-flow/figures/notice.mail.yaml
+type: diagram
+size: [720, 240]
+nodes:
+  - {id: shop, at: [40, 80], label: 発送}
+  - {id: buyer, at: [440, 80], icon: mail, label: 利用者}
+lines:
+  - {id: shop-buyer, from: shop, to: buyer}
+```
+
+```yaml
+# docs/guides/order-flow/figures/notice.chat.yaml
+type: diagram
+extends: notice.mail
+nodes:
+  - {id: buyer, at: [440, 80], icon: message-circle, label: 利用者}
 ```
 
 ## `figures/<図>.yaml`
@@ -184,7 +209,7 @@ scenes:
 `type` で、箱と線の図（`diagram`）、比較表（`table`）、グラフ（`chart`）を分ける。座標の決め方は [figures.md](figures.md)、比較表とグラフのキーは [boards.md](boards.md)、クラウドの構成図だけのキーは [cloud.md](cloud.md) にある。
 
 案ごとに姿の違う図は、`overview.large.yaml` のように、図の名前の後に案の名前を付けて 1 枚ずつ書く。
-案の名前の付いていない `overview.yaml` は、自分のファイルがない案で出す。どの案にも、出す図がなければならない。
+案の名前の付いていない `overview.yaml` は、自分のファイルがない案で出す。図を出す項目の、どの案にも、出す図がなければならない。
 受け継いだノードや線は消せないので、片方の案にしかないものがあるときは、共通のものだけの図を別に作り、両方の案がそれを `extends` で受け継ぐ。
 
 ### 箱と線の図（`type: diagram`）
@@ -288,8 +313,8 @@ lines:
 | `count` | `count: {at: reception, to: 12, unit: 秒}` | 1.6 | ノード | 上の縁で、0 から `to` まで数え上げる。`unit` は省ける | `clear` まで |
 | `note` | `note: {title: 止めずにためる, text: 受付はすぐに返事をする}` | 0.24 | — | 図の下に、短いメモを左から並べる。`text` は省ける | `clear` まで。`stamp` と合わせて 4 つを超えたら、古いものから消える |
 | `stamp` | `stamp: 受付が止まる` | 0.24 | — | 悪い結果を、赤い縁と禁止の印の付いた短い文字で出す | `note` と同じ |
-| `pulse` | `pulse: [split-worker, options]` | 3 | 理由、リスク、未決事項か、画面の部品 | マークを光らせる。`options` は案の切り替え、`open-items` は未決事項の一覧、`premises` は「目的と前提」。案や未決事項のない解説では、その部品が出ないので書けない | 光り終わるまで |
-| `option` | `option: large` | — | 案 | 見せる案を切り替える。寄りと明るさは残る | 次の `option` か、場面の終わりまで |
+| `pulse` | `pulse: [split-worker, options]` | 3 | 理由、リスク、未決事項か、画面の部品 | マークを光らせる。`options` は案の切り替え、`open-items` は未決事項の一覧、`premises` は「目的と前提」。案のない項目と、未決事項のない解説では、その部品が出ないので書けない | 光り終わるまで |
+| `option` | `option: large` | — | 案 | その項目の案に切り替える。寄りと明るさは残る | 次の `option` か、場面の終わりまで |
 | `show` | `show: overview` | — | 図 | 図を替える。箱と線の図の上に、比較表かグラフを書くと、替えずに右へ重ね、下の図の名前を書くと閉じる。どの `show` でも、寄りと明るさは元に戻るので、要るなら同じ文に書き直す | 次の `show` か、場面の終わりまで |
 | `clear` | `clear: true` | — | — | `highlight`、`stop`、`start`、`finish`、`spawn`、`count`、`note`、`stamp` で変えた姿を戻す。`start` で出した隠しノードは、また隠れる。寄り、明るさ、案、図は変えない | — |
 | `wait` | `wait: 0.5` | — | — | 書いた秒だけ待つ | — |
