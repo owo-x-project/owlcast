@@ -245,11 +245,26 @@ export async function update(own: string, open: Parameters<typeof makeClips>[2] 
 }
 
 // owldex-impl: discussion.growing-page
+/**
+ * 引数のコマンドを動かし、終わるか 2 秒たてば終わる。
+ * serve から直に動かすと、Claude Code が serve を止めるときに、子のブラウザーも止める
+ */
+const LAUNCHER = `const [command, ...args] = process.argv.slice(1);
+require("node:child_process")
+  .spawn(command, args, { detached: true, stdio: "ignore", windowsHide: true })
+  .on("error", () => process.exit(1))
+  .on("exit", (code) => process.exit(code ? 1 : 0));
+setTimeout(() => process.exit(), 2000);`;
+
 /** ブラウザーで開く。開けなければ、URL を伝える */
-export const openPage = (url: string, [command, ...args] = openCommand(url)) =>
+export const openPage = (url: string, command = openCommand(url)) =>
   new Promise<void>((opened, failed) => {
     // 切り離さないと、端末で Ctrl-C を押したときに、ブラウザーも閉じる
-    spawn(command, args, { detached: true, stdio: "ignore", windowsHide: true })
+    spawn(process.execPath, ["-e", LAUNCHER, ...command], {
+      detached: true,
+      stdio: "ignore",
+      windowsHide: true,
+    })
       .on("error", failed)
       .on("exit", (code) => (code ? failed() : opened()))
       .unref();

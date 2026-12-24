@@ -444,8 +444,10 @@ test("serve は、図がなくても待つページを開き、ブラウザー�
 // owldex-test: discussion.stop
 test("serve は、ブラウザーが閉じるのを待たずに止まり、ブラウザーは閉じない", async () => {
   await inRepository({}, async () => {
+    // serve を親に持たなくなってから、自分の番号を書く
     const stay = `echo 余分
-exec "${process.execPath}" -e 'fs.writeFileSync("pid", \`\${process.pid}\`); setInterval(() => {}, 1000)'`;
+exec "${process.execPath}" -e 'const { ppid } = process;
+setInterval(() => process.ppid !== ppid && fs.writeFileSync("pid", \`\${process.pid}\`), 50)'`;
     const { child, line } = await serving(stay);
     await vi.waitFor(() => assert.ok(existsSync("pid") && readFileSync("pid", "utf8")), 10_000);
     const browser = Number(readFileSync("pid", "utf8"));
