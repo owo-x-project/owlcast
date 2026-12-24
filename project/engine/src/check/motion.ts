@@ -47,9 +47,13 @@ export function motionProblems(
   return problems;
 }
 
+/** 秒の数と、文字の大きさだけが違う問題は、同じ問題とみなす */
+export const keyOf = (problem: Problem) =>
+  JSON.stringify(problem).replace(/[\d.]+ 秒|およそ [\d.]+px/g, "");
+
 /** 案ごとの問題を合わせる。どの案にもある問題は 1 つにし、一部の案だけの問題には、案の名前を付ける */
-function mergeOptions(guide: Guide, found: Problem[][]): Problem[] {
-  const same = (a: Problem) => (b: Problem) => a.line === b.line && a.message === b.message;
+export function mergeOptions(guide: Guide, found: Problem[][]): Problem[] {
+  const same = (a: Problem) => (b: Problem) => keyOf(a) === keyOf(b);
   return found.flatMap((problems, i) =>
     problems.flatMap((problem) => {
       if (found.every((others) => others.some(same(problem)))) return i ? [] : [problem];

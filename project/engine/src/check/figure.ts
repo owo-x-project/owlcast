@@ -1,4 +1,5 @@
 // owldex-impl: check.figures
+// owldex-impl: check.how-to-fix
 import { fileOf, problemAt } from "../model/parse.ts";
 import type { Diagram, Problem } from "../model/types.ts";
 import {
@@ -23,6 +24,11 @@ const GRID = 20;
 /** 幅が 20 の倍数の札は、縁の真ん中が 10 の倍数になる */
 const VIA_GRID = 10;
 
+const GRID_FIX = "いちばん近い倍数に直し、同じ行と列のノードもそろえる";
+const SLANTED_FIX = "via: [[<to の真ん中の横>, <from の真ん中の縦>]] を足して曲げる";
+const CROSSED_FIX = "間のノードを別の行に移すか、via を 2 点書いて行の間を通す";
+const TEXT_FIX = "名前を短くして残りを台本で話すか、node-width を広げる";
+
 /** 図に置いたもの。owner は、直す所を示す元の値 */
 type Placed = { box: Box; name: string; owner: object };
 
@@ -30,7 +36,8 @@ type Placed = { box: Box; name: string; owner: object };
 export function figureProblems(figure: Diagram): Problem[] {
   const { nodes, frames = [], lanes = [], lines = [], size } = figure;
   const problems: Problem[] = [];
-  const report = (owner: object, message: string) => problems.push(problemAt(owner, message));
+  const report = (owner: object, message: string, fix?: string) =>
+    problems.push(problemAt(owner, message, fix));
 
   const width = figure["node-width"];
   const cards: Placed[] = nodes.map((node) => ({
@@ -75,7 +82,7 @@ export function figureProblems(figure: Diagram): Problem[] {
   // 目盛り
   const onGrid = (owner: object, values: number[], grid = GRID) => {
     const off = values.filter((value) => value % grid);
-    if (off.length) report(owner, `${grid} の倍数で書いてください：${off.join("、")}`);
+    if (off.length) report(owner, `${grid} の倍数で書いてください：${off.join("、")}`, GRID_FIX);
   };
   if (width !== undefined) onGrid(figure, [width]);
   for (const node of nodes) onGrid(node, node.at);
@@ -104,12 +111,12 @@ export function figureProblems(figure: Diagram): Problem[] {
   const routes = lines.map((line) => ({ line, parts: segments(linePoints(figure, line.id)) }));
   for (const [i, { line, parts }] of routes.entries()) {
     if (parts.some(([a, b]) => a[0] !== b[0] && a[1] !== b[1])) {
-      report(line, `線が斜めになっています。縦と横だけで結んでください：${line.id}`);
+      report(line, `線が斜めになっています。縦と横だけで結んでください：${line.id}`, SLANTED_FIX);
       continue;
     }
     const crossed = inWay.filter(({ box }) => parts.some((part) => overlaps(boxOf(part), box)));
     for (const name of new Set(crossed.map(({ name }) => name))) {
-      report(line, `線 ${line.id} が「${name}」を横切っています`);
+      report(line, `線 ${line.id} が「${name}」を横切っています`, CROSSED_FIX);
     }
     for (const other of routes.slice(0, i)) {
       const ends = [other.line.from, other.line.to];
@@ -147,6 +154,7 @@ export function figureProblems(figure: Diagram): Problem[] {
       report(
         owner,
         `文字が幅に収まりません（およそ全角 ${Math.floor(room / size)} 文字まで）：${text}`,
+        TEXT_FIX,
       );
     }
   };

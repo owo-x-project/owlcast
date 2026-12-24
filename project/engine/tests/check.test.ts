@@ -12,12 +12,15 @@ import { usedIcons } from "../src/model/load.ts";
 import type { Diagram, Line } from "../src/model/types.ts";
 import { inside } from "../src/timeline/events.ts";
 import { linePoints } from "../src/timeline/geometry.ts";
-import { loadFiles, orderRenewal, orderSystem, script, small } from "./guides.ts";
+import { loadFiles, orderRenewal, orderSystem, small, script as talk } from "./guides.ts";
 
 const MAP = small("figures/map.yaml");
 const GUIDE = small("guide.yaml");
 const OPTIONS =
   GUIDE + "options:\n  - {id: small, name: まとめる}\n  - {id: large, name: 分ける}\n";
+
+/** 図の部品の名前が文に出ない台本。名前が出ると、寄る範囲の外にあるだけで問題になる */
+const script = (...lines: string[][]) => talk(...lines).replaceAll("受付から処理", "入口から出口");
 
 /** 読めた解説を検査して、問題を「ファイル:行: 文」で並べる。1 文は 3 秒とする */
 function check(files: Record<string, string>, seconds = 3): string[] {
@@ -381,6 +384,35 @@ test("色のない枠の破線とアイコン、止まった姿に使う赤の�
   assert.match(problems[0]?.message ?? "", /枠の色/);
 });
 
+// owldex-test: check.how-to-fix
+test("図の問題のうち、直し方の決まるものには、直し方を付ける", () => {
+  const fixes = (files: Record<string, string>) => {
+    const { guide, problems } = loadFiles(files);
+    assert.deepEqual(problems, []);
+    return checkGuide(guide!, () => 3).map(({ message, fix }) => `${message} → ${fix}`);
+  };
+  const cases: [Record<string, string>, RegExp][] = [
+    [
+      map((t) => t.replace("[480, 200]", "[480, 220]").replace("[880, 200]", "[880, 220]")),
+      /斜め.* → via: \[\[<to の真ん中の横>, <from の真ん中の縦>\]\] を足して曲げる$/,
+    ],
+    [
+      map((t) => t.replace("to: c}", "to: c}\n  - {id: a-c, from: a, to: c}")),
+      /横切って.* → 間のノードを別の行に移すか、via を 2 点書いて行の間を通す$/,
+    ],
+    [
+      map((t) => t.replace("label: 受付", "label: 受付の窓口ですよ")),
+      /収まりません.* → 名前を短くして残りを台本で話すか、node-width を広げる$/,
+    ],
+    [
+      map((t) => t.replace("[80, 200]", "[70, 200]")),
+      /20 の倍数.* → いちばん近い倍数に直し、同じ行と列のノードもそろえる$/,
+    ],
+    [map((t) => t.replace("[880, 200]", "[980, 200]")), /図からはみ出しています → undefined$/],
+  ];
+  for (const [files, pattern] of cases) expectOne(fixes(files), pattern);
+});
+
 test("受け継いだ図の同じ問題は、1 度だけ出す", () => {
   expectOne(
     check({
@@ -415,7 +447,7 @@ test("メモだけが替わって図が変わらないと、4 文目の問題に
 
 test("書いたのに図の姿が変わらない動きは問題になる", () => {
   expectOne(
-    check(scene(["focus: [a]"], ["focus: [a]", "spotlight: [b]"])),
+    check(scene(["focus: [a]"], ["focus: [a]", "spotlight: [a]"])),
     /item\.yaml:11: .*focus.*変わりません/,
   );
   expectOne(check(scene(["focus: [a]", "clear: true"])), /item\.yaml:9: .*clear.*変わりません/);
@@ -508,7 +540,7 @@ test("見ている案にない名前の動きは問題にせず、どの案で�
   assert.deepEqual(check(files(["option: small"])), []);
   // small では d がないので、3 文続けて変わらない
   expectOne(
-    check(files(["focus: [a]"], ["spotlight: [d]"], ["stop: [d]"])),
+    check(files(["highlight: a-b"], ["spotlight: [d]"], ["stop: [d]"])),
     /item\.yaml:12: .*3 文続けて.*まとめる/,
   );
 });
@@ -717,6 +749,84 @@ test("読み込みで見つからない名前は、検査で重ねて問題に�
   assert.deepEqual(checkReadable(readable, () => 3).map(local), []);
 });
 
+// ---- 映る範囲
+const TABLE =
+  "type: table\ntitle: 違い\ncolumns:\n  - {id: x, label: 前}\n" +
+  "rows:\n  - {id: r, label: 速さ, cells: [遅い]}\n";
+
+// owldex-test: check.in-view
+test("名前が文に出るのに画面の外にあるノードを見つける", () => {
+  // 1 文目は a と b に寄るので、c は映らない
+  const asked = {
+    "demo/scripts/item.yaml": small("scripts/item.yaml").replace("どう", "知らせはどう"),
+  };
+  expectOne(check(asked), /item\.yaml:6: 話している部品が画面の外にあります：知らせ$/);
+  // アイコンのないノードの名前は、手順や状態の言葉で、部品を指すとは限らない
+  assert.deepEqual(check({ ...asked, ...map((t) => t.replace("icon: mail, ", "")) }), []);
+  // まだ出していないノードは数えない
+  const hidden = map((t) => t.replace("label: 知らせ", "label: 知らせ, hidden: true"));
+  assert.deepEqual(check({ ...asked, ...hidden }), []);
+});
+
+test("照らしたノードの一部でも画面の外にあれば、名前が文に出なくても見つける", () => {
+  expectOne(
+    check(scene(["focus: [a]", "spotlight: [b]"])),
+    /item\.yaml:6: 話している部品が画面の外にあります：処理$/,
+  );
+  assert.deepEqual(check(scene(["focus: [a, b]", "spotlight: [b]"])), []);
+});
+
+test("照らしたノードの名前が 10px より小さければ、始めの文のほかで見つける", () => {
+  const wide = (width: number) =>
+    check({
+      ...map((t) => t.replace("[1200, 600]", `[${width}, 600]`)),
+      ...scene(["spotlight: [a]"], ["spotlight: [b]"]),
+    });
+  // 映せる幅は 936 なので、ちょうど 0.5 倍で、名前は 10px
+  assert.deepEqual(wide(1872), []);
+  expectOne(wide(1880), /item\.yaml:9: 話している部品の名前が小さすぎます（およそ 9\.9px）：処理$/);
+});
+
+test("寄る途中で話し終えて、声の長さで文字の大きさが違っても、小さすぎる文字は 1 度だけ出す", () => {
+  const { guide } = loadFiles({
+    ...map((t) => t.replace("[1200, 600]", "[4000, 600]")),
+    ...scene(["focus: [a]"], ["{focus: [], seconds: 9}", "spotlight: [a]"]),
+  });
+  const found = checkGuide(guide!, ...[3, 4, 6].map((seconds) => () => seconds));
+  expectOne(
+    found.map(({ message }) => message),
+    /小さすぎます/,
+  );
+});
+
+test("比較表を重ねて画面の外に出たノードを見つける", () => {
+  const near = map((t) =>
+    t.replace("size:", "node-width: 160\nsize:").replace("[480, 200]", "[280, 200]"),
+  );
+  const motions = ["focus: [a]", "spotlight: [b]"];
+  assert.deepEqual(check({ ...near, ...scene(motions) }), []);
+  expectOne(
+    check({ ...near, "demo/figures/list.yaml": TABLE, ...scene(["show: list", ...motions]) }),
+    /item\.yaml:6: 話している部品が画面の外にあります：処理$/,
+  );
+});
+
+// owldex-test: guide.compare-options
+test("一部の案だけで画面の外にあるときは、案の名前を付ける", () => {
+  const files = {
+    "demo/guide.yaml": OPTIONS,
+    ...scene(["focus: [a, b]", "spotlight: [c]"]),
+  };
+  expectOne(check(files), /画面の外にあります：知らせ$/);
+  const below =
+    "type: diagram\nextends: map\nnodes:\n  - {id: c, at: [80, 320], icon: mail, label: 知らせ}\n" +
+    "lines:\n  - {id: b-c, from: b, to: c, via: [[600, 360]]}\n";
+  expectOne(
+    check({ ...files, "demo/figures/map.small.yaml": below }),
+    /画面の外にあります：知らせ（案：分ける）$/,
+  );
+});
+
 // ---- 表とグラフ
 // owldex-test: check.boards
 test("画面に入りきらない表とグラフは問題になる", () => {
@@ -800,7 +910,7 @@ test("場面 100、文 600 の解説を 10 秒以内に検査する", () => {
     ["spotlight: [b]", "note: {title: 題}"],
     ["focus: [b, c]", "stop: [b]", "stamp: 拒否"],
     ["clear: true", "spawn: {at: c, count: 3}"],
-    ["sequence: [{focus: [a]}, {wait: 0.2}, {start: [a]}]"],
+    ["spotlight: [a]", "sequence: [{focus: [a]}, {wait: 0.2}, {start: [a]}]"],
     ["count: {at: b, to: 90, unit: 秒}", "highlight: a-b"],
   ];
   const [head, body] = script(...lines).split("scenes:\n");

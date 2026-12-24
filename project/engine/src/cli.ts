@@ -34,11 +34,18 @@ export class Stop extends Error {
   }
 }
 
-export const list = (problems: Problem[]) =>
-  problems
-    .toSorted((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line))
-    .map((p) => `${p.file}:${p.line}: ${p.message}`)
-    .join("\n");
+// owldex-impl: check.how-to-fix
+/** 直し方は、問題の後に、同じ文を 1 度だけ出す */
+export const list = (problems: Problem[]) => {
+  const sorted = problems.toSorted((a, b) =>
+    a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line,
+  );
+  const fixes = new Set(sorted.flatMap(({ fix }) => fix ?? []));
+  return [
+    ...sorted.map((p) => `${p.file}:${p.line}: ${p.message}`),
+    ...[...fixes].map((fix) => `直し方：${fix}`),
+  ].join("\n");
+};
 
 function load(name: string): Guide {
   const { guide, problems } = loadGuide(GUIDES, name);

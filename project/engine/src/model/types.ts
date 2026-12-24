@@ -1,4 +1,10 @@
-export type Problem = { file: string; line: number; message: string };
+export type Problem = {
+  file: string;
+  line: number;
+  message: string;
+  /** 直し方 */
+  fix?: string;
+};
 
 export type Speaker = "metan" | "zundamon";
 
