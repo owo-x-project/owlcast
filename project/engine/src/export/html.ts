@@ -6,7 +6,7 @@ import { Buffer } from "node:buffer";
 import { assets } from "../assets.ts";
 import { usedIcons } from "../model/load.ts";
 import type { Guide, Line, Speaker } from "../model/types.ts";
-import { inside, listedItems, shownFigures } from "../timeline/events.ts";
+import { figuresIn, listedItems, shownFigures } from "../timeline/events.ts";
 import type { Mark, Page, PageGuide, PageLine } from "../viewer/page.ts";
 import { lineKey, spokenLines } from "../voice/clips.ts";
 import { webmSeconds } from "../voice/webm.ts";
@@ -121,11 +121,12 @@ function pageGuide(guide: Guide, pageLine: (guide: Guide, line: Line) => PageLin
   const { title, goal, premises, options, main, motions, reasons, risks, faq } = guide;
   const items = Object.fromEntries(
     listedItems(guide).map((id) => {
-      const { title, scenes } = guide.items[id];
+      const { title, options, scenes } = guide.items[id];
       return [
         id,
         {
           title,
+          options,
           scenes: scenes.map((scene) => ({
             ...scene,
             lines: scene.lines.map((line) => pageLine(guide, line)),
@@ -136,13 +137,11 @@ function pageGuide(guide: Guide, pageLine: (guide: Guide, line: Line) => PageLin
   );
   const scenes = Object.values(items).flatMap(({ scenes }) => scenes);
   const lines = scenes.flatMap(({ lines }) => lines);
-  const shown = inside([
-    ...lines.flatMap(({ motion }) => motion),
-    ...Object.values(motions).flat(),
-  ]).flatMap((motion) => ("show" in motion ? [motion.show] : []));
   const figures = pick(
     guide.figures,
-    shownFigures(guide, [...scenes.map(({ figure }) => figure), ...shown]),
+    Object.values(items).flatMap((item) => [
+      ...shownFigures(guide, figuresIn(item.scenes, motions), item),
+    ]),
   );
   const proofs = [scenes, ...[reasons, risks, faq].map((items) => Object.values(items))]
     .flat()

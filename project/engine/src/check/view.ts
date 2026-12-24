@@ -1,7 +1,7 @@
 // owldex-impl: check.in-view
 import { problemAt } from "../model/parse.ts";
-import type { Diagram, Guide, Line, Problem, Scene } from "../model/types.ts";
-import { optionsOf } from "../timeline/events.ts";
+import type { Diagram, Guide, Line, PlacedScene, Problem } from "../model/types.ts";
+import { choicesOf, optionsOf } from "../timeline/events.ts";
 import {
   BOARD_WIDTH,
   fit,
@@ -27,13 +27,13 @@ const SMALL_FIX =
 /** 文を話し終えたときに、画面の外にある部品と、小さすぎる名前。場面と案ごとに求める */
 export function viewProblems(
   guide: Guide,
-  scenes: Scene[],
+  scenes: PlacedScene[],
   seconds: (line: Line) => number,
 ): Problem[] {
-  return scenes.flatMap((scene) =>
+  return scenes.flatMap(({ item, scene }) =>
     mergeOptions(
-      guide,
-      optionsOf(guide).map((option) => {
+      choicesOf(guide, item),
+      optionsOf(guide, item).map((option) => {
         const compiled = compileScene(guide, scene, option, seconds);
         return scene.lines.flatMap((line, i) => lineProblems(compiled, line, i));
       }),

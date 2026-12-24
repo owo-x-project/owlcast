@@ -8,7 +8,7 @@ import { makeShots } from "./check/shot.ts";
 import { exportHtml } from "./export/html.ts";
 import { loadGuide } from "./model/load.ts";
 import type { Guide, Line, Problem } from "./model/types.ts";
-import { listedItems, optionsOf } from "./timeline/events.ts";
+import { listedItems } from "./timeline/events.ts";
 import { compileScene, SCENE_GAP } from "./timeline/timeline.ts";
 import { lineKey, makeClips, readClips } from "./voice/clips.ts";
 import { cacheDir, fetchVoicevox } from "./voice/fetch.ts";
@@ -86,8 +86,7 @@ export function lengthText(guide: Guide, lengths: ReturnType<typeof secondsOf>[]
       // 間は場面と場面の間だけに入り、最後の場面の後には入らない
       clockText(
         scenes.reduce(
-          (sum, scene) =>
-            sum + SCENE_GAP + compileScene(guide, scene, optionsOf(guide)[0], seconds).seconds,
+          (sum, scene) => sum + SCENE_GAP + compileScene(guide, scene, null, seconds).seconds,
           -SCENE_GAP,
         ),
       ),

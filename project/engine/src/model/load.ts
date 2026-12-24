@@ -7,11 +7,10 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import type { Node } from "yaml";
 import { assets } from "../assets.ts";
 import { wrongNames } from "../check/names.ts";
-import { expand, figureKey, inside, optionsOf } from "../timeline/events.ts";
+import { type Event, expand, figureKey, figuresIn, inside, optionsOf } from "../timeline/events.ts";
 import { annotations, evidence } from "./annotations.ts";
 import { figure } from "./figure.ts";
 import {
-  distinct,
   filled,
   list,
   NAME,
@@ -26,8 +25,8 @@ import {
   text,
   unreadable,
 } from "./parse.ts";
-import { motion, type Names, script } from "./script.ts";
-import type { Diagram, Figure, Guide, Motion, Problem, Scene } from "./types.ts";
+import { motion, type Names, optionList, script, scriptOptions } from "./script.ts";
+import type { Diagram, Figure, Guide, Item, Motion, Option, Problem, Scene } from "./types.ts";
 
 const guideFile = (item: Parse<string>) =>
   object(
@@ -42,7 +41,7 @@ const guideFile = (item: Parse<string>) =>
     {
       withhold: text,
       premises: list(text),
-      options: distinct(list(object({ id: name, name: text }))),
+      options: optionList,
       "deep-dives": list(object({ group: text, items: list(item) })),
     },
   );
@@ -103,7 +102,18 @@ export function loadGuide(
         : source.problem(node, `項目の台本が見つかりません：${script}`);
     }),
   );
-  const options = policy && (policy.options ?? []).map(({ id }) => id);
+  const options = policy && idsOf(policy.options ?? []);
+  const scripts = filesIn(`${dir}/scripts`, isYaml).map((script) => ({
+    ...script,
+    own: ownOptions(script.file),
+  }));
+  /** 台本に書いた案。読めないものは undefined */
+  const written = scripts.flatMap(({ own }) => (own === null ? [] : [own && idsOf(own)]));
+  /** どこかの項目で使える案 */
+  const anywhere =
+    options && written.every((ids) => ids !== undefined)
+      ? [...new Set([...options, ...written.flat()])]
+      : undefined;
 
   const icons = filesIn(`${guidesDir}/shared/icons`, (extension) => !!imageType(extension));
   for (const [i, { file, stem }] of icons.entries()) {
@@ -112,14 +122,25 @@ export function loadGuide(
     }
   }
   const iconNames = [...Object.keys(assets.icons), ...icons.map(({ stem }) => stem)];
-  const { figures, bases, suffixes } = readFigures(`${dir}/figures`, options, iconNames, problems);
+  const { figures, variants, missing } = readFigures(
+    `${dir}/figures`,
+    anywhere,
+    iconNames,
+    problems,
+  );
+  const bases = [...variants.keys()];
+  const suffixes = [...new Set([...variants.values()].flat().filter((o) => o !== null))];
   // 方針を読めなくても、図のファイルの名前から案が分かる
   const known = policy ?? { options: suffixes.map((id) => ({ id, name: id })) };
   const at: Parse<string> = (node, source) => {
     const value = text(node, source);
     if (value === undefined) return;
     const [base, id, ...rest] = value.split(".");
-    const shown = !rest.length && bases.includes(base) ? versions({ ...known, figures }, base) : [];
+    // 台本に案があると、図のない案があってもよいので、ある図だけで確かめる
+    const shown =
+      rest.length || !bases.includes(base)
+        ? []
+        : versions(figures, base, written.length ? variants.get(base)! : optionsOf(known));
     return !shown || shown.some((f) => f.type === "diagram" && f.nodes.some((n) => n.id === id))
       ? value
       : source.problem(node, `マークを付ける「<図>.<ノード>」が見つかりません：${value}`);
@@ -137,7 +158,7 @@ export function loadGuide(
 
   const marks = [reasons, risks, openItems].map(({ names }) => names);
   const names: Names = {
-    options,
+    options: anywhere,
     figures: bases,
     icons: iconNames,
     motions: undefined,
@@ -154,8 +175,11 @@ export function loadGuide(
   names.motions = motions.names;
 
   const items: Guide["items"] = {};
-  for (const { file, stem } of filesIn(`${dir}/scripts`, isYaml)) {
-    const item = read(file, script(names));
+  for (const { file, stem, own } of scripts) {
+    const item = read(
+      file,
+      script({ ...names, options: own === null ? options : own && idsOf(own) }),
+    );
     if (item) items[stem] = item;
   }
 
@@ -195,14 +219,44 @@ export function loadGuide(
     group,
     items: readable(items),
   }));
-  for (const item of Object.values(items)) {
-    item.scenes = item.scenes.filter((scene) => readableScene(guide, scene));
+  // 台本に案がなければ、どの場面にも出ない図も、読めない台本の図も、解説の案で確かめる
+  if (!written.length) for (const base of bases) missing(base, options);
+  for (const [stem, item] of Object.entries(items)) {
+    // 方針を読めなければ、解説の案は分からない
+    const usable = item.options || policy ? optionsOf(guide, item) : undefined;
+    if (written.length) {
+      for (const base of figuresIn(item.scenes, guide.motions)) missing(base, usable, stem);
+    }
+    item.scenes = item.scenes.filter((scene) => {
+      const foreign = usable ? foreignRuns(guide, scene, usable) : [];
+      problems.push(...foreign);
+      return !foreign.length && readableScene(guide, item, scene);
+    });
   }
   problems.push(...wrongNames(guide));
   return { guide: problems.length ? null : guide, readable: guide, problems };
 }
 
-/** 受け継ぐ図から先に読む。bases は、案の名前を除いた図の名前 */
+const idsOf = (options: Option[]) => options.map(({ id }) => id);
+
+/** 台本の案。書いていなければ null、読めなければ undefined。問題は、台本の全体を読むときに出す */
+function ownOptions(file: string): Option[] | null | undefined {
+  const problems: Problem[] = [];
+  const own = new Source(file, problems).read(scriptOptions);
+  if (!problems.length) return own;
+  try {
+    // 台本の全体が読めなくても、案を書いていないことは分かる
+    return /options["']?\s*:/.test(readFileSync(file, "utf8")) ? undefined : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 受け継ぐ図から先に読む。options は、図のファイルの名前に付けられる案。
+ * variants は、案の名前を除いた図の名前から、ファイルのある案（案の名前の付いていないものは null）。
+ * missing は、その図のない案を問題にする
+ */
 function readFigures(
   dir: string,
   options: string[] | undefined,
@@ -229,43 +283,44 @@ function readFigures(
     return value;
   };
 
-  const optionsOfBase = new Map<string, (string | undefined)[]>();
+  const variants = new Map<string, (string | null)[]>();
   for (const [stem, file] of files) {
     read(stem);
-    const [base, option, ...rest] = stem.split(".");
+    const [base, option = null, ...rest] = stem.split(".");
     const problem = (message: string) => problems.push({ file, line: 1, message });
     if (!NAME.test(base) || rest.length) problem(`図の名前に${NAME_RULE}`);
-    else if (option !== undefined && options && !options.includes(option)) {
+    else if (option !== null && options && !options.includes(option)) {
       problem(`案が見つかりません：${option}`);
     }
-    optionsOfBase.set(base, [...(optionsOfBase.get(base) ?? []), option]);
+    variants.set(base, [...(variants.get(base) ?? []), option]);
   }
-  for (const [base, found] of optionsOfBase) {
-    const missing = options?.filter((option) => !found.includes(option));
-    if (!found.includes(undefined) && missing?.length) {
-      const file = files.get(`${base}.${found[0]}`)!;
-      problems.push({
-        file,
-        line: 1,
-        message: `図のない案があります（${base}.yaml を置けば、どの案でも使えます）：${missing.join(
-          "、",
-        )}`,
-      });
-    }
-  }
+  const said = new Set<string>();
+  const missing = (base: string, options: (string | null)[] | undefined, item?: string) => {
+    const found = variants.get(base)!;
+    const lost = options?.filter((option) => !found.includes(option));
+    if (found.includes(null) || !lost?.length) return;
+    const message = lost.includes(null)
+      ? `案のない項目で出す図がありません（${base}.yaml を置けば、どの項目でも使えます）：${item}`
+      : `図のない案があります（${base}.yaml を置けば、どの案でも使えます）：${lost.join("、")}`;
+    const file = files.get(`${base}.${found[0]}`)!;
+    // 同じ案の項目が、同じ図を出すこともある
+    if (!said.has(file + message)) problems.push({ file, line: 1, message });
+    said.add(file + message);
+  };
   const figures: Guide["figures"] = {};
   for (const [stem, value] of done) if (value) figures[stem] = value;
-  const suffixes = new Set([...optionsOfBase.values()].flat().filter((o) => o !== undefined));
-  return { figures, bases: [...optionsOfBase.keys()], suffixes: [...suffixes] };
+  return { figures, variants, missing };
 }
 
-type Known = Pick<Guide, "figures" | "options">;
-
-/** 案ごとの図。読めていないものがあれば undefined */
-function versions(guide: Known, base: string): Figure[] | undefined {
-  const keys = optionsOf(guide).map((option) => figureKey(guide.figures, base, option));
-  const figures = [...new Set(keys)].map((key) => guide.figures[key]);
-  return figures.includes(undefined as never) ? undefined : figures;
+/** options のどれかで出す図。読めていないものがあれば undefined */
+function versions(
+  figures: Guide["figures"],
+  base: string,
+  options: (string | null)[],
+): Figure[] | undefined {
+  const keys = options.map((option) => figureKey(figures, base, option));
+  const shown = [...new Set(keys)].map((key) => figures[key]);
+  return shown.includes(undefined as never) ? undefined : shown;
 }
 
 /** 図のノードと枠、spawn で使うアイコン */
@@ -308,7 +363,21 @@ function runProblems(motions: Guide["motions"], known: string[] | undefined): Pr
   });
 }
 
-function readableScene(guide: Guide, scene: Scene): boolean {
+/** 使う項目にない案へ切り替える run。usable は、その項目の案 */
+function foreignRuns(guide: Guide, { lines }: Scene, usable: (string | null)[]): Problem[] {
+  return inside(lines.flatMap(({ motion }) => motion)).flatMap((m) => {
+    if (!("run" in m)) return [];
+    const chosen = optionsIn(expand([m], guide.motions, 0).events);
+    return [...new Set(chosen)]
+      .filter((option) => !usable.includes(option))
+      .map((option) => problemAt(m, `この項目にない案です：${option}`));
+  });
+}
+
+const optionsIn = (events: Event[]) =>
+  events.flatMap(({ motion }) => ("option" in motion ? [motion.option] : []));
+
+function readableScene(guide: Guide, item: Item, scene: Scene): boolean {
   const motions = scene.lines.flatMap(({ motion }) => motion);
   // 輪になった run があれば、guide.motions は空なので、必ず終わる
   const readable = (parts: Motion[]): boolean =>
@@ -318,6 +387,6 @@ function readableScene(guide: Guide, scene: Scene): boolean {
     );
   if (!readable(motions)) return false;
   const { events } = expand(motions, guide.motions, 0);
-  const shown = events.flatMap(({ motion }) => ("show" in motion ? [motion.show] : []));
-  return [scene.figure, ...shown].every((name) => versions(guide, name));
+  const options = [...optionsOf(guide, item), ...optionsIn(events)];
+  return figuresIn([scene], guide.motions).every((name) => versions(guide.figures, name, options));
 }

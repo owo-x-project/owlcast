@@ -567,6 +567,35 @@ test("見ている案にない名前の動きは問題にせず、どの案で�
   );
 });
 
+// owldex-test: guide.compare-options
+test("図の姿が変わらない問題に付く案の名前は、項目の案の名前になる", () => {
+  const files = {
+    "demo/figures/map.large.yaml":
+      "type: diagram\nextends: map\nnodes:\n  - {id: d, at: [880, 320], label: 控え}\n",
+    "demo/scripts/item.yaml":
+      script(["highlight: a-b"], ["spotlight: [d]"], ["stop: [d]"]) +
+      "options:\n  - {id: small, name: 今のまま}\n  - {id: large, name: 控えを足す}\n",
+  };
+  expectOne(check(files), /item\.yaml:12: .*3 文続けて.*（案：今のまま）$/);
+  // 解説の案の名前とは混ざらない
+  expectOne(check({ ...files, "demo/guide.yaml": OPTIONS }), /（案：今のまま）$/);
+});
+
+test("項目にだけ案があるとき、`pulse: options` は、姿の変わらない動きにならない", () => {
+  const pulse = script(["pulse: options"]);
+  const own = "options:\n  - {id: small, name: まとめる}\n  - {id: large, name: 分ける}\n";
+  const files = (item: string, other: string) => ({
+    "demo/guide.yaml": GUIDE.replace("[item]", "[item, other]"),
+    "demo/scripts/item.yaml": item,
+    "demo/scripts/other.yaml": other,
+  });
+  assert.deepEqual(check(files(pulse + own, script(["focus: a"]))), []);
+  expectOne(
+    check(files(script(["focus: a"]) + own, pulse)),
+    /other\.yaml:8: .*pulse.*変わりません/,
+  );
+});
+
 test("読めない所があっても、読めた所の問題も出し、使われていないとは言わない", () => {
   const { guide, readable, problems, local } = loadFiles({
     ...map((t) => t.replace("[80, 200]", "[70, 200]")),

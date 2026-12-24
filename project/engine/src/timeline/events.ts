@@ -1,6 +1,6 @@
 // owldex-impl: guide.reusable-motions
 // 再生、読み込み、検査が共有する。DOM と Node.js の API を使わない。
-import type { Figure, Guide, Motion } from "../model/types.ts";
+import type { Figure, Guide, Item, Motion, Option, PlacedScene, Scene } from "../model/types.ts";
 
 type Group = { wait: number } | { run: string } | { sequence: Motion[] } | { together: Motion[] };
 /** 図の姿を変える部品 */
@@ -58,19 +58,47 @@ const rank = ({ motion }: Event) => {
 export const byStart = (a: Event, b: Event) => a.start - b.start || rank(a) - rank(b);
 
 // owldex-impl: guide.compare-options
-/** 選べる案。案のない解説では、null だけ */
-export const optionsOf = (guide: Pick<Guide, "options">): (string | null)[] =>
-  guide.options?.length ? guide.options.map(({ id }) => id) : [null];
+/** 項目で見比べる案。項目に案があれば、解説の案の代わりに使う */
+export const choicesOf = (guide: Pick<Guide, "options">, item?: Pick<Item, "options">): Option[] =>
+  item?.options ?? guide.options ?? [];
+
+/** 選べる案の名前。案がなければ、null だけ */
+export const optionsOf = (
+  guide: Pick<Guide, "options">,
+  item?: Pick<Item, "options">,
+): (string | null)[] => {
+  const choices = choicesOf(guide, item);
+  return choices.length ? choices.map(({ id }) => id) : [null];
+};
 
 /** その案で出す図の、ファイルの名前 */
 export const figureKey = (figures: Guide["figures"], name: string, option: string | null) =>
   option !== null && Object.hasOwn(figures, `${name}.${option}`) ? `${name}.${option}` : name;
 
+/** 場面に出る図の名前（案の名前を除いたもの）。run の中の show も含む */
+export const figuresIn = (
+  scenes: Pick<Scene, "figure" | "lines">[],
+  named: Guide["motions"],
+): string[] =>
+  scenes.flatMap(({ figure, lines }) => {
+    const motions = lines.flatMap(({ motion }) => motion);
+    const { events } = expand(motions, named, 0);
+    return [figure, ...events.flatMap(({ motion }) => ("show" in motion ? [motion.show] : []))];
+  });
+
+/** 目次にない項目も含めた、すべての場面 */
+export const placedScenes = ({ items }: Pick<Guide, "items">): PlacedScene[] =>
+  Object.values(items).flatMap((item) => item.scenes.map((scene) => ({ item, scene })));
+
 /** 図の名前（案の名前を除いたもの）から、どれかの案で出す図の、ファイルの名前 */
-export const shownFigures = (guide: Pick<Guide, "figures" | "options">, names: string[]) =>
+export const shownFigures = (
+  guide: Pick<Guide, "figures" | "options">,
+  names: string[],
+  item?: Pick<Item, "options">,
+) =>
   new Set(
     names.flatMap((name) =>
-      optionsOf(guide).map((option) => figureKey(guide.figures, name, option)),
+      optionsOf(guide, item).map((option) => figureKey(guide.figures, name, option)),
     ),
   );
 

@@ -48,7 +48,18 @@ export type Line = {
 
 export type Scene = { id: string; figure: string; lines: Line[]; evidence?: string[] };
 
-export type Item = { title: string; scenes: Scene[] };
+/** 見比べる案。name は、画面に出す名前 */
+export type Option = { id: string; name: string };
+
+export type Item = {
+  title: string;
+  /** あれば、この項目では、解説の案の代わりに使う */
+  options?: Option[];
+  scenes: Scene[];
+};
+
+/** 場面と、それを持つ項目 */
+export type PlacedScene = { item: Item; scene: Scene };
 
 export type DiagramNode = {
   id: string;
@@ -152,7 +163,7 @@ export type Guide = {
   withhold?: string;
   "as-of": string;
   premises?: string[];
-  options?: { id: string; name: string }[];
+  options?: Option[];
   main: string[];
   "deep-dives"?: { group: string; items: string[] }[];
   /** 項目の名前から、台本 */

@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { exportHtml, marksOf } from "../export/html.ts";
 import type { Guide, Line, Scene } from "../model/types.ts";
-import { listedItems, optionsOf } from "../timeline/events.ts";
+import { choicesOf, listedItems, optionsOf } from "../timeline/events.ts";
 import { type CompiledScene, compileScene, hasNotes, stateAt } from "../timeline/timeline.ts";
 import { spokenLines } from "../voice/clips.ts";
 import type { Browser } from "./browser.ts";
@@ -146,17 +146,18 @@ function plan(guide: Guide, guideName: string, seconds: (line: Line) => number):
   // どの場面の画像にも出るもの。解説のないページは、ひな型、スクリプト、スタイルだけになる。
   // クレジットは、使う声で決まる
   const everywhere = JSON.stringify([
-    [exportHtml([], new Map()), guide.images, marksOf(guide), guide.options],
+    [exportHtml([], new Map()), guide.images, marksOf(guide)],
     Object.keys(guide["open-items"]).length,
     [...new Set(spokenLines(guide).map(({ speaker }) => speaker))].sort(),
   ]);
   return scenes.flatMap(({ item, scene }, index) => {
-    const versions = optionsOf(guide).map((option) => {
+    const choices = choicesOf(guide, guide.items[item]);
+    const versions = optionsOf(guide, guide.items[item]).map((option) => {
       const compiled = compileScene(guide, scene, option, seconds);
       const times = compiled.lines.map(({ start, seconds }) => start + seconds);
       const { look, options } = lookOf(guide, compiled, scene, times);
       const hash = createHash("sha256")
-        .update(everywhere + look + options)
+        .update(everywhere + JSON.stringify(choices) + look + options)
         .digest("hex");
       return { option, times, look, hash };
     });
@@ -164,7 +165,7 @@ function plan(guide: Guide, guideName: string, seconds: (line: Line) => number):
     const same = versions.every(({ look }) => look === versions[0].look);
     return versions.slice(0, same ? 1 : undefined).map(({ look: _, ...version }) => ({
       ...version,
-      optionName: same ? undefined : guide.options?.find(({ id }) => id === version.option)?.name,
+      optionName: same ? undefined : choices.find(({ id }) => id === version.option)?.name,
       index,
       scene: `${item}/${scene.id}`,
       name: [guideName, item, scene.id, ...(same ? [] : [version.option])].join("."),

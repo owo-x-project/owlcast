@@ -3,7 +3,7 @@
 // owldex-impl: check.fast
 import { problemAt } from "../model/parse.ts";
 import type { Guide, Line, Motion, Problem } from "../model/types.ts";
-import { inside, listedItems, shownFigures } from "../timeline/events.ts";
+import { figuresIn, inside, listedItems, placedScenes, shownFigures } from "../timeline/events.ts";
 import { textWidth } from "../timeline/geometry.ts";
 import { spokenText } from "../voice/clips.ts";
 import { boardProblems } from "./board.ts";
@@ -30,8 +30,8 @@ export const checkGuide = (guide: Guide, ...lengths: Seconds[]): Problem[] => [
 
 /** 読めない所があって、使われているかを決められない解説の検査 */
 export function checkReadable(guide: Guide, ...lengths: Seconds[]): Problem[] {
-  const scenes = Object.values(guide.items).flatMap(({ scenes }) => scenes);
-  const lines = scenes.flatMap(({ lines }) => lines);
+  const scenes = placedScenes(guide);
+  const lines = scenes.flatMap(({ scene }) => scene.lines);
   const motions = [
     ...lines.flatMap(({ motion }) => motion),
     ...Object.values(guide.motions).flat(),
@@ -84,13 +84,12 @@ function noteProblems(motion: Motion): Problem[] {
 }
 
 function unused(guide: Guide): Problem[] {
-  const scenes = Object.values(guide.items).flatMap(({ scenes }) => scenes);
+  const items = Object.values(guide.items);
+  const scenes = items.flatMap(({ scenes }) => scenes);
   const lines = scenes.flatMap(({ lines }) => lines);
   const runs = new Set<string>();
-  const used: Motion[] = [];
   const follow = (motions: Motion[]) => {
     for (const motion of inside(motions)) {
-      used.push(motion);
       if ("run" in motion && !runs.has(motion.run)) {
         runs.add(motion.run);
         follow(guide.motions[motion.run]);
@@ -105,11 +104,10 @@ function unused(guide: Guide): Problem[] {
     ...Object.values(guide.risks),
     ...Object.values(guide.faq),
   ].flatMap((item) => item.evidence ?? []);
-  const names = [
-    ...scenes.map(({ figure }) => figure),
-    ...used.flatMap((motion) => ("show" in motion ? [motion.show] : [])),
-  ];
-  const shown = shownFigures(guide, names);
+  const names = figuresIn(scenes, guide.motions);
+  const shown = new Set(
+    items.flatMap((item) => [...shownFigures(guide, figuresIn(item.scenes, guide.motions), item)]),
+  );
   const listed = listedItems(guide);
   const inherited = Object.values(guide.figures).flatMap((figure) =>
     figure.type === "diagram" && figure.extends ? [figure.extends] : [],

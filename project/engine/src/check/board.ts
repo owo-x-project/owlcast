@@ -1,6 +1,6 @@
 // owldex-impl: check.boards
 import { problemAt } from "../model/parse.ts";
-import type { Chart, Guide, Line, Problem, Scene, Table } from "../model/types.ts";
+import type { Chart, Guide, Line, PlacedScene, Problem, Table } from "../model/types.ts";
 import { isBoard, optionsOf } from "../timeline/events.ts";
 import { lineChartArea, textWidth } from "../timeline/geometry.ts";
 import { compileScene, hasNotes, stateAt } from "../timeline/timeline.ts";
@@ -16,11 +16,11 @@ const TEXT_LINE = 20;
 /** 出し方ごとの、画面に入りきらない表とグラフ */
 export function boardProblems(
   guide: Guide,
-  scenes: Scene[],
+  scenes: PlacedScene[],
   seconds: (line: Line) => number,
 ): Problem[] {
-  return scenes.flatMap((scene) =>
-    optionsOf(guide).flatMap((option) => {
+  return scenes.flatMap(({ item, scene }) =>
+    optionsOf(guide, item).flatMap((option) => {
       const compiled = compileScene(guide, scene, option, seconds);
       const times = compiled.events
         .filter(({ motion }) => "show" in motion || "option" in motion)
