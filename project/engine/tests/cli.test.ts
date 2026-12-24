@@ -116,7 +116,10 @@ async function inRepository(files: Record<string, string>, run: () => unknown) {
       mkdirSync(dirname(`${dir}/${file}`), { recursive: true });
       writeFileSync(`${dir}/${file}`, text);
     }
-    vi.stubEnv("XDG_CACHE_HOME", `${dir}/cache`);
+    // キャッシュの場所を決める環境変数は、OS ごとに違う
+    for (const name of ["XDG_CACHE_HOME", "HOME", "LOCALAPPDATA"]) {
+      vi.stubEnv(name, `${dir}/cache`);
+    }
     process.chdir(dir);
     await run();
   } finally {
