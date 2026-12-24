@@ -83,7 +83,7 @@ export function makeShots(…): Promise<{ files: string[]; sheets: string[] }>;
 
 **ファイル**
 - 作る：`project/engine/src/check/view.ts`
-- 変える：`project/engine/src/timeline/geometry.ts`、`project/engine/src/viewer/figure.ts`、`project/engine/src/check/check.ts`、`project/engine/src/check/figure.ts`、`project/engine/src/model/parse.ts`、`project/engine/src/model/types.ts`、`project/engine/src/cli.ts`
+- 変える：`project/engine/src/timeline/geometry.ts`、`project/engine/src/viewer/figure.ts`、`project/engine/src/check/check.ts`、`project/engine/src/check/figure.ts`、`project/engine/src/model/parse.ts`、`project/engine/src/model/types.ts`、`project/engine/src/cli.ts`、`plugin/owlcast/skills/guide/references/figures.md`
 - テスト：`project/engine/tests/check.test.ts`、`project/engine/tests/cli.test.ts`
 
 **受け渡し**
@@ -108,8 +108,8 @@ export function viewProblems(guide: Guide, scenes: Scene[], seconds: (line: Line
 
 | 問題 | 直し方 |
 |---|---|
-| 画面の外 | `focus` に、文に出る部品をすべて書く |
-| 小さすぎる | `focus` で、話す部品 2 つか 3 つに寄る。表を重ねているなら 2 つまでにする |
+| 画面の外 | `focus` に、文に出る部品をすべて書く。文字が小さくなりすぎるなら、文を分けて、部品を 2 つか 3 つずつ話す |
+| 小さすぎる | `focus` で、話す部品 2 つか 3 つに寄る。文に出る部品が多いなら文を分け、表を重ねているなら、表を出す文と部品を話す文を分ける |
 | 斜めの線 | `via: [[<to の真ん中の横>, <from の真ん中の縦>]]` を足して曲げる |
 | 横切り | 間のノードを別の行に移すか、`via` を 2 点書いて行の間を通す |
 | 収まらない文字 | 名前を短くして残りを台本で話すか、`node-width` を広げる |
@@ -123,6 +123,7 @@ export function viewProblems(guide: Guide, scenes: Scene[], seconds: (line: Line
   - 「同じ種類の問題が 2 つあっても、直し方は 1 度だけ出す」
 - [ ] 実装する。ページの映し方が変わっていないことを、既存のテストと、作業 1 で作った画像の作り直しで確かめる
 - [ ] `tests/fixtures/guides` の解説と `format.md` の例で新しい問題が出たら、データの方を直す
+- [ ] `figures.md` の倍率の表から、名前が 10px より小さくなる「4 つ、表を重ねて 0.4 倍」を使えないと分かるようにし、検査が見つける 2 つのことを書く
 - [ ] 場面 100、文 600 の検査が 10 秒以内に終わることを、既存のテストで確かめて、コミットする
 
 ### 作業 3：正常に終わった姿 `finish` を足す
