@@ -6,6 +6,8 @@ export type Page = {
   /** 名前がぶつからないよう、解説ごとに分ける */
   guides: PageGuide[];
   icons: Record<string, Icon>;
+  /** 項目の名前から、図の版を引く。壁打ちのページにだけある */
+  live?: Record<string, string>;
 };
 
 /** 解説のデータから、ページに出さないものを除き、文に声の番号と長さを足したもの */
