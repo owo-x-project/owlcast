@@ -8,6 +8,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -306,8 +307,11 @@ test("update は、図をページに届けて 1 行だけ出し、もう一度�
     assert.equal(readFileSync(".owlcast/.gitignore", "utf8"), "*\n");
 
     rewrite("guide.yaml", "小さい解説", "次の話");
+    // 書きかけを見せないよう、中身を書き換えずに、書き終えた別のファイルに替える
+    const { ino } = statSync(`${TALK}/page.html`);
     assert.equal(await run("update", "talk"), "図を届けました：talk");
     assert.match(await page(), /<title>次の話</);
+    assert.notEqual(statSync(`${TALK}/page.html`).ino, ino);
     assert.deepEqual(readdirSync(TALK), [...files, "page.html"].sort());
   });
 });

@@ -99,6 +99,15 @@ test("ほかのパス、ほかの Host、POST を断る", async () => {
   }
 });
 
+// owldex-test: discussion.this-computer-only
+test("127.0.0.1 のほかのアドレスでは、待ち受けない", async () => {
+  const { port } = await serving();
+  // すべてのアドレスで待ち受けていれば、127.0.0.2 でもつながる
+  const socket = connect(port, "127.0.0.2");
+  onTestFinished(() => void socket.destroy());
+  await assert.rejects(once(socket, "connect"));
+});
+
 test("page.html を読めなくても、待つページにせず、サーバーも止めない", async () => {
   const dir = mkdtempSync(join(tmpdir(), "owlcast-test-"));
   // フォルダは、ファイルとして読めない
