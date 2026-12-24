@@ -211,6 +211,7 @@ function ownOptions(title: string) {
   return guide;
 }
 
+// owldex-test: viewer.options
 test("項目の案は項目ごとに覚え、案の名前が同じでも混ざらない", () => {
   const { playback, option } = playbackOf(ownOptions("甲"), ownOptions("乙"));
   const seen = (place: string) => {
@@ -230,6 +231,20 @@ test("項目の案は項目ごとに覚え、案の名前が同じでも混ざ�
   playback.choose("before");
   // 同じ項目の、次の場面へは引き継ぐ
   assert.equal(seen("0/second/b"), "after");
+});
+
+// 案のボタンは、この単位が変わったときに作り直す。変わらないと、前の項目のボタンが残る
+test("案を覚える単位は、選べる案の違う項目へ移ると変わり、同じ案の間は変わらない", () => {
+  const { playback } = playbackOf(ownOptions("甲"), ownOptions("乙"));
+  const keys = playback.scenes.map((_, i) => {
+    playback.open(i);
+    return playback.optionKey;
+  });
+  // first、second の 2 場面、deep の 2 場面、other を、解説ごとに
+  const [first, second, same, deep, ...rest] = keys;
+  assert.equal(second, same);
+  assert.deepEqual(rest.slice(0, 2), [deep, deep]);
+  assert.equal(new Set([first, second, deep, ...rest.slice(2, 6)]).size, 6);
 });
 
 test("解説の案は、案のない項目どうしで引き継ぐ", () => {
