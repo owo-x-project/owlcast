@@ -13,7 +13,7 @@ import { serve } from "./server.ts";
 
 const order = ["first", "second", "third"];
 const items = { first: "1", second: "2", third: "3" };
-const still = { playing: false, card: false, hidden: false, pressed: false };
+const still = { playing: false, card: false, hidden: false, dragging: false };
 /** second を途中で止めて見ている。どの図も開いたことがある */
 const saved = (change: Partial<Saved> = {}): Saved => ({
   item: "second",
@@ -117,7 +117,7 @@ test("続きを見終えても、画面に出した差し替え後の図は、�
 });
 
 // owldex-test: discussion.no-interruption
-test("カードを開いているとき、再生中、隠れているとき、マウスで押している間は読み込み直さない", () => {
+test("カードを開いているとき、再生中、隠れているとき、図をドラッグしている間は読み込み直さない", () => {
   assert.equal(mayReload(still), true);
   for (const name of Object.keys(still)) {
     assert.equal(mayReload({ ...still, [name]: true }), false, name);

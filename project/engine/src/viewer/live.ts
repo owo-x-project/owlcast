@@ -59,11 +59,11 @@ export function resume(
   return show(saved.item, same.includes(saved.item) ? "kept" : "start", false);
 }
 
-/** pressed は、図のドラッグも含めて、マウスか指で押している間か */
-type Now = { playing: boolean; card: boolean; hidden: boolean; pressed: boolean };
+/** dragging は、図をつかんで動かしている間か。読み込み直すと、つかんでいるものを失う */
+type Now = { playing: boolean; card: boolean; hidden: boolean; dragging: boolean };
 
 export function mayReload(now: Now): boolean {
-  return !now.playing && !now.card && !now.hidden && !now.pressed;
+  return !now.playing && !now.card && !now.hidden && !now.dragging;
 }
 
 /** 版を聞いた後にすること。play は、頭から再生する図。next は nextFigure の答え */

@@ -405,15 +405,18 @@ addEventListener("resize", draw);
 // 裏に回したタブでは requestAnimationFrame が止まるので、声が途切れないよう別に進める
 setInterval(tick, 200);
 
-/** マウスか指で押しているか。読み込み直すと、つかんでいるものを失う */
-let pressed = false;
 let asking = false;
 /** 壁打ちのページで、版が変わったかを聞き、切りのよい所なら、読み込み直すか次の図へ続ける */
 async function followUp() {
   if (!page.live || asking) return;
   asking = true;
   const changed = await versionChanged(document.documentElement.dataset.version ?? "");
-  const now = { playing: clock.playing, card: cards.isOpen, hidden: document.hidden, pressed };
+  const now = {
+    playing: clock.playing,
+    card: cards.isOpen,
+    hidden: document.hidden,
+    dragging: !!view?.element.classList.contains("dragging"),
+  };
   const next = nextFigure(page.live, listedItems(page.guides[0]), opened);
   const { reload, play } = afterAsking(now, changed, playback.ended, next);
   // 読み込み直しを呼んだ後も、しばらく動く。asking を戻さず、2 度目を呼ばない
@@ -471,11 +474,6 @@ function resumePage(live: Record<string, string>) {
     else start();
   }
 
-  for (const type of ["pointerdown", "pointermove", "pointerup", "pointercancel"] as const) {
-    addEventListener(type, ({ buttons }) => {
-      pressed = !!(buttons & 1);
-    });
-  }
   setInterval(followUp, 1000);
   document.addEventListener("visibilitychange", followUp);
 }
