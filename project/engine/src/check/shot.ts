@@ -1,12 +1,13 @@
 // owldex-impl: check.screenshots
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { exportHtml, marksOf } from "../export/html.ts";
 import type { Guide, Line, Scene } from "../model/types.ts";
 import { listedItems, optionsOf } from "../timeline/events.ts";
 import { type CompiledScene, compileScene, hasNotes, stateAt } from "../timeline/timeline.ts";
 import { spokenLines } from "../voice/clips.ts";
 import type { Browser } from "./browser.ts";
+import { CELLS, sheetHtml } from "./sheet.ts";
 
 /** 場面 1 つを、案 1 つで見たときの画像。name はファイルの名前の始め */
 type Shot = {
@@ -15,17 +16,20 @@ type Shot = {
   scene: string;
   index: number;
   option: string | null;
+  /** 案ごとに作るときの、案の名前 */
+  optionName?: string;
   times: number[];
   /** 見た目を決めるものすべてから求める。同じなら、同じ画像になる */
   hash: string;
 };
-/** 画像の置き場に残す、前に作ったときの記録。名前から、hash と画像の数 */
+/** 画像の置き場に残す、前に作ったときの記録。名前から、hash と画像の数。一覧の hash は使わない */
 type Made = Record<string, { hash: string; count: number }>;
 
 const fileOf = (dir: string, name: string, number: number) => `${dir}/${name}.${number + 1}.png`;
 
 /**
- * 姿の変わった場面を画像にし、作ったファイルを返す。scenes（「<項目>/<場面>」）を渡すと、その場面を必ず作る。
+ * 姿の変わった場面を画像にして、一覧に並べる。scenes（「<項目>/<場面>」）を渡すと、その場面を必ず作る。
+ * 返すのは、一覧に載せた文ごとの画像と、一覧のファイル。
  * 作るものがなければ、ブラウザーを開かない。
  */
 export async function makeShots(
@@ -35,7 +39,7 @@ export async function makeShots(
   dir: string,
   scenes: string[],
   open: (html: string) => Promise<Browser>,
-): Promise<string[]> {
+): Promise<{ files: string[]; sheets: string[] }> {
   const all = plan(guide, guideName, seconds);
   const known = [...new Set(all.map(({ scene }) => scene))];
   const missing = scenes.filter((scene) => !known.includes(scene));
@@ -55,39 +59,67 @@ export async function makeShots(
     }
     delete made[name];
   };
-  const names = all.map(({ name }) => name);
+  const sheet = `${guideName}.sheet`;
+  const names = [sheet, ...all.map(({ name }) => name)];
   // 同じフォルダに、別の解説の画像があってもよい
   const gone = Object.keys(made).filter(
     (name) => name.startsWith(`${guideName}.`) && !names.includes(name),
   );
+  const complete = (name: string, count: number) =>
+    Array.from({ length: count }, (_, i) => fileOf(dir, name, i)).every((file) => existsSync(file));
   const wanted = all.filter(({ name, scene, hash, times }) =>
     scenes.length
       ? scenes.includes(scene)
-      : made[name]?.hash !== hash || !times.every((_, i) => existsSync(fileOf(dir, name, i))),
+      : made[name]?.hash !== hash || !complete(name, times.length),
   );
+  // 前の回が途中で止まっていれば、そのとき作った画像は、まだどの一覧にも載っていない
+  const listed = made[sheet] && complete(sheet, made[sheet].count);
+  const shown = scenes.length || listed ? wanted : all;
   gone.forEach(forget);
   if (gone.length) save();
-  if (!wanted.length) return [];
+  if (!shown.length) return { files: [], sheets: [] };
 
   const browser = await open(exportHtml([guide], new Map(), (_, line) => seconds(line)));
-  const files: string[] = [];
+  const cells = shown.flatMap(({ name, scene, optionName, times }) =>
+    times.map((_, i) => ({
+      label: `${scene} ${i + 1}${optionName ? ` ${optionName}` : ""}`,
+      file: fileOf(dir, name, i),
+    })),
+  );
   try {
     mkdirSync(dir, { recursive: true });
+    delete made[sheet];
+    save();
+    // 記録を消してやり直したときも、前の一覧を残さない
+    for (const file of readdirSync(dir)) {
+      if (file.startsWith(`${sheet}.`) && /^\d+\.png$/.test(file.slice(sheet.length + 1))) {
+        rmSync(`${dir}/${file}`);
+      }
+    }
     for (const { name, index, option, times, hash } of wanted) {
       forget(name);
       for (const [i, time] of times.entries()) {
-        const file = fileOf(dir, name, i);
-        writeFileSync(file, await browser.capture(index, time, option));
-        files.push(file);
+        writeFileSync(fileOf(dir, name, i), await browser.capture(index, time, option));
       }
       made[name] = { hash, count: times.length };
       // 途中で止まっても、作った分は次に作り直さない
       save();
     }
+    const sheets: string[] = [];
+    for (let i = 0; i < cells.length; i += CELLS) {
+      const page = cells
+        .slice(i, i + CELLS)
+        .map(({ label, file }) => ({ label, image: readFileSync(file) }));
+      const file = fileOf(dir, sheet, sheets.length);
+      writeFileSync(file, await browser.sheet(sheetHtml(page)));
+      sheets.push(file);
+    }
+    made[sheet] = { hash: "", count: sheets.length };
+    save();
+    return { files: cells.map(({ file }) => file), sheets };
   } finally {
     await browser.close();
   }
-  return files;
 }
 
 function readRecord(file: string): Made {
@@ -129,6 +161,7 @@ function plan(guide: Guide, guideName: string, seconds: (line: Line) => number):
     const same = versions.every(({ look }) => look === versions[0].look);
     return versions.slice(0, same ? 1 : undefined).map(({ look: _, ...version }) => ({
       ...version,
+      optionName: same ? undefined : guide.options?.find(({ id }) => id === version.option)?.name,
       index,
       scene: `${item}/${scene.id}`,
       name: [guideName, item, scene.id, ...(same ? [] : [version.option])].join("."),
