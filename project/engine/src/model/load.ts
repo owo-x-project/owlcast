@@ -70,10 +70,15 @@ const isYaml = (extension: string) => extension === "yaml";
 const imageType = (extension: string) => IMAGES[extension.toLowerCase()];
 
 // owldex-impl: guide.generic-location
-/** guide は、問題が 1 つもないときだけ返す。readable は、読めた所だけの解説で、検査に使う */
+// owldex-impl: discussion.same-expression
+/**
+ * guide は、問題が 1 つもないときだけ返す。readable は、読めた所だけの解説で、検査に使う。
+ * shared は、用語、読み方、アイコンのフォルダ。同じ名前があれば、後ろのものを使う
+ */
 export function loadGuide(
   guidesDir: string,
   guideName: string,
+  shared = [`${guidesDir}/shared`],
 ): { guide: Guide | null; readable: Guide; problems: Problem[] } {
   const dir = `${guidesDir}/${guideName}`;
   const problems: Problem[] = [];
@@ -115,12 +120,20 @@ export function loadGuide(
       ? [...new Set([...options, ...written.flat()])]
       : undefined;
 
-  const icons = filesIn(`${guidesDir}/shared/icons`, (extension) => !!imageType(extension));
-  for (const [i, { file, stem }] of icons.entries()) {
-    if (icons[i - 1]?.stem === stem) {
-      problems.push({ file, line: 1, message: `同じ名前のアイコンが 2 つあります：${stem}` });
+  const folders = shared.map((dir) =>
+    filesIn(`${dir}/icons`, (extension) => !!imageType(extension)),
+  );
+  for (const icons of folders) {
+    for (const [i, { file, stem }] of icons.entries()) {
+      if (icons[i - 1]?.stem === stem) {
+        problems.push({ file, line: 1, message: `同じ名前のアイコンが 2 つあります：${stem}` });
+      }
     }
   }
+  const icons = folders.flatMap((icons, i) => {
+    const later = new Set(folders.slice(i + 1).flatMap((icons) => icons.map(({ stem }) => stem)));
+    return icons.filter(({ stem }) => !later.has(stem));
+  });
   const iconNames = [...Object.keys(assets.icons), ...icons.map(({ stem }) => stem)];
   const { figures, variants, missing } = readFigures(
     `${dir}/figures`,
@@ -153,8 +166,15 @@ export function loadGuide(
   const risks = file("risks", parsers.risk);
   const faq = file("faq", parsers.faq);
   const openItems = file("open-items", parsers.openItem);
-  const glossary = optional(`${guidesDir}/shared/glossary.yaml`, record(text));
-  const readings = optional(`${guidesDir}/shared/readings.yaml`, record(text));
+  const sharedFile = (stem: string) => {
+    const files = shared.map((dir) => optional(`${dir}/${stem}.yaml`, record(text)));
+    return {
+      values: Object.fromEntries(files.flatMap(({ values }) => Object.entries(values))),
+      names: files.some(({ names }) => !names) ? undefined : files.flatMap(({ names }) => names!),
+    };
+  };
+  const glossary = sharedFile("glossary");
+  const readings = sharedFile("readings");
 
   const marks = [reasons, risks, openItems].map(({ names }) => names);
   const names: Names = {

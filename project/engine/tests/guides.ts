@@ -68,14 +68,19 @@ scenes:
 `,
 };
 
-export function loadFiles(files: Record<string, string> = {}) {
+/** shared は、共有のフォルダを替えるときの、解説の置き場からのパス */
+export function loadFiles(files: Record<string, string> = {}, shared?: string[]) {
   const dir = mkdtempSync(join(tmpdir(), "owlcast-test-"));
   try {
     for (const [file, text] of Object.entries({ ...SMALL, ...files })) {
       mkdirSync(`${dir}/${file}`.replace(/\/[^/]*$/, ""), { recursive: true });
       writeFileSync(`${dir}/${file}`, text);
     }
-    const { guide, readable, problems } = loadGuide(dir, "demo");
+    const { guide, readable, problems } = loadGuide(
+      dir,
+      "demo",
+      shared?.map((folder) => `${dir}/${folder}`),
+    );
     // 位置を持つ表は、読んだ値から引くので、解説は写さずに返す
     const local = (p: Problem) => ({ ...p, file: p.file.slice(dir.length + 1) });
     return { guide, readable, problems: problems.map(local), local };
