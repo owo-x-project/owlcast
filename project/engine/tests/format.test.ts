@@ -1,7 +1,15 @@
 // owldex-test: authoring.guided-steps
 // スキルの案内が、コードと食い違わないことを確かめる
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "vitest";
@@ -10,6 +18,7 @@ import { assets } from "../src/assets.ts";
 import { checkGuide } from "../src/check/check.ts";
 import { estimateSeconds, PACES } from "../src/check/estimate.ts";
 import { KINDS, mismatch } from "../src/check/evidence.ts";
+import { mistake, parse as parseCommand, sourceOf } from "../src/cli.ts";
 import { loadGuide } from "../src/model/load.ts";
 import { SCREEN_PARTS } from "../src/model/script.ts";
 import type { Problem } from "../src/model/types.ts";
@@ -143,7 +152,7 @@ const examplesIn = (text: string) =>
   }));
 const blocks = (text: string) => [...text.matchAll(/^```yaml$/gm)].length;
 
-/** ファイルを一時の場所に置いて読み、check と同じように確かめる */
+/** ファイルを一時の場所に置いて読み、check と同じように確かめる。name は、コマンドに書く名前 */
 function problemsOf(files: { file: string; yaml: string }[], name: string): Problem[] {
   const dir = mkdtempSync(join(tmpdir(), "owlcast-test-"));
   try {
@@ -151,7 +160,12 @@ function problemsOf(files: { file: string; yaml: string }[], name: string): Prob
       mkdirSync(dirname(`${dir}/${file}`), { recursive: true });
       writeFileSync(`${dir}/${file}`, yaml);
     }
-    const { guide, problems } = loadGuide(`${dir}/docs/guides`, name);
+    const [folder, own, shared] = sourceOf(name);
+    const { guide, problems } = loadGuide(
+      `${dir}/${folder}`,
+      own,
+      shared?.map((path) => `${dir}/${path}`),
+    );
     if (!guide) return problems.map((p) => ({ ...p, file: p.file.slice(dir.length + 1) }));
     const lengths = PACES.map(
       (pace) => (line: Parameters<typeof estimateSeconds>[1]) =>
@@ -362,4 +376,69 @@ test("アイコンの表の名前は、すべて同梱のアイコンにある",
     names.filter((name) => !Object.hasOwn(assets.icons, name)),
     [],
   );
+});
+
+// ---- 壁打ちのスキル
+
+const DISCUSS = "../../plugin/owlcast/skills/discuss";
+const readDiscuss = () => readFileSync(`${DISCUSS}/SKILL.md`, "utf8");
+
+// owldex-test: discussion.short-figure
+// owldex-test: discussion.honest-basis
+test("壁打ちのスキルの例が、検査を通る", () => {
+  const text = readDiscuss();
+  const files = examplesIn(text);
+  assert.equal(files.length, blocks(text), "1 行目にパスのない例があります");
+  const [talk] = files[0].file.match(/^\.owlcast\/[^/]+/)!;
+  assert.deepEqual(problemsOf(files, talk), []);
+
+  const scripts = files.filter(({ file }) => file.includes("/scripts/"));
+  assert.ok(scripts.length > 0);
+  for (const { file, yaml } of scripts) {
+    const { scenes } = parse(yaml);
+    assert.equal(scenes.length, 1, file);
+    const [{ lines, evidence }] = scenes;
+    assert.ok(lines.length >= 3 && lines.length <= 5, file);
+    assert.ok("zundamon" in lines[0] && "metan" in lines.at(-1), file);
+    assert.ok(evidence && lines.some((line: object) => "basis" in line), file);
+  }
+
+  // どのファイルの名前を 1 字変えても、検査が気づく
+  for (const broken of files) {
+    const renamed = files.map((f) =>
+      f === broken ? { ...f, file: f.file.replace(/\.yaml$/, "x.yaml") } : f,
+    );
+    assert.notDeepEqual(problemsOf(renamed, talk), [], broken.file);
+  }
+});
+
+test("壁打ちのスキルが指しているファイルは、すべてある", () => {
+  const links = [...readDiscuss().matchAll(/\]\(([^)#]+)[^)]*\)/g)].map(([, link]) => link);
+  assert.ok(links.length >= 5, links.join());
+  assert.deepEqual(
+    links.filter((link) => !existsSync(`${DISCUSS}/${link}`)),
+    [],
+  );
+});
+
+// owldex-test: discussion.keep-as-html
+test("壁打ちのスキルのコマンドの表は、使い方と合っている", () => {
+  const [, usage] = readFileSync("src/cli.ts", "utf8").match(/const USAGE = `([^`]*)`/)!;
+  const known = [...usage.matchAll(/owlcast ([a-z]+)/g)].map(([, command]) => command);
+  const written = tableUnder(readDiscuss(), "コマンド").flatMap(([commands]) => codes(commands));
+  const used = written.map((command) => {
+    const args = command.replace("<壁打ちの名前>", "talk").replace(/<[^>]+>/g, "x");
+    const parsed = parseCommand(args.split(" ").slice(1));
+    assert.equal(mistake(parsed), undefined, command);
+    const [name, talk] = parsed.positionals;
+    const own = name === "serve" || name === "update";
+    if (name !== "setup") assert.equal(talk, own ? "talk" : ".owlcast/talk", command);
+    return name;
+  });
+  assert.deepEqual(sorted(used), sorted(known));
+});
+
+test("壁打ちのスキルは 6,000 字以下", () => {
+  const count = [...readDiscuss()].length;
+  assert.ok(count <= 6_000, `${count} 字あります`);
 });
