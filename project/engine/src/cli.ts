@@ -1,11 +1,15 @@
-import { existsSync, statSync, writeFileSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { existsSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import process from "node:process";
 import { parseArgs } from "node:util";
 import { findBrowser, openBrowser } from "./check/browser.ts";
 import { checkGuide, checkReadable } from "./check/check.ts";
 import { estimateSeconds, PACES } from "./check/estimate.ts";
 import { makeShots } from "./check/shot.ts";
-import { DISCUSSIONS } from "./discussion/folder.ts";
+import { DISCUSSIONS, prepareFolder } from "./discussion/folder.ts";
+import { openCommand } from "./discussion/open.ts";
+import { startServer } from "./discussion/server.ts";
 import { exportHtml } from "./export/html.ts";
 import { loadGuide } from "./model/load.ts";
 import { NAME, NAME_RULE } from "./model/parse.ts";
@@ -26,7 +30,9 @@ const USAGE = `使い方（解説は、${GUIDES}/ の下のフォルダの名前
       文ごとの見た目を画像にし、12 文ずつの一覧に並べる。
       場面を書かなければ、前に作ったときから変わった場面だけを作る
   owlcast voice <解説>                             声を作る
-  owlcast export <解説> [<解説> …] -o <ファイル>   1 つの HTML にする。並べた解説は 1 つにまとめる`;
+  owlcast export <解説> [<解説> …] -o <ファイル>   1 つの HTML にする。並べた解説は 1 つにまとめる
+  owlcast serve <壁打ちの名前>                     壁打ちのページをブラウザーで開く。止めるまで動き続ける
+  owlcast update <壁打ちの名前>                    足りない声を作り、壁打ちのページに図を届ける`;
 
 /** 使う人に伝えて止まる。スタックトレースは出さない */
 export class Stop extends Error {
@@ -88,6 +94,11 @@ function checked(name: string) {
   return { guide: readable, problems: found, clips, missing, lengths };
 }
 
+/** 問題があれば、件数と一緒に挙げて止まる */
+function refuse(problems: Problem[]) {
+  if (problems.length) throw new Stop(`${list(problems)}\n${problems.length} 件の問題があります`);
+}
+
 const clockText = (seconds: number) =>
   `${Math.floor(Math.round(seconds) / 60)} 分 ${Math.round(seconds) % 60} 秒`;
 
@@ -118,7 +129,7 @@ export function lengthText(guide: Guide, lengths: ReturnType<typeof secondsOf>[]
 
 function check(name: string) {
   const { guide, problems, lengths } = checked(name);
-  if (problems.length) throw new Stop(`${list(problems)}\n${problems.length} 件の問題があります`);
+  refuse(problems);
   console.log(`問題はありません\n${lengthText(guide, lengths)}`);
 }
 
@@ -156,11 +167,16 @@ async function setup(accepted: boolean) {
   console.log("準備はできています");
 }
 
+const openVoicevox = async () => openSynthesizer(await fetchVoicevox(false));
+
 async function voice(name: string) {
-  const open = async () => openSynthesizer(await fetchVoicevox(false));
-  const made = await makeClips(load(name), cacheDir(), open);
+  const made = await makeClips(load(name), cacheDir(), openVoicevox);
   console.log(`${made} 文の声を作りました`);
 }
+
+const textsOf = (lines: Line[]) => lines.map(({ text }) => `  ${text}`).join("\n");
+const unwritable = (file: string) =>
+  new Stop(`HTML を書けません。フォルダがあるか、書いてよい所かを確かめてください：${file}`);
 
 function exportGuides(names: string[], file: string) {
   const guides = names.map((name) => ({ name, ...checked(name) }));
@@ -171,8 +187,9 @@ function exportGuides(names: string[], file: string) {
   const messages = problems.size ? [list([...problems.values()])] : [];
   for (const { name, missing } of guides) {
     if (!missing.length) continue;
-    const lines = missing.map(({ text }) => `  ${text}`).join("\n");
-    messages.push(`声のない文があります。先に owlcast voice ${name} を呼んでください。\n${lines}`);
+    messages.push(
+      `声のない文があります。先に owlcast voice ${name} を呼んでください。\n${textsOf(missing)}`,
+    );
   }
   if (messages.length) throw new Stop(messages.join("\n"));
   const clips = new Map(guides.flatMap(({ clips }) => [...clips]));
@@ -183,11 +200,69 @@ function exportGuides(names: string[], file: string) {
   try {
     writeFileSync(file, html);
   } catch {
-    throw new Stop(
-      `HTML を書けません。フォルダがあるか、書いてよい所かを確かめてください：${file}`,
-    );
+    throw unwritable(file);
   }
   console.log(`${file} に書きました`);
+}
+
+/** 壁打ちの置き場を用意し、コマンドに書いた名前を、ほかのコマンドに書く形にする */
+function discussion(own: string) {
+  const name = `${DISCUSSIONS}/${own}`;
+  // 使えない名前なら、フォルダを作る前に止まる
+  sourceOf(name);
+  prepareFolder();
+  return name;
+}
+
+// owldex-impl: discussion.checked-figures
+// owldex-impl: discussion.voice-together
+export async function update(own: string, open: Parameters<typeof makeClips>[2] = openVoicevox) {
+  const name = discussion(own);
+  const { guide, problems } = checked(name);
+  refuse(problems);
+  try {
+    await makeClips(guide, cacheDir(), open);
+  } catch (error) {
+    const { missing } = readClips(guide, cacheDir());
+    throw new Stop(`${(error as Error).message}\n声のない文：\n${textsOf(missing)}`);
+  }
+  // データを読み直すと、声を作る間に書き換わった文に、声がないことがある
+  const { clips } = readClips(guide, cacheDir());
+  refuse(checkGuide(guide, secondsOf(guide, clips)));
+  const html = exportHtml([guide], clips, undefined, true);
+  const file = `${name}/page.html`;
+  // 書きかけのページを見せないよう、別の名前で書き終えてから替える
+  const temporary = `${name}/.part-${randomUUID()}`;
+  try {
+    writeFileSync(temporary, html);
+    renameSync(temporary, file);
+  } catch {
+    throw unwritable(file);
+  } finally {
+    rmSync(temporary, { force: true });
+  }
+  console.log(`図を届けました：${own}`);
+}
+
+// owldex-impl: discussion.growing-page
+/** ブラウザーで開く。開けなければ、URL を伝える */
+export const openPage = (url: string, [command, ...args] = openCommand(url)) =>
+  new Promise<void>((opened, failed) => {
+    // 切り離さないと、端末で Ctrl-C を押したときに、ブラウザーも閉じる
+    spawn(command, args, { detached: true, stdio: "ignore", windowsHide: true })
+      .on("error", failed)
+      .on("exit", (code) => (code ? failed() : opened()))
+      .unref();
+  }).catch(() => console.log(`ブラウザーで開いてください：${url}`));
+
+// owldex-impl: discussion.stop
+async function serve(own: string) {
+  const { url, close } = await startServer(`${discussion(own)}/page.html`);
+  // サーバーを閉じると、待つものがなくなって終わる
+  for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, close);
+  console.log(url);
+  // ブラウザーが閉じるまで終わらないことがあるので、待たない
+  openPage(url);
 }
 
 const OPTIONS = {
@@ -195,7 +270,7 @@ const OPTIONS = {
   help: { type: "boolean", short: "h" },
   output: { type: "string", short: "o" },
 } as const;
-const COMMANDS = ["setup", "check", "shot", "voice", "export"];
+const COMMANDS = ["setup", "check", "shot", "voice", "export", "serve", "update"];
 
 type Parsed = ReturnType<typeof parse>;
 /** 使い方の誤りは英語で返るので、parseArgs には確かめさせず、mistake で調べる */
@@ -229,10 +304,11 @@ export function mistake({
     if (output) return "setup に -o は書けません";
     return name && "setup に解説の名前は書けません";
   }
-  if (!name) return "解説の名前を書いてください";
+  const kind = command === "serve" || command === "update" ? "壁打ち" : "解説";
+  if (!name) return `${kind}の名前を書いてください`;
   if (command === "shot" || command === "export") return output ? undefined : MISSING_OUTPUT;
   if (output) return `${command} に -o は書けません`;
-  if (rest.length) return `${command} に書ける解説は 1 つだけです：${rest.join("、")}`;
+  if (rest.length) return `${command} に書ける${kind}は 1 つだけです：${rest.join("、")}`;
 }
 const MISSING_OUTPUT = "-o で、作ったものを置く所を書いてください";
 
@@ -250,5 +326,7 @@ export async function main(args: string[]) {
   else if (command === "voice") await voice(name);
   else if (command === "check") check(name);
   else if (command === "shot") await shot(name, output, rest);
+  else if (command === "serve") await serve(name);
+  else if (command === "update") await update(name);
   else exportGuides([...new Set([name, ...rest])], output);
 }
