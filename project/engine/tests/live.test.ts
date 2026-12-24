@@ -1,15 +1,26 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { mayReload, nextFigure, readSaved, resume, type Saved } from "../src/viewer/live.ts";
+import {
+  afterAsking,
+  mayReload,
+  nextFigure,
+  readSaved,
+  resume,
+  type Saved,
+  versionChanged,
+} from "../src/viewer/live.ts";
+import { serve } from "./server.ts";
 
 const order = ["first", "second", "third"];
 const items = { first: "1", second: "2", third: "3" };
+const still = { playing: false, card: false, hidden: false, dragging: false };
 /** second を途中で止めて見ている。どの図も開いたことがある */
 const saved = (change: Partial<Saved> = {}): Saved => ({
   item: "second",
   scene: "main",
   time: 4.5,
   ended: false,
+  switched: false,
   own: { zoom: 2, x: 30, y: -10 },
   all: true,
   rate: 1.5,
@@ -106,12 +117,43 @@ test("続きを見終えても、画面に出した差し替え後の図は、�
 });
 
 // owldex-test: discussion.no-interruption
-test("カードを開いているとき、再生中、隠れているときは読み込み直さない", () => {
-  const still = { playing: false, card: false, hidden: false };
+test("カードを開いているとき、再生中、隠れているとき、図をドラッグしている間は読み込み直さない", () => {
   assert.equal(mayReload(still), true);
-  for (const name of ["playing", "card", "hidden"]) {
+  for (const name of Object.keys(still)) {
     assert.equal(mayReload({ ...still, [name]: true }), false, name);
   }
+});
+
+// owldex-test: discussion.no-interruption
+test("版を聞いた後は、変わっていれば読み込み直し、変わっていなければ、終えたときだけ次の図へ続ける", () => {
+  const none = { reload: false, play: null };
+  assert.deepEqual(afterAsking(still, true, true, "third"), { reload: true, play: null });
+  assert.deepEqual(afterAsking(still, true, false, null), { reload: true, play: null });
+  assert.deepEqual(afterAsking(still, false, true, "third"), { reload: false, play: "third" });
+  assert.deepEqual(afterAsking(still, false, true, null), none);
+  assert.deepEqual(afterAsking(still, false, false, "third"), none);
+  for (const name of Object.keys(still)) {
+    const now = { ...still, [name]: true };
+    assert.deepEqual(afterAsking(now, true, true, "third"), none, name);
+    assert.deepEqual(afterAsking(now, false, true, "third"), none, name);
+  }
+});
+
+// owldex-test: discussion.stop
+test("版は、答えがあって違うときだけ変わったとみなす", async () => {
+  const replies = [
+    new Response("1"),
+    new Response("2"),
+    new Response(""),
+    new Response("2", { status: 500 }),
+  ];
+  const { port, close } = await serve((count) => replies[count - 1]);
+  const ask = () => fetch(`http://127.0.0.1:${port}/version`);
+  const changed: boolean[] = [];
+  for (const _ of replies) changed.push(await versionChanged("1", ask));
+  close();
+  assert.deepEqual(changed, [false, true, false, false]);
+  assert.equal(await versionChanged("1", ask), false, "止まったサーバー");
 });
 
 // owldex-test: discussion.keep-place

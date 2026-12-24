@@ -1,5 +1,6 @@
 // owldex-impl: discussion.no-interruption
 // owldex-impl: discussion.keep-place
+// owldex-impl: discussion.stop
 // 壁打ちのページを読み込み直すときに、どこを、どう出すかを決める。DOM を使わない。
 
 /** 読み込み直す間だけ、Saved を置く sessionStorage の名前 */
@@ -12,6 +13,8 @@ export type Saved = {
   time: number;
   /** 場面の終わりまで再生して止まっているか */
   ended: boolean;
+  /** 台詞が替えた案を見せているか */
+  switched: boolean;
   own: { zoom: number; x: number; y: number };
   all: boolean;
   rate: number;
@@ -56,19 +59,48 @@ export function resume(
   return show(saved.item, same.includes(saved.item) ? "kept" : "start", false);
 }
 
-export function mayReload(now: { playing: boolean; card: boolean; hidden: boolean }): boolean {
-  return !now.playing && !now.card && !now.hidden;
+/** dragging は、図をつかんで動かしている間か。読み込み直すと、つかんでいるものを失う */
+type Now = { playing: boolean; card: boolean; hidden: boolean; dragging: boolean };
+
+export function mayReload(now: Now): boolean {
+  return !now.playing && !now.card && !now.hidden && !now.dragging;
+}
+
+/** 版を聞いた後にすること。play は、頭から再生する図。next は nextFigure の答え */
+export function afterAsking(
+  now: Now,
+  changed: boolean,
+  ended: boolean,
+  next: string | null,
+): { reload: boolean; play: string | null } {
+  const may = mayReload(now);
+  return { reload: may && changed, play: may && !changed && ended ? next : null };
+}
+
+/** サーバーの版が、開いているページの版 from と違うか。答えがないか、page.html が消えていれば、違わないとみなす */
+export async function versionChanged(
+  from: string,
+  ask = () => fetch("/version"),
+): Promise<boolean> {
+  try {
+    const reply = await ask();
+    const version = reply.ok && (await reply.text());
+    return !!version && version !== from;
+  } catch {
+    return false;
+  }
 }
 
 /** 置いたものを読む。読めないか、形が違えば、置いたものがないとして扱う */
 export function readSaved(text: string | null): Saved | null {
   try {
     const saved = JSON.parse(text ?? "null");
-    const { item, scene, time, ended, own, all, rate, options, seen, cards, opened } = saved;
+    const { item, scene, time, ended, switched, own, all, rate, options, seen, cards, opened } =
+      saved;
     const right =
       every("string", [item, scene]) &&
       every("number", [time, rate, own.zoom, own.x, own.y]) &&
-      every("boolean", [ended, all]) &&
+      every("boolean", [ended, switched, all]) &&
       [seen, cards].every((list) => Array.isArray(list) && every("string", list)) &&
       [options, opened].every(
         (names) =>

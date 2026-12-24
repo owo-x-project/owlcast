@@ -25,6 +25,11 @@ const SLIDE_SECONDS = 0.24;
 
 /** 解説ごとの、開いたことのあるマーク。別の解説を見て戻っても残るよう、Cards の外に持つ */
 const opened = new WeakMap<PageGuide, Set<string>>();
+export function openedMarks(guide: PageGuide): Set<string> {
+  const marks = opened.get(guide) ?? new Set();
+  opened.set(guide, marks);
+  return marks;
+}
 const keyOf = ({ kind, id }: { kind: string; id: string }) => `${kind} ${id}`;
 
 /** 図の右上に重ねるカード。同時に開くのは 1 つだけ */
@@ -47,13 +52,16 @@ export class Cards {
     this.#guide = guide;
     this.#icons = icons;
     this.#player = player;
-    this.#opened = opened.get(guide) ?? new Set();
-    opened.set(guide, this.#opened);
+    this.#opened = openedMarks(guide);
   }
 
   /** 図の右に重ねている幅。開く途中と閉じる途中は、少しずつ変わる */
   get width(): number {
     return CARD_SPACE * this.#shown;
+  }
+
+  get isOpen(): boolean {
+    return this.#element !== null;
   }
 
   open(card: Card) {

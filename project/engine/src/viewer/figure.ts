@@ -268,8 +268,8 @@ export class FigureView {
         map.classList.add("dragging");
       }
       from = { x: clientX, y: clientY };
-      const { zoom, x, y } = this.#ownNow();
-      this.#moveTo({ zoom, x: x + dx, y: y + dy });
+      const { zoom, x, y } = this.ownNow();
+      this.moveTo({ zoom, x: x + dx, y: y + dy });
     });
     const drop = () => {
       from = null;
@@ -294,7 +294,7 @@ export class FigureView {
         const amount = event.ctrlKey
           ? Math.min(MAX_PINCH, Math.max(-MAX_PINCH, event.deltaY)) * PINCH
           : event.deltaY * lines * 0.0015;
-        const wanted = (this.#zooming?.to ?? this.#ownNow().zoom) * Math.exp(-amount);
+        const wanted = (this.#zooming?.to ?? this.ownNow().zoom) * Math.exp(-amount);
         const { left, top } = map.getBoundingClientRect();
         const waiting = this.#zooming !== null;
         this.#zooming = {
@@ -316,28 +316,29 @@ export class FigureView {
       if (!this.#zooming) return; // 次の寄りが始まった
       const { to, x: px, y: py } = this.#zooming;
       const now = performance.now();
-      const { zoom, x, y } = this.#ownNow();
+      const { zoom, x, y } = this.ownNow();
       const left = calm ? 0 : Math.exp(-(now - before) / 1000 / ZOOM_SECONDS);
       before = now;
       const near = to * (zoom / to) ** left;
       const next = Math.abs(near / to - 1) < 0.001 ? to : near;
       if (next === to) this.#zooming = null;
       const ratio = next / zoom;
-      this.#moveTo({ zoom: next, x: px - (px - x) * ratio, y: py - (py - y) * ratio });
+      this.moveTo({ zoom: next, x: px - (px - x) * ratio, y: py - (py - y) * ratio });
       if (this.#zooming) requestAnimationFrame(step);
     };
     if (calm) step();
     else requestAnimationFrame(step);
   }
 
-  #moveTo(own: { zoom: number; x: number; y: number }) {
+  /** 描く前に呼ぶと、始めの show が寄りの始まりとみなして、台本の映し方に戻してしまう */
+  moveTo(own: { zoom: number; x: number; y: number }) {
     this.#own = own;
     this.#returning = false;
     this.#input.draw();
   }
 
   /** 今、台本の映し方に重ねている分 */
-  #ownNow() {
+  ownNow() {
     if (!this.#returning) return this.#own;
     // 図の寄りの cubic-bezier(.22, 1, .36, 1) と、ほぼ同じ変わり方
     const left = (1 - this.#moved.passed) ** 5;
@@ -405,13 +406,13 @@ export class FigureView {
     // カードが開く途中と閉じる途中は、間の映し方にする
     const [zoom, left, top] = plain.map((n, i) => n + ((moved[i] - n) * card) / CARD_SPACE);
     if (state.moved.count !== this.#moved.count) {
-      this.#own = this.#ownNow();
+      this.#own = this.ownNow();
       this.#returning = true;
       this.#zooming = null;
       this.#wheeling.cut();
     }
     this.#moved = state.moved;
-    const seenBy = this.#ownNow();
+    const seenBy = this.ownNow();
     const [ownLeft, ownTop] = [seenBy.x + left * seenBy.zoom, seenBy.y + top * seenBy.zoom];
     this.#camera.setAttribute(
       "transform",
