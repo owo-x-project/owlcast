@@ -37,6 +37,19 @@ develop ブランチで docs/plans/main/phase-18-auto-live-discussion.md を読�
 4. 別の日に開くと、前の図が初めから流れる（作業 4）
 5. ほかの Web サイトのページが、サーバーの中身を読む（作業 2）
 
+### 済んだ所
+
+新しいファイルだけを、先に作った。コマンドとページへのつなぎ込みは、まだしていない。
+
+- 作業 2 のうち、`server.ts`、`open.ts` と、`discussion.test.ts`
+- 作業 4 のうち、`live.ts` と `live.test.ts`。受け渡しに書いたもののほかに、`sessionStorage` の名前 `SAVED` と、置いたものを読む `readSaved` がある
+
+つなぎ込むときに守ること
+
+- 図を画面に出すたびに、`opened` に、その図の今の版を入れる。`resume` が入れるのは、読み込み直した直後に出す図だけ
+- `Saved.seen` と `nextFigure` の図は項目の名前だけで持つ。`Playback` は、解説の番号を付けた名前で持つ
+- `/version` が空の文字を返したら（`page.html` が消えた）、変わったとみなさない
+
 ## 作業
 
 ### 作業 1：`.owlcast/` のデータを読めるようにする
